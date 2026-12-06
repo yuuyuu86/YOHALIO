@@ -1,0 +1,13 @@
+appId: app.yohalio.desktop   # 仮のID(ドメイン未取得のため逆DNSは暫定)。配布前に確定する
+productName: YOHALIO
+directories: { output: release, buildResources: build }
+files: [out/**, package.json]
+mac:
+  target: [{ target: dir, arch: [arm64] }]
+  category: public.app-category.productivity
+  icon: assets/brand/YOHALIO.icns
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # 署名ID・公証の認証情報はリポジトリに置かない。環境変数 CSC_NAME / APPLE_* で渡す(README参照)。
+  notarize: false

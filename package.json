@@ -11,7 +11,9 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm run test",
     "e2e": "npm run build && node scripts/e2e.mjs",
-    "package:check": "python3 tools/check_package.py"
+    "package:check": "python3 tools/check_package.py",
+    "pack": "npm run build && electron-builder --dir -c.mac.identity=null",
+    "dist": "npm run build && electron-builder"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -19,6 +21,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -26,5 +29,6 @@
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
     "zod": "^4.6.7"
-  }
+  },
+  "license": "UNLICENSED"
 }

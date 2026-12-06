@@ -33,3 +33,17 @@
 
 ## v1.2 ブランド決定
 ユーザー承認のA案画像を references/brand/approved-concept-A.png に収録。フラット版は画像の形を基に再作図したもので、生成画像との完全一致は保証しない。商標・ドメイン未確認。
+
+## 2026-12-06 実装時の追記
+### 決定
+- ライセンス: プロプライエタリ(All rights reserved)。`LICENSE` を追加し、package.json は `UNLICENSED`。権利者表記は GitHub アカウント名(必要なら本名・屋号に変更)。
+- ドメインは未取得。ドメイン依存機能は現時点でなし。macOS appId は暫定(`app.yohalio.desktop`)。商標は未確認のまま。
+- Apple Developer: 利用者は加入済みと申告。署名・公証は利用者のIDで実行(未実施)。
+
+### Sign in with ChatGPT / Codex app-server(実装時に公式ページを再確認。2026-12-06 取得)
+出典: developers.openai.com/siwc/token-sharing-open-source ほか3ページ(preview-limitations, codex-app-server, profiles-and-sessions)。sign-in / token-reference / errors ページは未読。
+- 対象は「open-source and locally hosted apps」。有料アプリやリモートホストは interest form 経由。個人利用の可否は記載なし。**プロプライエタリ(非OSS)とした場合、この文書の対象に当たるか未確認。G1の実接続前に要確認(公式への問い合わせが必要な可能性)。**
+- ChatGPTの会話や他のアカウント情報へのアクセスは付与されない。Responses APIは `store:false`, `stream:true` 必須、多数のパラメータ・hosted toolsは非対応。
+- OAuth: PKCE + loopback、`ext_agent_host_id` を永続化、refresh tokenはローテーション(更新を直列化)、失効は revocation endpoint。資格情報はローカルの保護された保管先のみ(ログ・URL・ブラウザストレージ禁止)。
+- 利用枠: Plusの5時間枠は ChatGPT プランを使う全アプリで共有。追加課金の扱いは記載なし(chatgpt.com/settings/usage で確認・制限)。
+- app-server: `codex app-server --listen stdio://` + `-c model_providers...env_key="ACCESS_TOKEN"`。改行区切りJSON。initialize → initialized → thread/start → turn/start、`thread/resume` で再開。**停止・承認イベント・サンドボックスはそのページに記載なし(別途検証が必要)**。
