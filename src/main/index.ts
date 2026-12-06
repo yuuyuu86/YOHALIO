@@ -242,12 +242,14 @@ function createNotch() {
   if (notchWindow || !prefs.enabled) return;
   const win = new BrowserWindow({
     width: PANEL.across, height: PANEL.along, frame: false, transparent: true, backgroundColor: '#00000000', resizable: false, movable: false, minimizable: false, maximizable: false,
-    fullscreenable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, show: false, roundedCorners: false, type: 'panel',
+    fullscreenable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, show: false, roundedCorners: false, type: 'panel', hiddenInMissionControl: true,
     webPreferences: { preload: join(__dirname, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
   });
   notchWindow = win;
   win.setAlwaysOnTop(true, 'status');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // Keep the notch out of Mission Control / App Exposé: it belongs to the screen edge, not to the window list.
+  win.setHiddenInMissionControl(true);
   win.setIgnoreMouseEvents(true, { forward: true });
   hardenWebContents(win);
   win.once('ready-to-show', () => { placeNotch(); win.showInactive(); });

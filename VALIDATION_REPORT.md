@@ -125,6 +125,9 @@
 - 閉じるとき: 弧が外側(ノッチの黒の中)へ広がって埋もれ、0.23秒後にボタンが消える。
 - e2e 61項目PASS(2回連続)。
 
+## 追記 Mission Controlでノッチを隠す(2026-12-07)
+- ノッチのウィンドウに Electron の `hiddenInMissionControl` を設定し、Mission Control / アプリケーションExposéの一覧に出ないようにした。e2e 61項目PASS。実機のMission Controlでの確認は未実施。
+
 ## 実行結果
 - `vitest`: 86 tests PASS(12ファイル)。`tsc --noEmit`: エラーなし。
 - `npm run e2e`: 61 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
