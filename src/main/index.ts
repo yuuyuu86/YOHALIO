@@ -4,12 +4,18 @@ import { mkdirSync } from 'node:fs';
 import { z } from 'zod';
 import { openDb } from '../core/db';
 import { Service } from '../core/service';
+import { Runner, type Job } from '../core/runner';
+import { startDemoJob, tick } from '../core/demoexec';
 import { ClassroomSync, type CwItem } from '../core/google';
 import type { IntegrationStatus, PlanView } from '../shared/api';
 
 const db = openDb(join(app.getPath('userData'), 'yohalio.sqlite'));
 const svc = new Service(db);
 const classroom = new ClassroomSync(db);
+const runner = new Runner(db);
+runner.recover();
+let runningJob: Job | undefined;
+setInterval(() => { runningJob = tick(runner, runningJob && runner.get(runningJob.id)?.status === 'running' ? runningJob : undefined); }, 1000);
 
 const bad = (m: string) => ({ ok: false as const, error: { code: 'VALIDATION', message: m, retryable: false } });
 function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.infer<S>) => unknown) {
@@ -54,6 +60,9 @@ handle('classroomDisconnect', null, () => ({ ok: true as const, data: classroom.
 
 handle('updateTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), title: z.string().max(200).optional(), estimatedMinutes: z.number().int().min(1).max(1440).nullable().optional(), priority: z.number().int().min(0).max(100).nullable().optional(), dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() }), (a) => svc.updateTask(a.taskId, a.expectedVersion, { title: a.title, estimatedMinutes: a.estimatedMinutes, priority: a.priority, dueDate: a.dueDate }));
 handle('startTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.startTask(a.taskId, a.expectedVersion));
+handle('jobs', null, () => runner.list());
+handle('jobStart', null, () => ({ ok: true as const, data: { id: startDemoJob(runner, `demo_${Date.now()}`).id } }));
+handle('jobControl', z.object({ id: idS, op: z.enum(['pause', 'resume', 'cancel']) }), (a) => ({ ok: true as const, data: { ok: (a.op === 'pause' ? runner.pause(a.id) : a.op === 'resume' ? runner.resume(a.id) : runner.cancel(a.id)) as true } }));
 handle('memories', null, () => svc.listMemories());
 handle('addMemory', z.object({ content: z.string().max(500) }), (a) => svc.addMemory({ content: a.content, category: 'general', scope: 'personal', origin: 'user' }));
 handle('setMemoryStatus', z.object({ id: idS, status: z.enum(['active', 'disabled', 'deleted']) }), (a) => svc.setMemoryStatus(a.id, a.status));

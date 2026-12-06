@@ -50,4 +50,9 @@ export class Runner {
     return { allowed: true, used: used + 1 };
   }
   checkpoint(id: string, data: unknown) { this.db.prepare("UPDATE jobs SET payload_json=json_set(payload_json,'$.checkpoint',json(?)) WHERE id=?").run(JSON.stringify(data), id); }
+
+  list(): { id: string; kind: string; status: JobStatus; attempts: number; done: number; steps: number }[] {
+    return (this.db.prepare('SELECT id,kind,status,attempts,payload_json p FROM jobs ORDER BY rowid DESC LIMIT 20').all() as { id: string; kind: string; status: JobStatus; attempts: number; p: string }[])
+      .map((r) => { const p = JSON.parse(r.p); return { id: r.id, kind: r.kind, status: r.status, attempts: r.attempts, done: p.checkpoint?.done ?? 0, steps: p.steps ?? 0 }; });
+  }
 }

@@ -208,6 +208,7 @@ function Agents({ runs, fail }: { runs: Run[]; fail: (m: string) => void }) {
   const [pending, setPending] = useState<Record<string, Pending>>({});
   const set = (k: string, p: Pending) => setPending((x) => ({ ...x, [k]: p }));
   return (<><h1>AI Agents</h1><div className="meta">Mock Executor <Demo /> 外部送信・公開・削除は承認なしでは実行されません</div>
+    <JobsPanel />
     {runs.length === 0 && <div className="banner">実行履歴はありません。Today からタスクを依頼してください。</div>}
     {runs.map((r) => { const p = pending[r.runId]; const to = 'team@example.test'; return (
       <div key={r.runId}><h2>{r.taskTitle}</h2><span className="chip">review</span>
@@ -222,6 +223,21 @@ function Agents({ runs, fail }: { runs: Run[]; fail: (m: string) => void }) {
           {p.status === 'rejected' && <span className="meta">却下しました。</span>}
         </div>}
       </div>); })}
+  </>);
+}
+
+function JobsPanel() {
+  const [jobs, setJobs] = useState<Awaited<ReturnType<YohalioApi['jobs']>>>([]);
+  const load = async () => setJobs(await api().jobs());
+  useEffect(() => { void load(); const t = setInterval(() => void load(), 1000); return () => clearInterval(t); }, []);
+  const ST: Record<string, string> = { queued: '待機中', running: '実行中', paused: '一時停止', completed: '完了', cancelled: '停止済み', failed: '失敗' };
+  return (<><h2>バックグラウンド作業 <Demo /></h2>
+    <div className="meta">段階的に進む合成ジョブ。停止しても進捗を保存し、再開すると続きから実行します。外部呼び出しはありません。</div>
+    <div style={{ margin: '8px 0' }}><button className="btn" onClick={async () => { await api().jobStart(); void load(); }}>デモ作業を開始</button></div>
+    {jobs.map((j) => <div className="row" key={j.id}><div className="grow"><div className="t">デモ調査</div><div className="meta">{j.done} / {j.steps} 工程 ・ {ST[j.status] ?? j.status}</div></div>
+      {(j.status === 'running' || j.status === 'queued') && <button className="btn" onClick={async () => { await api().jobControl({ id: j.id, op: 'pause' }); void load(); }}>一時停止</button>}
+      {j.status === 'paused' && <button className="btn" onClick={async () => { await api().jobControl({ id: j.id, op: 'resume' }); void load(); }}>再開</button>}
+      {['running', 'queued', 'paused'].includes(j.status) && <button className="btn" onClick={async () => { await api().jobControl({ id: j.id, op: 'cancel' }); void load(); }}>停止</button>}</div>)}
   </>);
 }
 

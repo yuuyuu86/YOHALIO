@@ -83,6 +83,16 @@ try {
   await click('無効にする'); await sleep(300);
   check('memory can be disabled', (await ev('document.body.innerText')).includes('無効'));
   await shot('07_memory');
+  await click('AI Agents'); await sleep(300);
+  await click('デモ作業を開始'); await sleep(1500);
+  await click('一時停止'); await sleep(600);
+  const at = await ev(`document.body.innerText.match(/(\\d) \\/ 5 工程/)?.[1]`);
+  await sleep(2500);
+  const at2 = await ev(`document.body.innerText.match(/(\\d) \\/ 5 工程/)?.[1]`);
+  check('paused job does not advance', at !== undefined && at === at2);
+  await click('再開'); await sleep(7000);
+  check('resumed job completes from checkpoint', (await ev('document.body.innerText')).includes('5 / 5 工程 ・ 完了'));
+  await shot('08_jobs');
   await click('Settings'); await sleep(400);
   check('integrations show gates not passed', (await ev('document.body.innerText')).includes('停止中(ゲート未合格)'));
   await shot('05_settings');

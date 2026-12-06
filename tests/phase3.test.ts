@@ -75,3 +75,18 @@ describe('Memory', () => {
     expect(s.usableMemories()).toHaveLength(0);
   });
 });
+
+import { startDemoJob, tick, DEMO_STEPS } from '../src/core/demoexec';
+describe('demo executor stop/resume', () => {
+  it('pauses, resumes from checkpoint, completes; cancel stops progress', () => {
+    const db = openDb(); new Service(db); const r = new Runner(db);
+    const { id } = startDemoJob(r, 'k'); let cur = tick(r, undefined); tick(r, cur); // 2 steps
+    expect(r.get(id)?.status).toBe('running'); r.pause(id);
+    expect(tick(r, undefined)).toBeUndefined(); expect(r.list()[0].done).toBe(2);
+    r.resume(id); cur = tick(r, undefined);
+    for (let i = 0; i < 10 && cur; i++) cur = tick(r, cur);
+    expect(r.get(id)?.status).toBe('completed'); expect(r.list()[0].done).toBe(DEMO_STEPS.length);
+    const b = startDemoJob(r, 'k2'); tick(r, undefined); r.cancel(b.id); tick(r, undefined);
+    expect(r.get(b.id)?.status).toBe('cancelled'); expect(r.list()[0].done).toBe(1);
+  });
+});

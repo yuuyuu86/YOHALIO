@@ -62,6 +62,9 @@ export class Service {
   listTasks(): TaskRow[] {
     return this.db.prepare("SELECT id,title,status,commitment,deadline_certainty,due_date,estimated_minutes,priority,version,execution_type FROM tasks WHERE deleted_at IS NULL ORDER BY created_at, id").all() as unknown as TaskRow[];
   }
+  getTask(taskId: string): TaskRow | undefined {
+    return this.db.prepare("SELECT id,title,status,commitment,deadline_certainty,due_date,estimated_minutes,priority,version,execution_type FROM tasks WHERE id=? AND deleted_at IS NULL").get(taskId) as unknown as TaskRow | undefined;
+  }
   inbox(): { sourceId: string; content: string; status: string }[] {
     return this.db.prepare("SELECT id AS sourceId, content, processing_status AS status FROM source_items ORDER BY synced_at DESC").all() as never;
   }
@@ -71,14 +74,14 @@ export class Service {
     const r = this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL").run(now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています。再読み込みしてください', true);
     this.audit('accept_task', taskId, 'ok', 'user accepted');
-    return ok(this.listTasks().find((t) => t.id === taskId)!);
+    return ok(this.getTask(taskId)!);
   }
 
   completeTask(taskId: string, expectedVersion: number): Result<TaskRow> {
     const r = this.db.prepare("UPDATE tasks SET status='completed', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL").run(now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
     this.audit('complete_task', taskId, 'ok', 'user completed');
-    return ok(this.listTasks().find((t) => t.id === taskId)!);
+    return ok(this.getTask(taskId)!);
   }
 
   /** Today's plan: fixed/protected time is never moved. Returns unplaced reasons. */
@@ -86,7 +89,7 @@ export class Service {
 
   /** Step 5: mock executor produces an artifact in review state. Needs an accepted task. No external side effect. */
   delegate(taskId: string, instruction: string): Result<{ runId: string; status: string; artifact: { name: string; content: string }; notice: string }> {
-    const task = this.listTasks().find((t) => t.id === taskId);
+    const task = this.getTask(taskId);
     if (!task) return err('NOT_FOUND', 'タスクがありません');
     if (task.commitment !== 'accepted') return err('PERMISSION_DENIED', '受諾前のタスクはAIに実行させません');
     const runId = id('run');
@@ -169,7 +172,7 @@ export class Service {
       .run(tid, WS, input.projectId ?? null, title, 'ready', 'not_required', 'human', input.estimatedMinutes ?? null, 'user', t, t);
     this.pushUndo(`作成: ${title}`, () => { this.db.prepare('UPDATE tasks SET deleted_at=? WHERE id=?').run(now(), tid); });
     this.audit('create_task', tid, 'ok', 'manual');
-    return ok(this.listTasks().find((x) => x.id === tid)!);
+    return ok(this.getTask(tid)!);
   }
   updateTask(taskId: string, expectedVersion: number, patch: { title?: string; estimatedMinutes?: number | null; priority?: number | null; dueDate?: string | null }): Result<TaskRow> {
     if (patch.title !== undefined && !patch.title.trim()) return err('VALIDATION', 'タイトルが空です');
@@ -184,7 +187,7 @@ export class Service {
         patch.dueDate === undefined ? cur.deadline_certainty as string : patch.dueDate ? 'confirmed' : 'unknown', now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
     this.audit('update_task', taskId, 'ok', Object.keys(patch).join(','));
-    return ok(this.listTasks().find((x) => x.id === taskId)!);
+    return ok(this.getTask(taskId)!);
   }
   /** Soft delete with undo. */
   deleteTask(taskId: string, expectedVersion: number): Result<{ id: string }> {
@@ -255,6 +258,6 @@ export class Service {
     const r = this.db.prepare("UPDATE tasks SET status='in_progress', version=version+1, updated_at=? WHERE id=? AND version=? AND status IN ('ready','paused') AND deleted_at IS NULL").run(now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '開始できる状態ではないか、他の操作で更新されています', true);
     this.audit('start_task', taskId, 'ok', 'user');
-    return ok(this.listTasks().find((t) => t.id === taskId)!);
+    return ok(this.getTask(taskId)!);
   }
 }

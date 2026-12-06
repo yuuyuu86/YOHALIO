@@ -48,9 +48,16 @@
 - UI: Up nextカード(作業を開始)、タスク編集(期限は指定すると確定)を追加。e2e 17項目PASS、単体63件PASS。
 - Runner停止/再開UI: 実行に時間のかかる実Executorがまだないため、UIは作らない(空のUIになる)。Runnerロジックは単体テスト済み。
 
+## 追記 追加実装と測定(2026-12-06)
+- 性能(コア、メモリDB、合成): 初回計測で1万件のタスク作成が65秒かかった。原因は作成ごとに全件を読み直す実装(O(n²))で、1件取得に修正して **約0.6秒**に改善。再計測値: 1万件作成 約630ms、全件一覧 約23ms、検索 <1ms、500タスクの計画 約10ms、ヒープ約21MB(`docs/measurements-core.json`、1台での1回計測でベンチマークではない)。実機UIでの1万件表示、長時間稼働、スリープ復帰、利用枠は未測定。
+- Runner停止/再開: 合成の段階ジョブで UI(AI Agents)を実装。e2e で「停止中は進まない」「再開で続きから完了」をPASS。実Executor(Codex)での停止は G2 待ち(未検証)。
+- MCP/Skills: 既定拒否のレジストリを実装(検査+ユーザー有効化+内容ダイジェスト固定+権限外呼び出し拒否)。単体3件PASS。**実際のMCP/Skillsの接続・実行は未実装**。
+- 依存ライセンス: `THIRD_PARTY_LICENSES.generated.md` を生成(314パッケージ)。MPL-2.0(lightningcss)、CC-BY-4.0(caniuse-lite)、Python-2.0(argparse)、WTFPL系は開発時依存で、アプリのバンドルには含まれないことを確認(出力に非含有)。配布物の法的確認は未実施のため B08 はNOT_RUN(商標・ドメイン)のまま。
+- 意味検索: ローカルの埋め込みモデルが未導入で、追加のダウンロード・費用判断が要るため未実装。クラウド同期: Cloudflareのアカウントと費用判断が要るため未実装。
+
 ## 実行結果
-- `vitest`: 63 tests PASS(7ファイル)。`tsc --noEmit`: エラーなし。
-- `npm run e2e`: 17 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
+- `vitest`: 68 tests PASS(9ファイル)。`tsc --noEmit`: エラーなし。
+- `npm run e2e`: 19 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
 - 注意: 上記のPASSはすべてモック/合成データ。実サービスでは何も確認していない。
 
 ## 既知の問題・未実施

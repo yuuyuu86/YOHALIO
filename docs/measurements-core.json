@@ -1,0 +1,9 @@
+{
+  "measuredAt": "2026-12-06T05:52:50.056Z",
+  "note": "single run on dev machine; not a benchmark",
+  "insert10kMs": 633,
+  "list10kMs": 23,
+  "searchMs": 0,
+  "schedule500Ms": 10,
+  "heapMB": 21
+}

@@ -1,8 +1,8 @@
 {
-  "measuredAt": "2026-12-06T05:49:21.312Z",
+  "measuredAt": "2026-12-06T05:53:42.008Z",
   "note": "single local run, Apple Silicon dev machine, mock data; not a benchmark",
   "renderer": {
-    "load": 104,
+    "load": 84,
     "heapMB": 10
   }
 }
