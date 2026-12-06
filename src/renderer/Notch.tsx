@@ -70,7 +70,10 @@ function useSpring(target: number, response: number, damping: number): number {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const PILL = { along: 80, across: 10 }; // the folded notch: a deliberate handle, not a sliver
 const HOT = { along: 170, across: 36 }; // the pill is small, so the region that wakes it is larger
-const OUT = 11; // contents slide this far toward the edge while folded
+const OUT = 11;
+/** Flare radius: codenotch's is ~38pt against a 70pt body, and the ask orb nests in it. */
+const FLARE = 38;
+const ORB_ARC = { r: 28.5, quarter: 44.77, circ: 179.07 }; // contents slide this far toward the edge while folded
 
 export function Notch() {
   const [prefs, setPrefs] = useState<NotchPrefs | null>(null);
@@ -125,6 +128,8 @@ export function Notch() {
   const contentRef = useRef<HTMLDivElement>(null);
   const cellRefs = useRef<Record<string, HTMLElement | null>>({});
   const orbRef = useRef<HTMLButtonElement>(null);
+  const [orbHover, setOrbHover] = useState(false);
+  const [orbSpins, setOrbSpins] = useState(0);
   const [full, setFull] = useState({ w: 72, h: 360 });
   useEffect(() => {
     const el = contentRef.current; if (!el) return;
@@ -237,7 +242,7 @@ export function Notch() {
   const along = lerp(PILL.along, vertical ? full.h : full.w, t);
   const across = lerp(PILL.across, vertical ? full.w : full.h, t);
   const radius = lerp(PILL.across / 2, 26, Math.min(1, tc));
-  const flare = 18 * Math.min(1.1, tc);
+  const flare = FLARE * Math.min(1.1, tc);
   const bodyStyle: React.CSSProperties = {
     width: vertical ? across : along, height: vertical ? along : across,
     borderRadius: edge === 'right' ? `${radius}px 0 0 ${radius}px` : edge === 'left' ? `0 ${radius}px ${radius}px 0` : edge === 'top' ? `0 0 ${radius}px ${radius}px` : `${radius}px ${radius}px 0 0`,
@@ -275,12 +280,24 @@ export function Notch() {
                 </div>))}
             </div>
           </div>
-          <Corner cls={`c2 ${corners[1]}`} size={flare} />
-        </div>
-        <div className="cn-orb-wrap">
-          <button ref={orbRef} className={`cn-orb ${bubble === 'ask' ? 'on' : ''} ${shown ? 'in' : 'out'}`} data-hit={shown ? '' : undefined} tabIndex={shown ? 0 : -1}
-            aria-label="YOHALIOに聞く(⌘⌥Y)" title="YOHALIOに聞く(⌘⌥Y)" onMouseEnter={() => { window.clearTimeout(leave.current); hovered.current = true; }} onMouseLeave={leaveAll}
-            onClick={() => { if (bubble === 'ask') close(); else { setBubble('ask'); setHeld(true); setTimeout(() => inputRef.current?.focus(), 60); } }}><Icon name="sparkle" size={15} /></button>
+          <div className="cn-c2">
+            <Corner cls={`c2 ${corners[1]}`} size={flare} />
+            {/* The ask orb, after codenotch's settings orb: centred on the far flare's own centre. At rest only a
+                quarter arc of it shows, concentric with the flare and tucked into its pocket; under the pointer the
+                same circle fills in and takes its glyph. Folding, the arc goes into the black. */}
+            <button ref={orbRef} className={`cn-handle ${orbHover || bubble === 'ask' ? 'hover' : ''} ${shown ? '' : 'folded'}`} data-hit={shown ? '' : undefined} tabIndex={shown ? 0 : -1}
+              style={{ left: edge === 'right' ? 0 : flare, top: edge === 'bottom' ? 0 : flare, ['--spins' as string]: orbSpins } as React.CSSProperties}
+              aria-label="YOHALIOに聞く(⌘⌥Y)" title="YOHALIOに聞く(⌘⌥Y)"
+              onMouseEnter={() => { window.clearTimeout(leave.current); hovered.current = true; setOrbHover(true); }} onMouseLeave={() => { setOrbHover(false); leaveAll(); }}
+              onClick={() => { setOrbSpins((n) => n + 1); if (bubble === 'ask') close(); else { setBubble('ask'); setHeld(true); setTimeout(() => inputRef.current?.focus(), 60); } }}>
+              <svg className="h-rest" viewBox="-36 -36 72 72" aria-hidden="true">
+                <circle className="h-ring" r={ORB_ARC.r} fill="none" strokeWidth="8.8" strokeLinecap="round" strokeDasharray={`${ORB_ARC.quarter} ${ORB_ARC.circ}`} />
+                <circle className="h-fill" r={ORB_ARC.r} fill="none" strokeWidth="6.8" strokeLinecap="round" strokeDasharray={`${ORB_ARC.quarter} ${ORB_ARC.circ}`} />
+              </svg>
+              <span className="h-disc" />
+              <span className="h-glyph"><Icon name="sparkle" size={21} /></span>
+            </button>
+          </div>
         </div>
       </div>
       {bubble && cardPos && (

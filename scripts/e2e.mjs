@@ -203,7 +203,11 @@ try {
       await sleep(900);
       check('fold returns to the resting pill', await nev(`Math.round(document.querySelector('.cn-body').getBoundingClientRect().width)===10`));
       await react('.cn-hot', 'onMouseEnter'); await sleep(900);
-      await react('.cn-orb', 'onClick'); await sleep(400);
+      check('ask orb rests as an arc tucked into the bottom flare', await nev(`(()=>{const h=document.querySelector('.cn-handle');const c=document.querySelector('.cn-corner.c2').getBoundingClientRect();const r=h.getBoundingClientRect();const cx=r.left+r.width/2, cy=r.top+r.height/2;return getComputedStyle(h.querySelector('.h-rest')).opacity==='1' && getComputedStyle(h.querySelector('.h-disc')).opacity==='0' && Math.abs(cx-c.left)<1.5 && Math.abs(cy-c.bottom)<1.5})()`));
+      await react('.cn-handle', 'onMouseEnter'); await sleep(700);
+      check('hovering the orb fills the disc and shows its glyph', await nev(`getComputedStyle(document.querySelector('.cn-handle .h-disc')).opacity==='1' && getComputedStyle(document.querySelector('.cn-handle .h-glyph')).opacity==='1'`));
+      await nshot('12b_notch_orb_hover');
+      await react('.cn-handle', 'onClick'); await sleep(400);
       check('the orb opens the ask card', await nev(`!!document.querySelector('.cn-card.ask')`));
       await nev(`[...document.querySelectorAll('.cn-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
       check('asking "next" answers from local data', (await nev(`document.querySelector('.cn-msg.yo .bubble')?.textContent ?? ''`)).length > 4);

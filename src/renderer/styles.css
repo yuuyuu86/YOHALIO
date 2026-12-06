@@ -470,3 +470,23 @@ html.notch-root, html.notch-root body, html.notch-root #root { background: trans
 @keyframes cn-card-l { from { opacity: 0; translate: -12px 0; } to { opacity: 1; translate: 0 0; } }
 @keyframes cn-card-t { from { opacity: 0; translate: 0 -12px; } to { opacity: 1; translate: 0 0; } }
 @keyframes cn-card-b { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+
+/* ---- Ask orb, after codenotch's settings orb (SettingsOrb / Windows port's .handle) ---- */
+.cn-orb-wrap { display: none; }
+.cn-c2 { position: relative; }
+.cn-handle { --edge: #3A3A3A; --pill: #000; --arc: 270deg; position: absolute; width: 57px; height: 57px; margin: -28.5px 0 0 -28.5px; padding: 0; border: 0; background: none; color: #D4D4D4; pointer-events: auto; cursor: pointer; transition: opacity .01s linear; }
+.edge-left .cn-handle, .edge-top .cn-handle { --arc: 180deg; } .edge-bottom .cn-handle { --arc: 90deg; }
+.cn-handle > * { position: absolute; left: 50%; top: 50%; pointer-events: none; transition: opacity .2s, transform .36s cubic-bezier(.34, 1.3, .64, 1); }
+.cn-handle .h-rest { width: 72px; height: 72px; margin: -36px 0 0 -36px; overflow: visible; transform: rotate(var(--arc)) scale(1); }
+.cn-handle .h-ring { stroke: var(--edge); } .cn-handle .h-fill { stroke: var(--pill); }
+.cn-handle .h-disc { width: 46.6px; height: 46.6px; margin: -23.3px 0 0 -23.3px; border-radius: 50%; background: var(--pill); border: 1px solid var(--edge); opacity: 0; transform: scale(1.1); }
+.cn-handle .h-glyph { width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; display: grid; place-items: center; opacity: 0;
+  transform: rotate(calc(var(--spins, 0) * 360deg - 60deg)) scale(.5); transition: opacity .2s, transform .55s cubic-bezier(.34, 1.2, .64, 1); }
+.cn-handle.hover .h-rest { opacity: 0; transform: rotate(var(--arc)) scale(.86); }
+.cn-handle.hover .h-disc { opacity: 1; transform: scale(1); }
+.cn-handle.hover .h-glyph { opacity: 1; transform: rotate(calc(var(--spins, 0) * 360deg)) scale(1); }
+.cn-handle:focus-visible { outline: none; } .cn-handle:focus-visible .h-disc { opacity: 1; border-color: #93C5FD; }
+/* folding: the arc grows outward into the black, then the handle goes once the arc is buried */
+.cn-handle.folded { opacity: 0; pointer-events: none; transition: opacity .04s linear .23s; }
+.cn-handle.folded .h-rest { transform: rotate(var(--arc)) scale(1.6); transition: transform .2s ease-in; }
+@media (prefers-reduced-motion: reduce) { .cn-handle > *, .cn-handle { transition: none !important; } }
