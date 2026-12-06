@@ -19,5 +19,12 @@ export interface YohalioApi {
   executeSend(i: { approvalId?: string; to: string; body: string }): Promise<Result<{ executed: true; notice: string }>>;
   audit(): Promise<{ action: string; result: string; summary: string }[]>;
   integrations(): Promise<IntegrationStatus[]>;
+  projects(): Promise<{ id: string; name: string; status: string; total: number; completed: number }[]>;
+  createProject(i: { name: string }): Promise<Result<{ id: string; name: string }>>;
+  createTask(i: { title: string; projectId?: string; estimatedMinutes?: number }): Promise<Result<TaskRow>>;
+  deleteTask(i: { taskId: string; expectedVersion: number }): Promise<Result<{ id: string }>>;
+  undo(): Promise<Result<{ label: string }>>;
+  search(i: { q: string }): Promise<{ kind: 'task' | 'source'; id: string; text: string }[]>;
+  backup(): Promise<Result<{ path: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup'] as const;

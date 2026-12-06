@@ -132,4 +132,95 @@ export class Service {
   auditLog(): { action: string; result: string; summary: string }[] {
     return this.db.prepare('SELECT action,result,safe_summary AS summary FROM audit_logs ORDER BY created_at DESC, rowid DESC LIMIT 100').all() as never;
   }
+
+  // ---- Phase 1: Core CRUD ----
+  private undoStack: { id: string; label: string; run: () => void }[] = [];
+  private pushUndo(label: string, run: () => void): string { const u = { id: id('undo'), label, run }; this.undoStack.push(u); if (this.undoStack.length > 50) this.undoStack.shift(); return u.id; }
+  /** Undo history is in-memory only (lost on restart). */
+  undo(): Result<{ label: string }> {
+    const u = this.undoStack.pop();
+    if (!u) return err('NOT_FOUND', '元に戻す操作がありません');
+    u.run(); this.audit('undo', u.id, 'ok', u.label);
+    return ok({ label: u.label });
+  }
+
+  createProject(name: string): Result<{ id: string; name: string }> {
+    const n = name.trim();
+    if (!n || n.length > 100) return err('VALIDATION', 'プロジェクト名は1〜100文字です');
+    const pid = id('prj'); const t = now();
+    this.db.prepare('INSERT INTO projects(id,workspace_id,name,created_at,updated_at) VALUES(?,?,?,?,?)').run(pid, WS, n, t, t);
+    this.audit('create_project', pid, 'ok', n);
+    return ok({ id: pid, name: n });
+  }
+  /** Progress is the ratio of completed tasks, shown as such (not a time estimate). */
+  listProjects(): { id: string; name: string; status: string; total: number; completed: number }[] {
+    return this.db.prepare(`SELECT p.id, p.name, p.status,
+      (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL) AS total,
+      (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL AND t.status='completed') AS completed
+      FROM projects p WHERE p.status<>'archived' ORDER BY p.created_at`).all() as never;
+  }
+  createTask(input: { title: string; projectId?: string; estimatedMinutes?: number }): Result<TaskRow> {
+    const title = input.title.trim();
+    if (!title || title.length > 200) return err('VALIDATION', 'タイトルは1〜200文字です');
+    if (input.estimatedMinutes !== undefined && (!Number.isInteger(input.estimatedMinutes) || input.estimatedMinutes <= 0 || input.estimatedMinutes > 1440)) return err('VALIDATION', '所要時間は1〜1440分の整数です');
+    if (input.projectId && !this.db.prepare('SELECT 1 FROM projects WHERE id=?').get(input.projectId)) return err('NOT_FOUND', 'プロジェクトがありません');
+    const tid = id('task'); const t = now();
+    this.db.prepare("INSERT INTO tasks(id,workspace_id,project_id,title,status,commitment,execution_type,estimated_minutes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
+      .run(tid, WS, input.projectId ?? null, title, 'ready', 'not_required', 'human', input.estimatedMinutes ?? null, 'user', t, t);
+    this.pushUndo(`作成: ${title}`, () => { this.db.prepare('UPDATE tasks SET deleted_at=? WHERE id=?').run(now(), tid); });
+    this.audit('create_task', tid, 'ok', 'manual');
+    return ok(this.listTasks().find((x) => x.id === tid)!);
+  }
+  updateTask(taskId: string, expectedVersion: number, patch: { title?: string; estimatedMinutes?: number | null; priority?: number | null; dueDate?: string | null }): Result<TaskRow> {
+    if (patch.title !== undefined && !patch.title.trim()) return err('VALIDATION', 'タイトルが空です');
+    if (patch.priority != null && (patch.priority < 0 || patch.priority > 100)) return err('VALIDATION', '優先度は0〜100です');
+    if (patch.dueDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(patch.dueDate)) return err('VALIDATION', '日付形式が不正です');
+    const cur = this.db.prepare('SELECT title,estimated_minutes,priority,due_date,deadline_certainty FROM tasks WHERE id=? AND deleted_at IS NULL').get(taskId) as Record<string, unknown> | undefined;
+    if (!cur) return err('NOT_FOUND', 'タスクがありません');
+    const r = this.db.prepare(`UPDATE tasks SET title=?, estimated_minutes=?, priority=?, due_date=?, timezone=?, deadline_certainty=?, version=version+1, updated_at=? WHERE id=? AND version=?`)
+      .run(patch.title?.trim() ?? cur.title as string, patch.estimatedMinutes === undefined ? cur.estimated_minutes as number | null : patch.estimatedMinutes,
+        patch.priority === undefined ? cur.priority as number | null : patch.priority,
+        patch.dueDate === undefined ? cur.due_date as string | null : patch.dueDate, patch.dueDate ? 'Asia/Tokyo' : null,
+        patch.dueDate === undefined ? cur.deadline_certainty as string : patch.dueDate ? 'confirmed' : 'unknown', now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
+    this.audit('update_task', taskId, 'ok', Object.keys(patch).join(','));
+    return ok(this.listTasks().find((x) => x.id === taskId)!);
+  }
+  /** Soft delete with undo. */
+  deleteTask(taskId: string, expectedVersion: number): Result<{ id: string }> {
+    const r = this.db.prepare('UPDATE tasks SET deleted_at=?, version=version+1 WHERE id=? AND version=? AND deleted_at IS NULL').run(now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
+    this.pushUndo('削除', () => { this.db.prepare('UPDATE tasks SET deleted_at=NULL, version=version+1 WHERE id=?').run(taskId); });
+    this.audit('delete_task', taskId, 'ok', 'soft');
+    return ok({ id: taskId });
+  }
+  /** finish-to-start dependency; rejects self/cyclic edges. */
+  addDependency(taskId: string, dependsOn: string): Result<{ ok: true }> {
+    if (taskId === dependsOn) return err('VALIDATION', '自分自身には依存できません');
+    const seen = new Set<string>(); const stack = [dependsOn];
+    while (stack.length) {
+      const cur = stack.pop()!;
+      if (cur === taskId) return err('VALIDATION', '循環する依存関係になります');
+      if (seen.has(cur)) continue; seen.add(cur);
+      for (const r of this.db.prepare('SELECT depends_on_task_id AS d FROM task_dependencies WHERE task_id=?').all(cur) as { d: string }[]) stack.push(r.d);
+    }
+    try { this.db.prepare('INSERT OR IGNORE INTO task_dependencies(task_id,depends_on_task_id) VALUES(?,?)').run(taskId, dependsOn); }
+    catch { return err('NOT_FOUND', 'タスクがありません'); }
+    return ok({ ok: true });
+  }
+  dependenciesOf(taskId: string): string[] { return (this.db.prepare('SELECT depends_on_task_id AS d FROM task_dependencies WHERE task_id=?').all(taskId) as { d: string }[]).map((r) => r.d); }
+  /** Local search over titles and ingested source text (LIKE; escapes wildcards). */
+  search(q: string): { kind: 'task' | 'source'; id: string; text: string }[] {
+    const term = q.trim(); if (!term) return [];
+    const like = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+    return [
+      ...(this.db.prepare("SELECT id, title AS text FROM tasks WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\' LIMIT 20").all(like) as { id: string; text: string }[]).map((r) => ({ kind: 'task' as const, ...r })),
+      ...(this.db.prepare("SELECT id, content AS text FROM source_items WHERE deleted_at IS NULL AND content LIKE ? ESCAPE '\\' LIMIT 20").all(like) as { id: string; text: string }[]).map((r) => ({ kind: 'source' as const, ...r })),
+    ];
+  }
+  /** Consistent single-file backup (VACUUM INTO). Target must not exist. */
+  backup(path: string): Result<{ path: string }> {
+    try { this.db.prepare('VACUUM INTO ?').run(path); } catch (e) { return err('INTERNAL', String(e)); }
+    this.audit('backup', 'db', 'ok', 'vacuum into'); return ok({ path });
+  }
 }

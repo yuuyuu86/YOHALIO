@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { join } from 'node:path';
+import { mkdirSync } from 'node:fs';
 import { z } from 'zod';
 import { openDb } from '../core/db';
 import { Service } from '../core/service';
@@ -28,6 +29,17 @@ handle('requestSend', z.object({ runId: idS, to: text, body: text }), (a) => svc
 handle('decide', z.object({ approvalId: idS, payloadDigest: z.string().length(64), decision: z.enum(['approve', 'reject']) }), (a) => svc.decideApproval(a.approvalId, a.payloadDigest, a.decision));
 handle('executeSend', z.object({ approvalId: idS.optional(), to: text, body: text }), (a) => svc.executeSideEffect(a.approvalId, 'send_message', { to: a.to, body: a.body }));
 handle('audit', null, () => svc.auditLog());
+
+handle('projects', null, () => svc.listProjects());
+handle('createProject', z.object({ name: z.string().max(100) }), (a) => svc.createProject(a.name));
+handle('createTask', z.object({ title: z.string().max(200), projectId: idS.optional(), estimatedMinutes: z.number().int().optional() }), (a) => svc.createTask(a));
+handle('deleteTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.deleteTask(a.taskId, a.expectedVersion));
+handle('undo', null, () => svc.undo());
+handle('search', z.object({ q: z.string().max(200) }), (a) => svc.search(a.q));
+handle('backup', null, () => {
+  const dir = join(app.getPath('userData'), 'backups'); mkdirSync(dir, { recursive: true });
+  return svc.backup(join(dir, `yohalio-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`));
+});
 
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 handle('planToday', null, (): PlanView => {

@@ -42,6 +42,18 @@ try {
   await click('送信を実行'); await sleep(400);
   check('send recorded only after approval', (await ev('document.body.innerText')).includes('実際には送信していません'));
   await shot('04_agents');
+  await click('Projects'); await sleep(300);
+  await ev(`(()=>{const i=document.querySelector('input[aria-label="プロジェクト名"]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'学校の課題');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await click('作成'); await sleep(500);
+  check('project created with ratio label', (await ev('document.body.innerText')).includes('完了 0 / 0 件'));
+  await click('Today'); await sleep(300);
+  await ev(`(()=>{const i=document.querySelector('input[aria-label="タスクを追加"]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'手動タスク');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await click('追加'); await sleep(500);
+  check('manual task added', (await ev('document.body.innerText')).includes('手動タスク'));
+  await ev(`document.querySelector('button[aria-label="手動タスク を削除"]').click()`); await sleep(400);
+  check('delete then undo restores', !(await ev('document.body.innerText')).includes('手動タスク 60') );
+  await click('元に戻す'); await sleep(500);
+  check('undo restored task', (await ev('document.body.innerText')).includes('手動タスク'));
   await click('Settings'); await sleep(400);
   check('integrations show gates not passed', (await ev('document.body.innerText')).includes('停止中(ゲート未合格)'));
   await shot('05_settings');
