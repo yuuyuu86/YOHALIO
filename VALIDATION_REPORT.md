@@ -27,8 +27,12 @@
 - G1: 公式ページ(4件)を読んだ結果、対象は「OSS・ローカル」。MITに変更したが、非公開の間の適格性と個人利用の可否は不明なためBLOCKED(実接続なし)。詳細は docs/15。
 - UI: サイドバーのプロジェクト一覧と作業量バーを追加(e2e 14/14 PASS)。
 
+## 追記 Phase 4(2026-12-06)
+- Gmail mock同期: 単体テスト5件PASS(mock)。実Gmail/GasAPIは NOT_RUN。
+- リポジトリは公開済み(利用者の承認あり)。公開前に秘密情報パターンを検索し、該当なしを確認(網羅的な監査ではない)。
+
 ## 実行結果
-- `vitest`: 52 tests PASS(5ファイル)。`tsc --noEmit`: エラーなし。
+- `vitest`: 57 tests PASS(6ファイル)。`tsc --noEmit`: エラーなし。
 - `npm run e2e`: 14 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
 - 注意: 上記のPASSはすべてモック/合成データ。実サービスでは何も確認していない。
 

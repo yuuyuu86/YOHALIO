@@ -12,6 +12,10 @@ Electron 45.6.1(Node 24系、`node:sqlite` 利用)、electron-vite 6.0.0、Vite 
 ## 完了(モック/ローカル範囲)
 Phase 1: Projects、手動CRUD、依存、検索、Undo、バックアップ。Phase 2: Classroom/Calendarのモック同期ロジックとfixtures試験、GasAPI接続ゲート(未確認は停止)。Phase 3: Manager出力検証、Runner(lease/再試行/予算/停止)、Memory。
 
+## Phase 4 の判断(2026-12-06)
+- 実施: Gmail 読み取りのモック同期(権限・保持・AI転送の分離、cursor、削除伝播)を単体テスト。実接続は G9/G10 待ち。
+- 見送り(理由つき): 意味検索(現状はLIKEで足りる。SQLite FTS5 trigramは2文字の日本語語を検索できないことを確認。件数が増えた時に再検討)、MCP/Skills自由追加(任意ツール実行の安全性検証が先)、コード編集・カスタムAgent、モバイル、Cloudflare同期、共同管理(必要性と費用を先に検証する方針)、GitHub/Notion拡張(Notion DB日付はG4後)。
+
 ## 次の作業(未着手)
 1. UI: 参考画像への寄せ込み(Up nextカード、作業量バー、サービスロゴ)、タスク編集UI、Runner停止/再開UI、マイグレーション管理、Phase 4(Gmail、GitHub/Notion、意味検索、同期)は設計のみで未着手。
 2. G1/G2: ChatGPT公式認証・Codex app-server(本人操作が必要。実接続は停止中)。
