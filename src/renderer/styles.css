@@ -19,3 +19,7 @@ textarea,input,select{border:1px solid var(--border);background:var(--bg);border
 .block{border-left:3px solid var(--info);background:var(--surface);border-radius:6px;padding:8px 12px;margin-bottom:8px}.block.p{border-color:var(--success)}
 pre{background:var(--surface);border-radius:8px;padding:12px;white-space:pre-wrap;font-size:13px}.err{color:var(--danger);margin:8px 0}.form{display:grid;gap:8px;max-width:640px}
 .btn{white-space:nowrap;flex:none}.row input{flex:1}
+
+.splash{position:fixed;inset:0;background:#111111;color:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.splash-name{font-size:20px;font-weight:600;letter-spacing:.2em}.splash-tag{font-size:13px;color:#B8B8B8}
+@media (prefers-reduced-motion:no-preference){.splash{animation:fadein .15s ease-out}}@keyframes fadein{from{opacity:0}to{opacity:1}}

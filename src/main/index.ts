@@ -52,6 +52,8 @@ handle('classroomDemoSync', null, () => ({ ok: true as const, data: classroom.sy
 handle('classroomList', null, () => classroom.list());
 handle('classroomDisconnect', null, () => ({ ok: true as const, data: classroom.disconnect() }));
 
+handle('updateTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), title: z.string().max(200).optional(), estimatedMinutes: z.number().int().min(1).max(1440).nullable().optional(), priority: z.number().int().min(0).max(100).nullable().optional(), dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() }), (a) => svc.updateTask(a.taskId, a.expectedVersion, { title: a.title, estimatedMinutes: a.estimatedMinutes, priority: a.priority, dueDate: a.dueDate }));
+handle('startTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.startTask(a.taskId, a.expectedVersion));
 handle('memories', null, () => svc.listMemories());
 handle('addMemory', z.object({ content: z.string().max(500) }), (a) => svc.addMemory({ content: a.content, category: 'general', scope: 'personal', origin: 'user' }));
 handle('setMemoryStatus', z.object({ id: idS, status: z.enum(['active', 'disabled', 'deleted']) }), (a) => svc.setMemoryStatus(a.id, a.status));

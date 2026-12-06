@@ -58,6 +58,24 @@ try {
   check('delete then undo restores', !(await ev('document.body.innerText')).includes('手動タスク 60') );
   await click('元に戻す'); await sleep(500);
   check('undo restored task', (await ev('document.body.innerText')).includes('手動タスク'));
+  await click('Today'); await sleep(300);
+  await click('作業を開始'); await sleep(400);
+  check('start marks task in progress', (await ev('document.body.innerText')).includes('作業中'));
+  await ev(`document.querySelector('button[aria-label$="を編集"]').click()`); await sleep(300);
+  await ev(`(()=>{const i=document.querySelector('form.banner input[type=date]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'2026-12-20');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await click('保存'); await sleep(500);
+  check('edit saves user-specified deadline as confirmed (no 推定)', (await ev('document.body.innerText')).includes('2026-12-20 ・'));
+  // accessibility audit on every screen
+  const a11y = [];
+  for (const sc of ['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']) {
+    await click(sc); await sleep(250);
+    a11y.push(...(await ev(`[...document.querySelectorAll('button,input,textarea,select')].filter(e=>!(e.getAttribute('aria-label')||e.textContent.trim()||e.labels?.length||e.placeholder)).map(e=>e.outerHTML.slice(0,60))`)).map((x) => `${sc}: ${x}`));
+    if (!(await ev(`!!document.querySelector('h1')`))) a11y.push(`${sc}: no h1`);
+    if (!(await ev(`!!document.querySelector('img[alt="YOHALIO"]')`))) a11y.push(`${sc}: no logo`);
+  }
+  check('a11y: all controls named, h1 and logo on all 7 screens', a11y.length === 0); if (a11y.length) console.log(a11y);
+  const nav = await ev(`JSON.stringify({load: Math.round(performance.getEntriesByType('navigation')[0].loadEventEnd), heapMB: Math.round(performance.memory.usedJSHeapSize/1e6*10)/10})`);
+  writeFileSync('docs/measurements.json', JSON.stringify({ measuredAt: new Date().toISOString(), note: 'single local run, Apple Silicon dev machine, mock data; not a benchmark', renderer: JSON.parse(nav) }, null, 2));
   await click('Memory'); await sleep(300);
   await ev(`(()=>{const i=document.querySelector('input[aria-label="記憶を追加"]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'夜は作業しない');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await click('追加'); await sleep(400);

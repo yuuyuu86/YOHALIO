@@ -249,4 +249,12 @@ export class Service {
     return this.db.prepare("SELECT id, content, origin_type AS origin FROM memories WHERE status='active' AND (expires_at IS NULL OR expires_at>?) AND (? IS NULL OR scope=?) ORDER BY updated_at DESC").all(now(), scope ?? null, scope ?? null) as never;
   }
   listMemories() { return this.db.prepare("SELECT m.id, m.content, m.category, m.scope, m.origin_type AS origin, m.status, (SELECT evidence_note FROM memory_evidence e WHERE e.memory_id=m.id LIMIT 1) AS evidence FROM memories m WHERE m.status<>'deleted' ORDER BY m.updated_at DESC").all() as { id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null }[]; }
+
+  /** User starts working: ready -> in_progress (optimistic lock). */
+  startTask(taskId: string, expectedVersion: number): Result<TaskRow> {
+    const r = this.db.prepare("UPDATE tasks SET status='in_progress', version=version+1, updated_at=? WHERE id=? AND version=? AND status IN ('ready','paused') AND deleted_at IS NULL").run(now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '開始できる状態ではないか、他の操作で更新されています', true);
+    this.audit('start_task', taskId, 'ok', 'user');
+    return ok(this.listTasks().find((t) => t.id === taskId)!);
+  }
 }

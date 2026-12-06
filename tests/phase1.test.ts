@@ -55,4 +55,11 @@ describe('Phase 1 core (no AI, no network)', () => {
     expect(s.backup(p).ok).toBe(true); expect(existsSync(p)).toBe(true);
     expect(s.backup(p).ok).toBe(false);
   });
+
+  it('start: ready -> in_progress once; stale version rejected', () => {
+    const s = mk(); const t = task(s, 'A');
+    expect(s.startTask(t.id, 9).ok).toBe(false);
+    expect(s.startTask(t.id, 1)).toMatchObject({ ok: true, data: { status: 'in_progress' } });
+    expect(s.startTask(t.id, 2).ok).toBe(false);
+  });
 });
