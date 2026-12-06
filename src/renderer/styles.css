@@ -428,3 +428,45 @@ html.notch-root, html.notch-root body, html.notch-root #root { background: trans
 @keyframes cn-in-left { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes cn-in-top { from { transform: translateY(-100%); } to { transform: none; } }
 @keyframes cn-in-bottom { from { transform: translateY(100%); } to { transform: none; } }
+
+/* ---- Notch motion after codenotch (overrides the earlier static rules) ---- */
+.cn-body { padding: 0 !important; transition: none !important; overflow: hidden; position: relative; background: #000 !important; }
+.rest .cn-corner { display: block; }
+.shown .cn-body-wrap, .shown .cn-orb-wrap, .cn-cell { animation: none !important; }
+.cn-content { position: absolute; display: flex; gap: 14px; padding: 16px 12px; }
+.edge-right .cn-content, .edge-left .cn-content { flex-direction: column; top: 50%; transform: translateY(-50%); }
+.edge-right .cn-content { right: 0; } .edge-left .cn-content { left: 0; }
+.edge-top .cn-content, .edge-bottom .cn-content { flex-direction: row; left: 50%; transform: translateX(-50%); padding: 10px 16px; }
+.edge-top .cn-content { top: 0; } .edge-bottom .cn-content { bottom: 0; }
+/* contents arrive after the black has started opening: staggered, sliding in from the edge */
+.cn-cell { transition: opacity .34s cubic-bezier(.33, 1, .68, 1), transform .5s cubic-bezier(.34, 1.25, .64, 1); }
+.cn-content.out .cn-cell { opacity: 0; transition-duration: .16s, .2s; transition-timing-function: ease-in; }
+.cn-content.in .cn-cell { opacity: 1; }
+.cn-content.out { pointer-events: none; }
+/* the orb is drawn into the notch on fold (ease-in), and comes back out after the cells */
+.cn-orb { transition: opacity .38s cubic-bezier(.33, 1, .68, 1) .18s, transform .5s cubic-bezier(.34, 1.3, .64, 1) .18s, color .2s ease, border-color .2s ease; }
+.cn-orb.out { opacity: 0; transform: scale(.45); pointer-events: none; transition: opacity .2s ease-in, transform .2s ease-in; }
+.edge-right .cn-orb.out { transform: translateX(14px) scale(.45); } .edge-left .cn-orb.out { transform: translateX(-14px) scale(.45); }
+/* wake zone around the resting pill */
+.cn-hot { position: absolute; pointer-events: auto; }
+.edge-right .cn-hot { right: 0; top: 50%; transform: translateY(-50%); }
+.edge-left .cn-hot { left: 0; top: 50%; transform: translateY(-50%); }
+.edge-top .cn-hot { top: 0; left: 50%; transform: translateX(-50%); }
+.edge-bottom .cn-hot { bottom: 0; left: 50%; transform: translateX(-50%); }
+/* cards: own layer, glide between rings, fade+slide in from the edge */
+.cn-card { position: fixed !important; animation: none !important; transition: top .5s cubic-bezier(.2, .9, .3, 1), left .5s cubic-bezier(.2, .9, .3, 1), right .5s cubic-bezier(.2, .9, .3, 1), bottom .5s cubic-bezier(.2, .9, .3, 1); }
+.edge-right .cn-card, .edge-left .cn-card { transform: translateY(-50%) !important; }
+.edge-top .cn-card, .edge-bottom .cn-card { transform: translateX(-50%) !important; }
+.edge-right .cn-card.ask, .edge-left .cn-card.ask { transform: translateY(calc(-100% + 27px)) !important; bottom: auto !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .edge-right .cn-card { animation: cn-card-r .42s cubic-bezier(.2, .9, .3, 1) !important; }
+  .edge-left .cn-card { animation: cn-card-l .42s cubic-bezier(.2, .9, .3, 1) !important; }
+  .edge-top .cn-card { animation: cn-card-t .42s cubic-bezier(.2, .9, .3, 1) !important; }
+  .edge-bottom .cn-card { animation: cn-card-b .42s cubic-bezier(.2, .9, .3, 1) !important; }
+  .cn-card-in { animation: fade-in .16s ease-in-out; }
+}
+@media (prefers-reduced-motion: reduce) { .cn-cell, .cn-orb, .cn-card { transition: none !important; } }
+@keyframes cn-card-r { from { opacity: 0; translate: 12px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes cn-card-l { from { opacity: 0; translate: -12px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes cn-card-t { from { opacity: 0; translate: 0 -12px; } to { opacity: 1; translate: 0 0; } }
+@keyframes cn-card-b { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }

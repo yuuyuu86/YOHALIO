@@ -38,9 +38,39 @@ function Ring({ pct, color, glyph, busy, waiting, dim }: { pct: number; color: s
   );
 }
 
-function Corner({ cls }: { cls: string }) {
-  return <svg className={`cn-corner ${cls}`} viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path d="M18 0V18H0A18 18 0 0 0 18 0Z" /></svg>;
+function Corner({ cls, size }: { cls: string; size: number }) {
+  return <svg className={`cn-corner ${cls}`} viewBox="0 0 18 18" width={size} height={size} style={{ visibility: size < 0.5 ? 'hidden' : 'visible' }} aria-hidden="true"><path d="M18 0V18H0A18 18 0 0 0 18 0Z" /></svg>;
 }
+
+/**
+ * Spring with SwiftUI's parameters (response, dampingFraction), integrated every frame.
+ * Codenotch folds and unfolds on spring(response 0.62, damping 0.72): slow enough to have mass,
+ * with one soft overshoot. Reduced Motion jumps straight to the target.
+ */
+function useSpring(target: number, response: number, damping: number): number {
+  const [v, setV] = useState(target);
+  const st = useRef({ x: target, vel: 0, raf: 0 });
+  useEffect(() => {
+    const s = st.current;
+    cancelAnimationFrame(s.raf);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { s.x = target; s.vel = 0; setV(target); return; }
+    const k = (2 * Math.PI / response) ** 2, c = (4 * Math.PI * damping) / response;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      s.vel += (-k * (s.x - target) - c * s.vel) * dt; s.x += s.vel * dt;
+      if (Math.abs(s.x - target) < 0.0005 && Math.abs(s.vel) < 0.002) { s.x = target; s.vel = 0; setV(target); return; }
+      setV(s.x); s.raf = requestAnimationFrame(step);
+    };
+    s.raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(s.raf);
+  }, [target, response, damping]);
+  return v;
+}
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const PILL = { along: 80, across: 10 }; // the folded notch: a deliberate handle, not a sliver
+const HOT = { along: 170, across: 36 }; // the pill is small, so the region that wakes it is larger
+const OUT = 11; // contents slide this far toward the edge while folded
 
 export function Notch() {
   const [prefs, setPrefs] = useState<NotchPrefs | null>(null);
@@ -90,9 +120,22 @@ export function Notch() {
   }), [bubble, close, load, setHit, pinned]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); setPinned(false); } }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [close]);
 
+  const shown = !!prefs && (prefs.alwaysShow || revealed || pinned || peek || !!bubble);
+  const t = useSpring(shown ? 1 : 0, 0.62, 0.72);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const cellRefs = useRef<Record<string, HTMLElement | null>>({});
+  const orbRef = useRef<HTMLButtonElement>(null);
+  const [full, setFull] = useState({ w: 72, h: 360 });
+  useEffect(() => {
+    const el = contentRef.current; if (!el) return;
+    const ro = new ResizeObserver(() => setFull({ w: el.offsetWidth, h: el.offsetHeight }));
+    ro.observe(el); return () => ro.disconnect();
+  }, [prefs?.edge, prefs?.scale]);
+  const [, force] = useState(0);
+  useEffect(() => { const r = () => force((x) => x + 1); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
+
   if (!prefs) return null;
   const edge = prefs.edge;
-  const shown = prefs.alwaysShow || revealed || pinned || peek || !!bubble;
 
   // ---- readings ----
   const now = new Date(); const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -187,37 +230,64 @@ export function Notch() {
     return null;
   };
 
+  const vertical = edge === 'right' || edge === 'left';
   const corners = edge === 'right' ? ['', 'fy'] : edge === 'left' ? ['fx', 'fxy'] : edge === 'top' ? ['fy', 'fxy'] : ['', 'fx'];
+  const tc = Math.max(0, t);
+  // The shape morphs from the resting pill to the full notch on the spring (it may overshoot slightly past 1).
+  const along = lerp(PILL.along, vertical ? full.h : full.w, t);
+  const across = lerp(PILL.across, vertical ? full.w : full.h, t);
+  const radius = lerp(PILL.across / 2, 26, Math.min(1, tc));
+  const flare = 18 * Math.min(1.1, tc);
+  const bodyStyle: React.CSSProperties = {
+    width: vertical ? across : along, height: vertical ? along : across,
+    borderRadius: edge === 'right' ? `${radius}px 0 0 ${radius}px` : edge === 'left' ? `0 ${radius}px ${radius}px 0` : edge === 'top' ? `0 0 ${radius}px ${radius}px` : `${radius}px ${radius}px 0 0`,
+  };
+  const outward = edge === 'right' ? [OUT, 0] : edge === 'left' ? [-OUT, 0] : edge === 'top' ? [0, -OUT] : [0, OUT];
+  // Cards float in a layer of their own (outside the clip), beside the element they explain.
+  const anchor = bubble ? (bubble === 'ask' ? orbRef.current : cellRefs.current[bubble]) : null;
+  const ar = anchor?.getBoundingClientRect();
+  const GAP = 16;
+  const cardPos: React.CSSProperties | undefined = ar && (edge === 'right' ? { right: window.innerWidth - ar.left + GAP, top: ar.top + ar.height / 2 }
+    : edge === 'left' ? { left: ar.right + GAP, top: ar.top + ar.height / 2 }
+    : edge === 'top' ? { top: ar.bottom + GAP, left: ar.left + ar.width / 2 } : { bottom: window.innerHeight - ar.top + GAP, left: ar.left + ar.width / 2 });
+  const cardName = bubble === 'ask' ? 'YOHALIOに聞く' : cells.find((c) => c.id === bubble)?.name;
   return (
     <div className={`cn edge-${edge} size-${prefs.scale} ${shown ? 'shown' : 'rest'}`}>
-      {!shown && <span className="cn-edge-hit" data-hit aria-hidden="true" onMouseEnter={() => enter(null)} />}
+      {!shown && <span className="cn-hot" data-hit aria-hidden="true" style={vertical ? { width: HOT.across, height: HOT.along } : { width: HOT.along, height: HOT.across }} onMouseEnter={() => enter(null)} />}
       <div className="cn-stack">
         <div className="cn-body-wrap" data-hit onMouseEnter={() => enter(bubble)} onMouseLeave={leaveAll}
           onContextMenu={(e) => { e.preventDefault(); void api().notchMenu({ pinned }); }}
-          onPointerDown={(e) => { if (!e.altKey) return; e.preventDefault(); drag.current = { last: edge === 'right' || edge === 'left' ? e.screenY : e.screenX }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
-          onPointerMove={(e) => { if (!drag.current) return; const cur = edge === 'right' || edge === 'left' ? e.screenY : e.screenX; const d = cur - drag.current.last; if (Math.abs(d) >= 1) { drag.current.last = cur; void api().notchMoveBy({ delta: d }); } }}
+          onPointerDown={(e) => { if (!e.altKey) return; e.preventDefault(); drag.current = { last: vertical ? e.screenY : e.screenX }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
+          onPointerMove={(e) => { if (!drag.current) return; const cur = vertical ? e.screenY : e.screenX; const d = cur - drag.current.last; if (Math.abs(d) >= 1) { drag.current.last = cur; void api().notchMoveBy({ delta: d }); } }}
           onPointerUp={() => { if (drag.current) { drag.current = null; void api().notchMoveEnd(); } }}>
-          <Corner cls={`c1 ${corners[0]}`} />
-          <div className="cn-body" role="toolbar" aria-label="YOHALIO ノッチ" onClick={(e) => { if (e.target === e.currentTarget && !prefs.alwaysShow) setPinned(!pinned); }}>
-            {shown ? cells.map((c) => (
-              <div key={c.id} className={`cn-cell ${bubble === c.id ? 'active' : ''}`}>
-                <button className="cn-cell-btn" aria-label={`${c.name} ${c.label}`} aria-expanded={bubble === c.id}
-                  onMouseEnter={() => enter(c.id)} onFocus={() => setBubble(c.id)}
-                  onClick={() => setBubble(bubble === c.id ? null : c.id)}>
-                  {c.ring}<span className="cn-label">{c.label}</span>
-                </button>
-                {bubble === c.id && <div className="cn-card" data-hit role="dialog" aria-label={c.name} onMouseEnter={() => enter(c.id)}>{card(c.id)}<span className="cn-tail" /></div>}
-              </div>)) : <span className="cn-pill" aria-hidden="true" />}
-
+          <Corner cls={`c1 ${corners[0]}`} size={flare} />
+          <div className="cn-body" style={bodyStyle} role="toolbar" aria-label="YOHALIO ノッチ" onClick={(e) => { if (e.target === e.currentTarget && !prefs.alwaysShow) setPinned(!pinned); }}>
+            {/* Contents keep their expanded layout while folding; the body's clip conceals them. */}
+            <div className={`cn-content ${shown ? 'in' : 'out'}`} ref={contentRef} aria-hidden={!shown}>
+              {cells.map((c, i) => (
+                <div key={c.id} className={`cn-cell ${bubble === c.id ? 'active' : ''}`} ref={(el) => { cellRefs.current[c.id] = el; }}
+                  style={{ transitionDelay: shown ? `${Math.min(i * 45, 180)}ms` : '0ms', transform: shown ? 'none' : `translate(${outward[0]}px, ${outward[1]}px)` }}>
+                  <button className="cn-cell-btn" tabIndex={shown ? 0 : -1} aria-label={`${c.name} ${c.label}`} aria-expanded={bubble === c.id}
+                    onMouseEnter={() => enter(c.id)} onFocus={() => setBubble(c.id)}
+                    onClick={() => setBubble(bubble === c.id ? null : c.id)}>
+                    {c.ring}<span className="cn-label">{c.label}</span>
+                  </button>
+                </div>))}
+            </div>
           </div>
-          <Corner cls={`c2 ${corners[1]}`} />
+          <Corner cls={`c2 ${corners[1]}`} size={flare} />
         </div>
-        {shown && <div className="cn-orb-wrap">
-          <button className={`cn-orb ${bubble === 'ask' ? 'on' : ''}`} data-hit aria-label="YOHALIOに聞く(⌘⌥Y)" title="YOHALIOに聞く(⌘⌥Y)" onMouseEnter={() => window.clearTimeout(leave.current)} onMouseLeave={leaveAll}
+        <div className="cn-orb-wrap">
+          <button ref={orbRef} className={`cn-orb ${bubble === 'ask' ? 'on' : ''} ${shown ? 'in' : 'out'}`} data-hit={shown ? '' : undefined} tabIndex={shown ? 0 : -1}
+            aria-label="YOHALIOに聞く(⌘⌥Y)" title="YOHALIOに聞く(⌘⌥Y)" onMouseEnter={() => { window.clearTimeout(leave.current); hovered.current = true; }} onMouseLeave={leaveAll}
             onClick={() => { if (bubble === 'ask') close(); else { setBubble('ask'); setHeld(true); setTimeout(() => inputRef.current?.focus(), 60); } }}><Icon name="sparkle" size={15} /></button>
-          {bubble === 'ask' && <div className="cn-card ask" data-hit role="dialog" aria-label="YOHALIOに聞く">{card('ask')}<span className="cn-tail" /></div>}
-        </div>}
+        </div>
       </div>
+      {bubble && cardPos && (
+        <div className={`cn-card ${bubble === 'ask' ? 'ask' : ''}`} key={bubble === 'ask' ? 'ask' : 'cell'} data-hit role="dialog" aria-label={cardName} style={cardPos}
+          onMouseEnter={() => enter(bubble)} onMouseLeave={leaveAll}>
+          <div className="cn-card-in" key={bubble}>{card(bubble)}</div><span className="cn-tail" />
+        </div>)}
     </div>
   );
 }

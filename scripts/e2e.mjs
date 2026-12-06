@@ -186,9 +186,13 @@ try {
       const react = (sel, fn) => nev(`(()=>{const el=document.querySelector(${JSON.stringify(sel)});const k=Object.keys(el).find(k=>k.startsWith('__reactProps'));el[k].${fn}();})()`);
       await sleep(3000);
       for (let i = 0; i < 20 && !(await nev(`!!document.querySelector('.cn.rest')`)); i++) await sleep(500); // a peek from the earlier demo job may still be open
-      check('notch rests hidden (thin pill, no rings) until the pointer reaches the edge', await nev(`!!document.querySelector('.cn.rest .cn-edge-hit') && document.querySelectorAll('.cn-cell').length===0`));
+      check('notch rests hidden (thin pill, no rings) until the pointer reaches the edge', await nev(`!!document.querySelector('.cn.rest .cn-hot') && !!document.querySelector('.cn-content.out') && Math.round(document.querySelector('.cn-body').getBoundingClientRect().width)===10`));
       await nshot('10b_notch_rest');
-      await react('.cn-edge-hit', 'onMouseEnter'); await sleep(500);
+      const widths = await nev(`(async()=>{const el=document.querySelector('.cn-hot');const k=Object.keys(el).find(k=>k.startsWith('__reactProps'));el[k].onMouseEnter();const w=[];const t0=performance.now();while(performance.now()-t0<1200){await new Promise(r=>requestAnimationFrame(r));w.push(document.querySelector('.cn-body').getBoundingClientRect().width);}return w})()`);
+      const finalW = widths[widths.length - 1], maxW = Math.max(...widths);
+      check('unfold morphs the pill into the notch over time (not a jump)', widths.some((w) => w > 12 && w < finalW - 8));
+      check('unfold springs: one soft overshoot, then settles', maxW > finalW + 0.5 && maxW < finalW * 1.12);
+      check('cells are staggered while unfolding', await nev(`getComputedStyle(document.querySelectorAll('.cn-cell')[3]).transitionDelay.startsWith('0.135')`));
       check('notch sits on the right edge with 4 ring cells', await nev(`!!document.querySelector('.cn.edge-right') && document.querySelectorAll('.cn-cell').length===4`));
       check('rings carry labels (load %, counts)', (await nev(`[...document.querySelectorAll('.cn-label')].map(e=>e.textContent).join(',')`)).includes('%'));
       await react('.cn-cell:nth-child(2) .cn-cell-btn', 'onMouseEnter'); await sleep(400);
@@ -196,7 +200,9 @@ try {
       await nshot('11_notch_tasks');
       await react('.cn-body-wrap', 'onMouseLeave'); await sleep(700);
       check('leaving the notch closes it automatically', await nev(`!!document.querySelector('.cn.rest') && !document.querySelector('.cn-card')`));
-      await react('.cn-edge-hit', 'onMouseEnter'); await sleep(500);
+      await sleep(900);
+      check('fold returns to the resting pill', await nev(`Math.round(document.querySelector('.cn-body').getBoundingClientRect().width)===10`));
+      await react('.cn-hot', 'onMouseEnter'); await sleep(900);
       await react('.cn-orb', 'onClick'); await sleep(400);
       check('the orb opens the ask card', await nev(`!!document.querySelector('.cn-card.ask')`));
       await nev(`[...document.querySelectorAll('.cn-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
