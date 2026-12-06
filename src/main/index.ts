@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
-import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, IntegrationError, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
+import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
 import { CalendarMirror } from '../core/calendar';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
@@ -42,6 +42,7 @@ const bad = (m: string) => ({ ok: false as const, error: { code: 'VALIDATION', m
 function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.infer<S>) => unknown) {
   ipcMain.handle(`yohalio:${name}`, (e, raw) => {
     if (!trustedSender(e)) return { ok: false as const, error: { code: 'PERMISSION_DENIED', message: 'untrusted sender', retryable: false } };
+    if (PLAN_CHANGING.has(name)) schedulePush();
     try {
       if (!schema) return fn(undefined as never);
       const p = schema.safeParse(raw);
@@ -52,6 +53,7 @@ function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.i
     }
   });
 }
+const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject']);
 const text = z.string().trim().min(1).max(4000);
 const idS = z.string().min(1).max(64);
 
@@ -145,7 +147,7 @@ handle('setLoginItem', z.object({ openAtLogin: z.boolean() }), (a) => {
 // ---- Integrations: GasAPI (Calendar / Classroom / Gmail) and Codex (AI) ----
 const getSetting = <T,>(key: string, fallback: T): T => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key=?").get(key) as { v: string } | undefined; try { return r ? { ...fallback, ...JSON.parse(r.v) } : fallback; } catch { return fallback; } };
 const putSetting = (key: string, v: unknown) => db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default',?,?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(key, JSON.stringify(v));
-const gasPrefs = () => getSetting<GasPrefs>('gas_prefs', { calendar: false, classroom: false, gmail: false });
+const gasPrefs = () => getSetting<GasPrefs>('gas_prefs', { calendar: false, classroom: false, gmail: false, pushPlan: false });
 const aiPrefs = () => getSetting<{ codex: boolean }>('ai_prefs', { codex: false });
 function readGasCred(): GasCred | null {
   try { if (!existsSync(credPath()) || !safeStorage.isEncryptionAvailable()) return null; return JSON.parse(safeStorage.decryptString(readFileSync(credPath()))) as GasCred; } catch { return null; }
@@ -158,6 +160,10 @@ async function syncAll(): Promise<SyncStatus> {
   syncing = true;
   try {
     const run = async (k: 'calendar' | 'classroom' | 'gmail', f: () => Promise<{ ok: boolean; count?: number; message?: string }>) => { if (!prefs[k]) return; try { st[k] = await f(); } catch (e) { st[k] = { ok: false, message: errMsg(e) }; } };
+    try { st.caps = await calendarCaps(cred); } catch { /* keep going: reads may still work */ }
+    if (prefs.calendar && prefs.pushPlan && st.caps?.create && st.caps.patch && st.caps.delete) {
+      try { st.push = await pushPlan(db, cred, todayBlocks()); } catch (e) { st.push = { ok: false, message: errMsg(e) }; }
+    }
     await run('calendar', () => syncCalendar(db, cred));
     await run('classroom', () => syncClassroom(db, cred));
     await run('gmail', () => syncGmail(db, svc, cred));
@@ -166,8 +172,39 @@ async function syncAll(): Promise<SyncStatus> {
     return st;
   } finally { syncing = false; }
 }
+/** Today's planned work blocks as absolute times (for writing to Google Calendar). */
+function todayBlocks() {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const at = (hm: string) => d0.getTime() + (Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))) * 60_000;
+  return computePlan().placed.map((p) => ({ taskId: p.taskId, title: p.title, startAt: at(p.start), endAt: at(p.end) }));
+}
+// After a change that moves the plan, push it a little later (coalesced) instead of on every click.
+let pushTimer: NodeJS.Timeout | undefined;
+function schedulePush() {
+  const p = gasPrefs(); if (!(p.calendar && p.pushPlan)) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    const cred = readGasCred(); if (!cred || syncing) return;
+    try { const st = getSetting<SyncStatus>('gas_status', { at: 0 }); st.push = await pushPlan(db, cred, todayBlocks()); putSetting('gas_status', st); } catch { /* next sync retries */ }
+  }, 20_000);
+  pushTimer.unref();
+}
+// ---- Edit Google Calendar events (needs calendar writeActions on the GasAPI key) ----
+const needCred = () => { const c = readGasCred(); if (!c) throw new IntegrationError('NO_CRED', 'GasAPIの接続情報がありません'); return c; };
+const afterCalendarWrite = async (cred: GasCred) => { try { await syncCalendar(db, cred); } catch { /* shows on next sync */ } for (const w of [mainWindow, notchWindow]) w?.webContents.send('yohalio:event', { type: 'synced' }); };
+const asResult = async <T,>(f: () => Promise<T>) => { try { return { ok: true as const, data: await f() }; } catch (e) { return { ok: false as const, error: { code: (e as IntegrationError).code ?? 'ERROR', message: errMsg(e), retryable: true } }; } };
+handle('calCaps', null, () => asResult(async () => calendarCaps(needCred())));
+handle('calEventGet', z.object({ eventId: z.string().min(1).max(1024) }), (a) => asResult(async () => {
+  const e = await getEvent(needCred(), a.eventId);
+  return { eventId: e.id, title: e.summary ?? '', startAt: e.start?.dateTime ? Date.parse(e.start.dateTime) : null, endAt: e.end?.dateTime ? Date.parse(e.end.dateTime) : null, attendees: Array.isArray(e.attendees) ? e.attendees.length : 0, recurring: !!e.recurringEventId, yohalio: !!e.extendedProperties?.private?.yohalio };
+}));
+const evInput = z.object({ title: z.string().trim().min(1).max(300), startAt: z.number().int().positive(), endAt: z.number().int().positive(), notify: z.boolean().default(false) });
+handle('calEventCreate', evInput, (a) => asResult(async () => { const c = needCred(); const e = await createEvent(c, a); await afterCalendarWrite(c); return { eventId: e.id }; }));
+handle('calEventUpdate', evInput.extend({ eventId: z.string().min(1).max(1024) }), (a) => asResult(async () => { const c = needCred(); await patchEvent(c, a.eventId, a, a.notify); await afterCalendarWrite(c); return { eventId: a.eventId }; }));
+handle('calEventDelete', z.object({ eventId: z.string().min(1).max(1024), notify: z.boolean().default(false) }), (a) => asResult(async () => { const c = needCred(); await deleteEvent(c, a.eventId, a.notify); await afterCalendarWrite(c); return { eventId: a.eventId }; }));
+
 handle('gasPrefs', null, () => ({ prefs: gasPrefs(), status: getSetting<SyncStatus>('gas_status', { at: 0 }), configured: !!readGasCred() }));
-handle('setGasPrefs', z.object({ calendar: z.boolean(), classroom: z.boolean(), gmail: z.boolean() }), (a) => { putSetting('gas_prefs', a); return { ok: true as const, data: a }; });
+handle('setGasPrefs', z.object({ calendar: z.boolean(), classroom: z.boolean(), gmail: z.boolean(), pushPlan: z.boolean().default(false) }), (a) => { putSetting('gas_prefs', a); if (a.pushPlan) schedulePush(); return { ok: true as const, data: a }; });
 handle('gasTest', null, async () => {
   const cred = readGasCred(); if (!cred) return bad('GasAPIのURLとキーを先に保存してください');
   try { const d = await gasDiagnose(cred); return { ok: true as const, data: { apiVersion: d.apiVersion ?? '-', actions: d.actions.length, readOnly: d.readOnly ?? null } }; }
@@ -205,7 +242,7 @@ function computePlan(): PlanView {
     placed: r.placed.map((p) => ({ taskId: p.taskId, title: title(p.taskId), start: fmt(p.start), end: fmt(p.end) })),
     unplaced: r.unplaced.map((u) => ({ ...u, title: title(u.taskId) })),
     schedule: sc,
-    events: week.map((e) => ({ title: e.title, startAt: e.startAt, endAt: e.endAt })),
+    events: week.map((e) => ({ eventId: e.eventId, title: e.title, startAt: e.startAt, endAt: e.endAt })),
   };
 }
 handle('planToday', null, () => computePlan());

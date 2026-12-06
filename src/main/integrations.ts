@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ClassroomSync, isActionAllowed, type CwItem, type SubmissionState } from '../core/google';
+import { ClassroomSync, isActionAllowed, isWriteAllowed, type CwItem, type SubmissionState } from '../core/google';
 import { CalendarMirror, type ExtEvent } from '../core/calendar';
 import type { Service } from '../core/service';
 
@@ -15,7 +15,7 @@ export class IntegrationError extends Error { constructor(public code: string, m
 
 /** One POST {apiKey, action, params}. HTTP 200 can still be an error: the JSON `ok` decides. Never logs the key. */
 export async function gasCall<T = unknown>(cred: GasCred, action: string, params: Record<string, unknown> = {}, timeoutMs = 25_000): Promise<T> {
-  if (!isActionAllowed(action)) throw new IntegrationError('FORBIDDEN_LOCAL', `許可していない操作です: ${action}`);
+  if (!isActionAllowed(action) && !isWriteAllowed(action)) throw new IntegrationError('FORBIDDEN_LOCAL', `許可していない操作です: ${action}`);
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const res = await fetch(cred.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: cred.key, action, params }), redirect: 'follow', signal: ctl.signal });
@@ -52,19 +52,19 @@ async function listAll<T>(cred: GasCred, action: string, params: Record<string, 
   throw new IntegrationError('TOO_MANY_PAGES', `${action}: ページが多すぎるため途中で止めました`);
 }
 
-export interface GasPrefs { calendar: boolean; classroom: boolean; gmail: boolean }
+export interface GasPrefs { calendar: boolean; classroom: boolean; gmail: boolean; pushPlan?: boolean }
 export interface ServiceResult { ok: boolean; count?: number; message?: string }
-export interface SyncStatus { at: number; calendar?: ServiceResult; classroom?: ServiceResult; gmail?: ServiceResult }
+export interface SyncStatus { at: number; calendar?: ServiceResult; classroom?: ServiceResult; gmail?: ServiceResult; push?: ServiceResult; caps?: { create: boolean; patch: boolean; delete: boolean } }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 function rfc3339(d: Date) { const o = -d.getTimezoneOffset(); const s = o >= 0 ? '+' : '-'; return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00${s}${pad(Math.floor(Math.abs(o) / 60))}:${pad(Math.abs(o) % 60)}`; }
 
-export async function gasDiagnose(cred: GasCred): Promise<{ apiVersion?: string; actions: string[]; readOnly?: boolean }> {
-  const d = await gasCall<{ apiVersion?: string; actions?: string[]; readOnly?: boolean }>(cred, 'system.info');
-  return { apiVersion: d.apiVersion, actions: d.actions ?? [], readOnly: d.readOnly };
+export async function gasDiagnose(cred: GasCred): Promise<{ apiVersion?: string; actions: string[]; readOnly?: boolean; writeActions: string[] }> {
+  const d = await gasCall<{ apiVersion?: string; actions?: string[]; readOnly?: boolean; writeActions?: string[] }>(cred, 'system.info');
+  return { apiVersion: d.apiVersion, actions: d.actions ?? [], readOnly: d.readOnly, writeActions: d.writeActions ?? [] };
 }
 
-type GEvent = { id: string; status?: string; summary?: string; recurringEventId?: string; originalStartTime?: { dateTime?: string; date?: string }; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; transparency?: string };
+type GEvent = { id: string; extendedProperties?: { private?: Record<string, string> }; attendees?: unknown[]; status?: string; summary?: string; recurringEventId?: string; originalStartTime?: { dateTime?: string; date?: string }; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; transparency?: string };
 export async function syncCalendar(db: DatabaseSync, cred: GasCred): Promise<ServiceResult> {
   const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - ((from.getDay() + 6) % 7)); // this Monday
   const to = new Date(from); to.setDate(to.getDate() + 14);
@@ -72,6 +72,7 @@ export async function syncCalendar(db: DatabaseSync, cred: GasCred): Promise<Ser
   const mirror = new CalendarMirror(db, 'ws_default', 'int_gcal_gas');
   const events: ExtEvent[] = []; const keep = new Set<string>();
   for (const e of items) {
+    if (e.extendedProperties?.private?.yohalio) continue; // YOHALIO's own work blocks are not outside appointments
     const instanceKey = e.recurringEventId ? (e.originalStartTime?.dateTime ?? e.originalStartTime?.date ?? '') : '';
     if (e.status === 'cancelled' || e.transparency === 'transparent') { events.push({ calendarId: 'primary', eventId: e.id, instanceKey, deleted: true }); continue; }
     if (e.start?.dateTime && e.end?.dateTime) {
@@ -126,6 +127,65 @@ export async function syncGmail(db: DatabaseSync, svc: Service, cred: GasCred): 
     const text = [m.subject ?? '(件名なし)', (m.snippet ?? '').slice(0, 200)].filter(Boolean).join('\n');
     const r = svc.ingest({ externalId: `gmail:${m.id}`, text, recipient: 'self' }, 'int_gmail_gas');
     if (r.ok && !r.data.duplicate) n++;
+  }
+  return { ok: true, count: n };
+}
+
+/* ----------------------------------------------------- */
+/* Google Calendar writes (need writeActions on the key)  */
+/* ----------------------------------------------------- */
+const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Tokyo';
+const when = (ms: number) => ({ dateTime: rfc3339(new Date(ms)), timeZone: tz() });
+export async function calendarCaps(cred: GasCred): Promise<{ create: boolean; patch: boolean; delete: boolean }> {
+  const w = new Set((await gasDiagnose(cred)).writeActions);
+  return { create: w.has('calendar.events.create'), patch: w.has('calendar.events.patch'), delete: w.has('calendar.events.delete') };
+}
+export async function getEvent(cred: GasCred, eventId: string) { return gasCall<GEvent>(cred, 'calendar.events.get', { eventId }); }
+export async function createEvent(cred: GasCred, e: { title: string; startAt: number; endAt: number; description?: string; yohalio?: string }) {
+  if (!(e.endAt > e.startAt)) throw new IntegrationError('INVALID', '終了は開始より後にしてください');
+  const resource: Record<string, unknown> = { summary: e.title, start: when(e.startAt), end: when(e.endAt) };
+  if (e.description) resource.description = e.description;
+  if (e.yohalio) { resource.extendedProperties = { private: { yohalio: e.yohalio } }; resource.transparency = 'opaque'; }
+  return gasCall<GEvent>(cred, 'calendar.events.create', { resource, sendUpdates: 'none' });
+}
+export async function patchEvent(cred: GasCred, eventId: string, e: { title?: string; startAt?: number; endAt?: number }, notify: boolean) {
+  if (e.startAt !== undefined && e.endAt !== undefined && !(e.endAt > e.startAt)) throw new IntegrationError('INVALID', '終了は開始より後にしてください');
+  const resource: Record<string, unknown> = {};
+  if (e.title !== undefined) resource.summary = e.title;
+  if (e.startAt !== undefined) resource.start = when(e.startAt);
+  if (e.endAt !== undefined) resource.end = when(e.endAt);
+  return gasCall<GEvent>(cred, 'calendar.events.patch', { eventId, resource, sendUpdates: notify ? 'all' : 'none' });
+}
+export async function deleteEvent(cred: GasCred, eventId: string, notify: boolean) {
+  return gasCall<{ id: string; deleted: boolean }>(cred, 'calendar.events.delete', { eventId, sendUpdates: notify ? 'all' : 'none' });
+}
+
+/**
+ * Writes today's planned work blocks to Google Calendar as YOHALIO-tagged events, and keeps them in step:
+ * moved → patched, no longer planned (done, deleted, unplaced) → deleted. Blocks that already started are left alone,
+ * so the calendar is not rewritten every time the plan shifts. Only events YOHALIO created itself are ever touched.
+ */
+export async function pushPlan(db: DatabaseSync, cred: GasCred, blocks: { taskId: string; title: string; startAt: number; endAt: number }[], now = Date.now()): Promise<ServiceResult> {
+  new CalendarMirror(db, 'ws_default', 'int_gcal_gas'); // ensures the integration row exists
+  const day = new Date(now); day.setHours(0, 0, 0, 0); const dayKey = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  const maps = db.prepare("SELECT id, internal_id taskId, external_id eventId, revision FROM external_mappings WHERE integration_id='int_gcal_gas' AND entity_type='plan_block'").all() as { id: string; taskId: string; eventId: string; revision: string }[];
+  const rev = (b: { startAt: number; endAt: number }) => `${dayKey}|${b.startAt}|${b.endAt}`;
+  let n = 0;
+  for (const m of maps) {
+    const [mDay, mStart] = m.revision.split('|'); const started = Number(mStart) <= now;
+    const b = blocks.find((x) => x.taskId === m.taskId);
+    if (mDay !== dayKey || started) {
+      if (mDay !== dayKey || !b) db.prepare('DELETE FROM external_mappings WHERE id=?').run(m.id); // past blocks stay in the calendar as a record
+      continue;
+    }
+    if (!b) { try { await deleteEvent(cred, m.eventId, false); } catch (e) { if ((e as IntegrationError).code !== 'UPSTREAM_NOT_FOUND') throw e; } db.prepare('DELETE FROM external_mappings WHERE id=?').run(m.id); n++; continue; }
+    if (m.revision !== rev(b)) { await patchEvent(cred, m.eventId, { title: `▶ ${b.title}`, startAt: b.startAt, endAt: b.endAt }, false); db.prepare('UPDATE external_mappings SET revision=? WHERE id=?').run(rev(b), m.id); n++; }
+  }
+  for (const b of blocks) {
+    if (b.startAt <= now || maps.some((m) => m.taskId === b.taskId && m.revision.startsWith(dayKey))) continue;
+    const ev = await createEvent(cred, { title: `▶ ${b.title}`, startAt: b.startAt, endAt: b.endAt, description: 'YOHALIOが計画した作業時間です。YOHALIOで変更すると自動で更新されます。', yohalio: `task:${b.taskId}` });
+    db.prepare("INSERT INTO external_mappings(id,integration_id,entity_type,internal_id,external_id,revision) VALUES(?, 'int_gcal_gas','plan_block',?,?,?)").run(`map_${ev.id}`, b.taskId, ev.id, rev(b));
+    n++;
   }
   return { ok: true, count: n };
 }

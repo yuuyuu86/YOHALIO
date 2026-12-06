@@ -35,6 +35,6 @@ export class CalendarMirror {
     for (const r of rows) if (!keepIds.has(`${r.e}|${r.k}`)) this.db.prepare('UPDATE calendar_events SET deleted_at=? WHERE id=?').run(Date.now(), r.id);
   }
   timedBetween(from: number, to: number) {
-    return this.db.prepare('SELECT title, start_at AS startAt, end_at AS endAt FROM calendar_events WHERE deleted_at IS NULL AND start_at IS NOT NULL AND start_at < ? AND end_at > ? ORDER BY start_at').all(to, from) as { title: string; startAt: number; endAt: number }[];
+    return this.db.prepare('SELECT external_event_id AS eventId, title, start_at AS startAt, end_at AS endAt FROM calendar_events WHERE integration_id=? AND deleted_at IS NULL AND start_at IS NOT NULL AND start_at < ? AND end_at > ? ORDER BY start_at').all(this.integrationId, to, from) as { eventId: string; title: string; startAt: number; endAt: number }[];
   }
 }

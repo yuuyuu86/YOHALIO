@@ -8,7 +8,7 @@ describe('calendar mirror (mock, G4 logic)', () => {
   it('re-applying same event does not duplicate (Notion Calendar shares the Google source)', () => {
     const c = mk(); const e = { calendarId: 'p', eventId: 'e1', title: '会議', startAt: 10 * H, endAt: 11 * H };
     c.apply([e]); c.apply([{ ...e, title: '会議(更新)' }]);
-    expect(c.timedBetween(0, 100 * H)).toEqual([{ title: '会議(更新)', startAt: 10 * H, endAt: 11 * H }]);
+    expect(c.timedBetween(0, 100 * H)).toEqual([{ eventId: 'e1', title: '会議(更新)', startAt: 10 * H, endAt: 11 * H }]);
   });
   it('recurring instances are distinct; deletion tombstones one instance', () => {
     const c = mk();

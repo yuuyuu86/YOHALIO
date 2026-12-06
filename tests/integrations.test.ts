@@ -88,3 +88,67 @@ describe('sync via GasAPI', () => {
     expect(s.inbox()).toHaveLength(2);
   });
 });
+
+describe('Google Calendar writes', () => {
+  let srv: Server; let u = '';
+  const store = new Map<string, { id: string; summary?: string; start?: { dateTime: string }; end?: { dateTime: string }; extendedProperties?: { private?: Record<string, string> } }>();
+  const calls: { action: string; params: any }[] = [];
+  let n = 0;
+  beforeAll(async () => {
+    srv = createServer((req, res) => {
+      let body = ''; req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        const { action, params } = JSON.parse(body); calls.push({ action, params });
+        const send = (data: unknown) => res.end(JSON.stringify({ ok: true, data }));
+        if (action === 'system.info') return send({ apiVersion: '1', actions: [], writeActions: ['calendar.events.create', 'calendar.events.patch', 'calendar.events.delete'] });
+        if (action === 'calendar.events.create') { const id = `ev${++n}`; store.set(id, { id, ...params.resource }); return send(store.get(id)); }
+        if (action === 'calendar.events.patch') { const e = store.get(params.eventId); if (!e) return res.end(JSON.stringify({ ok: false, error: { code: 'UPSTREAM_NOT_FOUND' } })); Object.assign(e, params.resource); return send(e); }
+        if (action === 'calendar.events.delete') { store.delete(params.eventId); return send({ id: params.eventId, deleted: true }); }
+        if (action === 'calendar.events.list') return send({ items: [...store.values()], nextPageToken: null });
+        res.end(JSON.stringify({ ok: false, error: { code: 'UNKNOWN_ACTION' } }));
+      });
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+    u = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/exec`;
+  });
+  afterAll(() => srv.close());
+  const c = () => ({ url: u, key: 'k' });
+
+  it('reports write capability from system.info', async () => {
+    const { calendarCaps } = await import('../src/main/integrations');
+    expect(await calendarCaps(c())).toEqual({ create: true, patch: true, delete: true });
+  });
+  it('user edits: create / patch / delete reach Google; attendees are not notified unless asked', async () => {
+    const { createEvent, patchEvent, deleteEvent } = await import('../src/main/integrations');
+    const t0 = Date.now() + 3_600_000;
+    const e = await createEvent(c(), { title: '歯医者', startAt: t0, endAt: t0 + 1_800_000 });
+    await patchEvent(c(), e.id, { title: '歯医者(変更)', startAt: t0, endAt: t0 + 3_600_000 }, false);
+    expect(store.get(e.id)?.summary).toBe('歯医者(変更)');
+    expect(calls.filter((x) => x.action === 'calendar.events.patch').at(-1)?.params.sendUpdates).toBe('none');
+    await deleteEvent(c(), e.id, true);
+    expect(calls.at(-1)?.params.sendUpdates).toBe('all');
+    expect(store.has(e.id)).toBe(false);
+    await expect(createEvent(c(), { title: 'x', startAt: t0, endAt: t0 })).rejects.toMatchObject({ code: 'INVALID' });
+  });
+  it('mail send and Classroom submit stay impossible even with a write-enabled key', async () => {
+    for (const a of ['gmail.messages.send', 'gmail.drafts.create', 'classroom.submissions.turnIn', 'calendar.events.move']) await expect(gasCall(c(), a)).rejects.toMatchObject({ code: 'FORBIDDEN_LOCAL' });
+  });
+  it('plan blocks: created, moved (patched), removed when no longer planned; started blocks are left alone', async () => {
+    const { pushPlan } = await import('../src/main/integrations');
+    const db = openDb(); new Service(db); store.clear();
+    const now = new Date(); now.setHours(9, 0, 0, 0); const T = now.getTime(); const H = 3_600_000;
+    let r = await pushPlan(db, c(), [{ taskId: 'a', title: '資料', startAt: T + H, endAt: T + 2 * H }, { taskId: 'b', title: '読書', startAt: T + 3 * H, endAt: T + 4 * H }], T);
+    expect(r.count).toBe(2); expect([...store.values()].map((e) => e.summary).sort()).toEqual(['▶ 読書', '▶ 資料']);
+    expect([...store.values()].every((e) => e.extendedProperties?.private?.yohalio?.startsWith('task:'))).toBe(true);
+    r = await pushPlan(db, c(), [{ taskId: 'a', title: '資料', startAt: T + 2 * H, endAt: T + 3 * H }], T); // a moved, b done
+    expect(r.count).toBe(2); expect(store.size).toBe(1);
+    expect(Date.parse([...store.values()][0].start!.dateTime)).toBe(T + 2 * H);
+    r = await pushPlan(db, c(), [], T + 2.5 * H); // a already started: keep it as a record
+    expect(store.size).toBe(1);
+  });
+  it('YOHALIO blocks read back from Google are not treated as appointments', async () => {
+    const db = openDb(); new Service(db);
+    await syncCalendar(db, c());
+    expect(new CalendarMirror(db, 'ws_default', 'int_gcal_gas').timedBetween(0, 8e15)).toHaveLength(0);
+  });
+});

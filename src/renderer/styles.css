@@ -497,3 +497,9 @@ html.notch-root, html.notch-root body, html.notch-root #root { background: trans
 .list > .row:last-child, .list > div:last-child > .row:last-child { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }
 .row { position: relative; }
 .row:has(.menu), .row:has([aria-expanded="true"]) { z-index: 25; }
+
+.tblock.editable { cursor: pointer; transition: filter .15s ease, box-shadow .15s ease; }
+.tblock.editable:hover, .tblock.editable:focus-visible { filter: brightness(.97); box-shadow: 0 0 0 2px var(--info); outline: none; }
+.week .slot { cursor: default; }
+.rp-head .btn { margin-left: auto; }
+code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--hover); border-radius: 4px; padding: 1px 4px; }

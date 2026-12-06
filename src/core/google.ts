@@ -8,10 +8,13 @@ export type Policy = 'unverified' | 'allowed' | 'blocked';
 
 /** Read-only allowlist. Anything else (submit, turn-in, reclaim, grade, roster, write) is denied. */
 export const ALLOWED_ACTIONS = new Set([
-  'system.info', 'gmail.messages.list', 'gmail.messages.get', 'gmail.history.list', 'calendar.calendars.list', 'calendar.events.list', 'calendar.events.sync',
+  'system.info', 'gmail.messages.list', 'gmail.messages.get', 'gmail.history.list', 'calendar.calendars.list', 'calendar.events.list', 'calendar.events.get', 'calendar.events.sync',
   'classroom.courses.list', 'classroom.courseWork.list', 'classroom.courseWork.get', 'classroom.submissions.list', 'classroom.materials.list', 'classroom.announcements.list',
 ]);
 export const isActionAllowed = (a: string) => ALLOWED_ACTIONS.has(a);
+/** Calendar writes, used only for the user's own edits and for YOHALIO's own work blocks. Mail send / Classroom submit stay impossible. */
+export const CALENDAR_WRITE_ACTIONS = new Set(['calendar.events.create', 'calendar.events.patch', 'calendar.events.delete']);
+export const isWriteAllowed = (a: string) => CALENDAR_WRITE_ACTIONS.has(a);
 
 export function classifyResponse(r: { httpStatus: number; ok: boolean; code?: string }): 'ok' | 'blocked' | 'authorized-resync' | 'error' {
   if (r.code === 'SYNC_TOKEN_EXPIRED') return 'authorized-resync';
