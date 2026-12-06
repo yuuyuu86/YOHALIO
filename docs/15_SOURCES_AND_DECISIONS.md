@@ -36,13 +36,13 @@
 
 ## 2026-12-06 実装時の追記
 ### 決定
-- ライセンス: プロプライエタリ(All rights reserved)。`LICENSE` を追加し、package.json は `UNLICENSED`。権利者表記は GitHub アカウント名(必要なら本名・屋号に変更)。
+- ライセンス(更新): 当初プロプライエタリとしたが、SIWCの対象が「open-source and locally hosted apps」のため、利用者の決定でコードをMITに変更(`LICENSE`、package.json `MIT`)。ブランド素材は対象外。権利者表記は GitHub アカウント名。リポジトリは現在も非公開で、公開は未実施(要承認)。SIWCが「公開されたOSS」を要件とするか、非公開リポジトリで足りるかは未確認。
 - ドメインは未取得。ドメイン依存機能は現時点でなし。macOS appId は暫定(`app.yohalio.desktop`)。商標は未確認のまま。
 - Apple Developer: 利用者は加入済みと申告。署名・公証は利用者のIDで実行(未実施)。
 
 ### Sign in with ChatGPT / Codex app-server(実装時に公式ページを再確認。2026-12-06 取得)
 出典: developers.openai.com/siwc/token-sharing-open-source ほか3ページ(preview-limitations, codex-app-server, profiles-and-sessions)。sign-in / token-reference / errors ページは未読。
-- 対象は「open-source and locally hosted apps」。有料アプリやリモートホストは interest form 経由。個人利用の可否は記載なし。**プロプライエタリ(非OSS)とした場合、この文書の対象に当たるか未確認。G1の実接続前に要確認(公式への問い合わせが必要な可能性)。**
+- 対象は「open-source and locally hosted apps」。有料アプリやリモートホストは interest form 経由。個人利用の可否は記載なし。**MITにしたが、リポジトリが非公開の間に対象となるか、また個人利用の可否は未確認。G1の実接続前に要確認。**
 - ChatGPTの会話や他のアカウント情報へのアクセスは付与されない。Responses APIは `store:false`, `stream:true` 必須、多数のパラメータ・hosted toolsは非対応。
 - OAuth: PKCE + loopback、`ext_agent_host_id` を永続化、refresh tokenはローテーション(更新を直列化)、失効は revocation endpoint。資格情報はローカルの保護された保管先のみ(ログ・URL・ブラウザストレージ禁止)。
 - 利用枠: Plusの5時間枠は ChatGPT プランを使う全アプリで共有。追加課金の扱いは記載なし(chatgpt.com/settings/usage で確認・制限)。
