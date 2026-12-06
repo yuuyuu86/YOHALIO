@@ -38,6 +38,8 @@ function gasMessage(code?: string, msg?: string): string {
   };
   return (code && m[code]) || msg || 'GasAPIでエラーが起きました';
 }
+/** GasAPI accepts pageSize 1–100 (docs/API.md). */
+export const GAS_MAX_PAGE = 100;
 /** Reads every page; refuses to return a partial list (the caller must not treat a partial read as complete). */
 async function listAll<T>(cred: GasCred, action: string, params: Record<string, unknown>, maxPages = 10): Promise<T[]> {
   const out: T[] = []; let pageToken: string | undefined;
@@ -66,7 +68,7 @@ type GEvent = { id: string; status?: string; summary?: string; recurringEventId?
 export async function syncCalendar(db: DatabaseSync, cred: GasCred): Promise<ServiceResult> {
   const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - ((from.getDay() + 6) % 7)); // this Monday
   const to = new Date(from); to.setDate(to.getDate() + 14);
-  const items = await listAll<GEvent>(cred, 'calendar.events.list', { timeMin: rfc3339(from), timeMax: rfc3339(to), singleEvents: true, orderBy: 'startTime', pageSize: 250 });
+  const items = await listAll<GEvent>(cred, 'calendar.events.list', { timeMin: rfc3339(from), timeMax: rfc3339(to), singleEvents: true, orderBy: 'startTime', pageSize: GAS_MAX_PAGE });
   const mirror = new CalendarMirror(db, 'ws_default', 'int_gcal_gas');
   const events: ExtEvent[] = []; const keep = new Set<string>();
   for (const e of items) {
@@ -90,26 +92,28 @@ type CourseWork = { id: string; title?: string; state?: string; alternateLink?: 
 type Submission = { courseWorkId: string; state?: SubmissionState; late?: boolean };
 export async function syncClassroom(db: DatabaseSync, cred: GasCred): Promise<ServiceResult> {
   const courses = await listAll<Course>(cred, 'classroom.courses.list', { courseStates: ['ACTIVE'], pageSize: 50 }, 4);
-  const items: CwItem[] = []; const errors: string[] = [];
+  const items: CwItem[] = []; const errors: string[] = []; const done: { courseId: string; courseworkId: string }[] = [];
   const weekAgo = Date.now() - 7 * 86_400_000;
   for (const c of courses) {
     try {
-      const works = await listAll<CourseWork>(cred, 'classroom.courseWork.list', { courseId: c.id, orderBy: 'dueDate desc', pageSize: 60 }, 3);
+      const works = await listAll<CourseWork>(cred, 'classroom.courseWork.list', { courseId: c.id, orderBy: 'dueDate desc', pageSize: GAS_MAX_PAGE }, 3);
       let subs: Submission[] = []; let subFetch: 'ok' | 'failed' = 'ok';
-      try { subs = await listAll<Submission>(cred, 'classroom.submissions.list', { courseId: c.id, courseWorkId: '-', pageSize: 200 }, 5); } catch { subFetch = 'failed'; }
+      try { subs = await listAll<Submission>(cred, 'classroom.submissions.list', { courseId: c.id, courseWorkId: '-', pageSize: GAS_MAX_PAGE }, 10); } catch { subFetch = 'failed'; }
       for (const w of works) {
         if (w.state && w.state !== 'PUBLISHED') continue;
         const due = w.dueDate ? Date.UTC(w.dueDate.year, w.dueDate.month - 1, w.dueDate.day, w.dueTime?.hours ?? 23, w.dueTime?.minutes ?? 59) : null;
         if (due !== null && due < weekAgo) continue; // long past
         if (due === null && w.updateTime && Date.parse(w.updateTime) < Date.now() - 30 * 86_400_000) continue; // old, undated
         const sub = subs.find((x) => x.courseWorkId === w.id);
-        if (sub?.state === 'TURNED_IN' || sub?.state === 'RETURNED') continue; // nothing left to do (shown in Classroom itself)
+        if (sub?.state === 'TURNED_IN' || sub?.state === 'RETURNED') { done.push({ courseId: c.id, courseworkId: w.id }); continue; } // nothing left to do
         items.push({ courseId: c.id, courseName: c.name, courseworkId: w.id, title: `${w.title ?? '課題'}${c.name ? `(${c.name})` : ''}`, alternateLink: w.alternateLink, dueDate: w.dueDate, dueTime: w.dueTime,
           submission: subFetch === 'failed' ? { fetch: 'failed' } : sub ? { fetch: 'ok', state: sub.state, late: sub.late } : { fetch: 'empty' } });
       }
     } catch { errors.push(c.id); }
   }
-  new ClassroomSync(db, 'ws_default', 'int_classroom_gas', 'gasapi').sync({ fetchPage: () => ({ items }) });
+  const cs = new ClassroomSync(db, 'ws_default', 'int_classroom_gas', 'gasapi');
+  cs.sync({ fetchPage: () => ({ items }) });
+  for (const d of done) cs.retire(d.courseId, d.courseworkId);
   return { ok: errors.length === 0, count: items.length, message: errors.length ? `${errors.length}件の授業を取得できませんでした` : undefined };
 }
 

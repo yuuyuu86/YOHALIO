@@ -103,6 +103,13 @@ export class ClassroomSync {
       return { status: 'ok', processed: n };
     } catch (e) { this.db.exec('ROLLBACK'); throw e; }
   }
+  /** Coursework found to be submitted/returned: drop the row and its candidate task, unless the user already accepted it. */
+  retire(courseId: string, courseworkId: string) {
+    const r = this.db.prepare('SELECT task_id t FROM classroom_coursework WHERE integration_id=? AND course_id=? AND coursework_id=?').get(this.integrationId, courseId, courseworkId) as { t: string | null } | undefined;
+    if (!r) return;
+    if (r.t) this.db.prepare("UPDATE tasks SET deleted_at=?, version=version+1 WHERE id=? AND created_by='classroom_sync' AND status='detected' AND deleted_at IS NULL").run(Date.now(), r.t);
+    this.db.prepare('DELETE FROM classroom_coursework WHERE integration_id=? AND course_id=? AND coursework_id=?').run(this.integrationId, courseId, courseworkId);
+  }
   list() {
     return this.db.prepare('SELECT course_id AS courseId, coursework_id AS courseworkId, task_id AS taskId, title, due_at AS dueAt, due_date AS dueDate, submission_state AS submissionState FROM classroom_coursework ORDER BY due_at IS NULL, due_at').all() as { courseId: string; courseworkId: string; taskId: string | null; title: string; dueAt: number | null; dueDate: string | null; submissionState: SubmissionState }[];
   }

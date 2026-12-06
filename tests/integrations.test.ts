@@ -9,6 +9,7 @@ import { gasCall, gasDiagnose, syncCalendar, syncClassroom, syncGmail, Integrati
 /** A fake GasAPI: same request/response shape as the real one ({apiKey, action, params} → {ok, data, error}). */
 let server: Server; let url = '';
 const seen: string[] = [];
+const submitted = new Set<string>();
 const now = new Date();
 const iso = (h: number, d = 0) => { const x = new Date(now); x.setDate(x.getDate() + d); x.setHours(h, 0, 0, 0); return x.toISOString(); };
 const fut = new Date(Date.now() + 3 * 86_400_000);
@@ -19,6 +20,7 @@ beforeAll(async () => {
       if (req.url === '/html') { res.end('<html>login</html>'); return; }
       const { apiKey, action, params } = JSON.parse(body);
       seen.push(action);
+      if (params?.pageSize !== undefined && (params.pageSize < 1 || params.pageSize > 100)) { res.end(JSON.stringify({ ok: false, error: { code: 'INVALID_PARAMS', message: 'pageSizeの値が不正です。' } })); return; }
       const send = (data: unknown) => res.end(JSON.stringify({ ok: true, data, error: null }));
       if (apiKey !== 'good-key-0123456789') { res.end(JSON.stringify({ ok: false, data: null, error: { code: 'UNAUTHORIZED', message: 'x', status: 401 } })); return; }
       if (action === 'system.info') return send({ apiVersion: '1', actions: ['system.info', 'calendar.events.list'], readOnly: true });
@@ -31,7 +33,7 @@ beforeAll(async () => {
         { id: 'w1', title: '課題A', state: 'PUBLISHED', dueDate: { year: fut.getUTCFullYear(), month: fut.getUTCMonth() + 1, day: fut.getUTCDate() }, dueTime: { hours: 14, minutes: 0 } },
         { id: 'w2', title: '提出済み', state: 'PUBLISHED' },
         { id: 'w3', title: '昔の課題', state: 'PUBLISHED', dueDate: { year: 2020, month: 1, day: 1 } }], nextPageToken: null });
-      if (action === 'classroom.submissions.list') return send({ items: [{ courseWorkId: 'w2', state: 'TURNED_IN' }], nextPageToken: null });
+      if (action === 'classroom.submissions.list') return send({ items: [{ courseWorkId: 'w2', state: 'TURNED_IN' }, ...[...submitted].map((id) => ({ courseWorkId: id, state: 'TURNED_IN' }))], nextPageToken: null });
       if (action === 'gmail.messages.list') return send({ items: [{ id: 'm1', subject: '明日までに資料を作ってください', snippet: 'よろしく' }, { id: 'm2', subject: 'ありがとう', snippet: '' }] });
       res.end(JSON.stringify({ ok: false, error: { code: 'UNKNOWN_ACTION' } }));
     });
@@ -73,6 +75,10 @@ describe('sync via GasAPI', () => {
     expect(t[0]).toMatchObject({ status: 'detected', commitment: 'proposed', deadline_certainty: 'confirmed' });
     await syncClassroom(db, cred());
     expect(s.listTasks()).toHaveLength(1); // no duplicates on re-sync
+    submitted.add('w1'); // the student turns it in
+    await syncClassroom(db, cred());
+    expect(s.listTasks()).toHaveLength(0); // the candidate goes away
+    submitted.delete('w1');
   });
   it('gmail: requests go through the extractor; thanks-mail is not a task; re-sync does not duplicate', async () => {
     const db = openDb(); const s = new Service(db);
