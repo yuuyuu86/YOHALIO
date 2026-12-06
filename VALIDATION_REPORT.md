@@ -61,9 +61,13 @@
 - 30秒のsoak(12回のAPI操作): JSヒープ19MBで増加なし。**長時間(数時間)・スリープ復帰・利用枠は未測定。**
 - B04: `.icns` を1024pxに変換して目視。黒い角丸スクエア+白いY。Yの腕の先端が左右上端で角丸の輪郭に接して見える(公式素材の形状であり変更していない)。Dock/Finderでの実機表示は未確認のまま。
 
+## 追記 GasAPI接続情報の入力(2026-12-06)
+- Settingsに入力欄を追加。URLは `https://script.google.com/macros/s/<ID>/exec` のみ許可(他ホスト・http・認証情報入り・クエリ付きは拒否、単体9ケース)。キーはElectron safeStorage(macOS Keychain連携)で暗号化して保存し、rendererへ返さない。暗号化が使えない環境では保存しない。
+- この情報を使った通信は未実装(ゲートG9/G10未合格のため)。実際の保存(暗号化の実機動作)は未検証(e2eは拒否経路のみ)。
+
 ## 実行結果
-- `vitest`: 68 tests PASS(9ファイル)。`tsc --noEmit`: エラーなし。
-- `npm run e2e`: 19 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
+- `vitest`: 70 tests PASS(10ファイル)。`tsc --noEmit`: エラーなし。
+- `npm run e2e`: 21 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
 - 注意: 上記のPASSはすべてモック/合成データ。実サービスでは何も確認していない。
 
 ## 既知の問題・未実施

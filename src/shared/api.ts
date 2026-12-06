@@ -34,8 +34,11 @@ export interface YohalioApi {
   jobs(): Promise<{ id: string; kind: string; status: string; attempts: number; done: number; steps: number }[]>;
   jobStart(): Promise<Result<{ id: string }>>;
   jobControl(i: { id: string; op: 'pause' | 'resume' | 'cancel' }): Promise<Result<{ ok: true }>>;
+  gasStatus(): Promise<{ configured: boolean; encryptionAvailable: boolean; policy: 'unverified' }>;
+  gasSetCredential(i: { url: string; apiKey: string }): Promise<Result<{ configured: true }>>;
+  gasClearCredential(): Promise<Result<{ configured: false }>>;
   memories(): Promise<{ id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null }[]>;
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'memories', 'addMemory', 'setMemoryStatus'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'memories', 'addMemory', 'setMemoryStatus'] as const;

@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, safeStorage } from 'electron';
 import { join } from 'node:path';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, existsSync, writeFileSync, rmSync } from 'node:fs';
+import { validateGasUrl, validateApiKey } from '../core/credentials';
 import { z } from 'zod';
 import { openDb } from '../core/db';
 import { Service } from '../core/service';
@@ -63,6 +64,17 @@ handle('startTask', z.object({ taskId: idS, expectedVersion: z.number().int().mi
 handle('jobs', null, () => runner.list());
 handle('jobStart', null, () => ({ ok: true as const, data: { id: startDemoJob(runner, `demo_${Date.now()}`).id } }));
 handle('jobControl', z.object({ id: idS, op: z.enum(['pause', 'resume', 'cancel']) }), (a) => ({ ok: true as const, data: { ok: (a.op === 'pause' ? runner.pause(a.id) : a.op === 'resume' ? runner.resume(a.id) : runner.cancel(a.id)) as true } }));
+// Credentials: encrypted with Electron safeStorage (macOS Keychain-backed), never returned to the renderer, never logged.
+const credPath = () => join(app.getPath('userData'), 'gasapi.cred');
+handle('gasStatus', null, () => ({ configured: existsSync(credPath()), encryptionAvailable: safeStorage.isEncryptionAvailable(), policy: 'unverified' as const }));
+handle('gasSetCredential', z.object({ url: z.string().max(300), apiKey: z.string().max(600) }), (a) => {
+  const u = validateGasUrl(a.url); if (!u.ok) return bad(u.reason);
+  const k = validateApiKey(a.apiKey); if (!k.ok) return bad(k.reason ?? 'invalid');
+  if (!safeStorage.isEncryptionAvailable()) return { ok: false as const, error: { code: 'UNSUPPORTED', message: 'この環境では暗号化保存を利用できないため保存しません', retryable: false } };
+  writeFileSync(credPath(), safeStorage.encryptString(JSON.stringify({ url: u.url, key: a.apiKey.trim() })), { mode: 0o600 });
+  return { ok: true as const, data: { configured: true as const } };
+});
+handle('gasClearCredential', null, () => { rmSync(credPath(), { force: true }); return { ok: true as const, data: { configured: false as const } }; });
 handle('memories', null, () => svc.listMemories());
 handle('addMemory', z.object({ content: z.string().max(500) }), (a) => svc.addMemory({ content: a.content, category: 'general', scope: 'personal', origin: 'user' }));
 handle('setMemoryStatus', z.object({ id: idS, status: z.enum(['active', 'disabled', 'deleted']) }), (a) => svc.setMemoryStatus(a.id, a.status));

@@ -94,6 +94,9 @@ try {
   check('resumed job completes from checkpoint', (await ev('document.body.innerText')).includes('5 / 5 工程 ・ 完了'));
   await shot('08_jobs');
   await click('Settings'); await sleep(400);
+  const bad = await ev(`window.yohalio.gasSetCredential({url:'https://evil.example/macros/s/A/exec',apiKey:'x'.repeat(32)})`);
+  check('credential with non-Google URL is rejected', bad.ok === false);
+  check('credential never readable from renderer', await ev(`typeof window.yohalio.gasGetCredential==='undefined' && Object.keys(window.yohalio).every(k=>!/cred(ential)?$/i.test(k)||k==='gasSetCredential'||k==='gasClearCredential')`));
   check('integrations show gates not passed', (await ev('document.body.innerText')).includes('停止中(ゲート未合格)'));
   await shot('05_settings');
 } catch (e) { console.error(e); failed++; }

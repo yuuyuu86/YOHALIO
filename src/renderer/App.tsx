@@ -242,6 +242,23 @@ function JobsPanel() {
   </>);
 }
 
+function GasCredential() {
+  const [st, setSt] = useState<{ configured: boolean; encryptionAvailable: boolean } | null>(null);
+  const [url, setUrl] = useState(''); const [key, setKey] = useState(''); const [msg, setMsg] = useState('');
+  const load = async () => setSt(await api().gasStatus());
+  useEffect(() => { void load(); }, []);
+  return (<><h2>GasAPI の接続情報</h2>
+    <div className="meta">利用条件・管理者の許可の確認が済むまで、この情報では通信しません(状態: 未検証・停止中)。キーは暗号化して保存し、画面には再表示されません。</div>
+    {st?.configured ? <div className="row"><div className="grow">保存済み(内容は表示されません)</div><button className="btn" onClick={async () => { await api().gasClearCredential(); setMsg('削除しました'); void load(); }}>削除</button></div>
+      : <form className="form" onSubmit={async (e) => { e.preventDefault(); const r = await api().gasSetCredential({ url, apiKey: key }); setKey(''); if (!r.ok) return setMsg(r.error.message); setUrl(''); setMsg('保存しました'); void load(); }}>
+        <label>Apps Script の /exec URL<input value={url} onChange={(e) => setUrl(e.target.value)} autoComplete="off" /></label>
+        <label>読み取り専用キー<input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" /></label>
+        <div><button className="btn primary" type="submit" disabled={st !== null && !st.encryptionAvailable}>保存</button></div></form>}
+    {st && !st.encryptionAvailable && <div className="err">この環境では暗号化保存を利用できません。保存は無効です。</div>}
+    {msg && <div role="status" className="meta">{msg}</div>}
+  </>);
+}
+
 function Settings() {
   const [items, setItems] = useState<IntegrationStatus[]>([]);
   const [audit, setAudit] = useState<{ action: string; result: string; summary: string }[]>([]);
@@ -249,6 +266,7 @@ function Settings() {
   const STATE = { mock: 'デモ', not_connected: '未接続', blocked: '停止中(ゲート未合格)' } as const;
   return (<><h1>Settings</h1><h2>連携状態</h2>
     {items.map((i) => <div className="row" key={i.id}><div className="grow"><div className="t">{i.name}</div><div className="meta">{i.note}</div></div><span className="chip">{i.gate}</span><span className="chip">{STATE[i.state]}</span></div>)}
+    <GasCredential />
     <h2>監査ログ</h2>
     {audit.length === 0 && <p className="meta">記録はまだありません。</p>}
     {audit.map((a, i) => <div className="row" key={i}><div className="grow">{a.action} <span className="meta">{a.summary}</span></div><span className={`chip ${a.result === 'denied' ? 'bad' : ''}`}>{a.result}</span></div>)}

@@ -5,7 +5,7 @@
 | # | ゲート | 必要な操作・判断 | 完了後にAIが行うこと |
 |---|---|---|---|
 | 1 | G1/G2 | OpenAIへ適格性を確認(下の文面案)。回答が「対象」なら、公式のサインインをあなたがブラウザで実行 | Sign in with ChatGPT(PKCE+loopback)と Codex app-server の接続、停止/承認/サンドボックスの検証 |
-| 2 | G9/G10 | 学校/組織の管理者ポリシー確認、自分のApps Scriptデプロイ、読み取り専用キー(アプリの入力欄からKeychainへ。チャットに貼らない) | GasAPI診断・Classroom/Gmail/Calendarの実同期検証(入力欄UIは未実装) |
+| 2 | G9/G10 | 学校/組織の管理者ポリシー確認、自分のApps Scriptデプロイ、読み取り専用キー(Settings の「GasAPI の接続情報」から入力。Electron safeStorage で暗号化保存。チャットに貼らない) | GasAPI診断・Classroom/Gmail/Calendarの実同期検証(入力欄は実装済み。保存した情報では、ゲート合格まで通信しない) |
 | 3 | G4 | Google Calendar の公式接続の許可。Notion Calendar は同じ共通ソースを読むため追加の同期実装は不要 | 重複・繰返し・削除の実環境確認 |
 | 4 | G3 | テスト用Slackワークスペースと取得チャンネルの指定(仕事用は組織承認後) | 選択範囲の取得・抽出・重複防止の検証 |
 | 5 | 署名 | 自分名義の Developer ID Application 証明書を用意し `CSC_NAME` を指定、公証用に `APPLE_ID` / app用パスワード / `APPLE_TEAM_ID` を環境変数で設定(チャットに貼らない) | `npm run dist` と Gatekeeper 検証、Dock表示確認 |
