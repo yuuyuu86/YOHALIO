@@ -67,7 +67,7 @@ try {
   await nav('Today');
   await type('input[aria-label="タスクを追加"]', '手動タスク'); await submit('input[aria-label="タスクを追加"]'); await sleep(500);
   check('manual task added', (await text()).includes('手動タスク'));
-  check('plan placed work into the day', await ev(`document.querySelectorAll('.timeline .tblock').length`) > 2);
+  check('plan does not place work in the past', await ev(`(()=>{const n=new Date();const m=n.getHours()*60+n.getMinutes();return [...document.querySelectorAll('.timeline .tblock:not(.fixed):not(.protected) small')].every(s=>{const [h,mm]=s.textContent.split(' – ')[0].split(':').map(Number);return h*60+mm>=m-15})})()`));
   await click('作業を開始'); await sleep(500);
   check('start marks task in progress', (await text()).includes('作業中'));
   await clickLabel('手動タスク のメニュー'); await sleep(200); await click('削除'); await sleep(500);
@@ -79,8 +79,9 @@ try {
   await clickLabel('手動タスク のメニュー'); await sleep(200); await click('編集'); await sleep(300);
   await ev(`(()=>{const sel=[...document.querySelectorAll('.modal select')][0];const o=[...sel.options].find(o=>o.text==='学校の課題');sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await submit('.modal select'); await sleep(600);
-  check('task moved to another project via editor', (await text()).includes('学校の課題・期限 2026-12-20') || (await text()).includes('学校の課題・'));
-  check('edit saves user deadline as confirmed (no 推定)', (await text()).includes('期限 2026-12-20') && !(await text()).includes('2026-12-20(推定)'));
+  check('task moved to another project via editor', await ev(`[...document.querySelectorAll('.row.plain')].some(r=>r.textContent.includes('手動タスク')&&r.querySelector('.s').textContent.startsWith('学校の課題'))`));
+  check('edit saves user deadline as confirmed (no 推定)', await ev(`[...document.querySelectorAll('.due')].some(e=>e.title==='期限 2026-12-20')`));
+  check('relative due shown', (await text()).includes('あと14日') || (await text()).includes('12/20まで'));
   await shot('01_today');
 
   // AI Agents: delegate, review, approval-gated send, demo job pause/resume
@@ -127,6 +128,15 @@ try {
   check('integrations show not connected / blocked', (await text()).includes('停止中(確認待ち)'));
   await shot('07_settings');
 
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'2',metaKey:true,bubbles:true}))`); await sleep(400);
+  check('⌘2 switches to Inbox', await ev(`document.querySelector('main').getAttribute('aria-label')==='Inbox'`));
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}))`); await sleep(300);
+  check('? opens shortcut help', (await text()).includes('キーボードショートカット'));
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(300);
+  await nav('Today');
+  await ev(`(()=>{const t=[...document.querySelectorAll('.row.plain .t')].find(e=>e.textContent==='手動タスク');t.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))})()`); await sleep(200);
+  await ev(`(()=>{const i=document.querySelector('input[aria-label="手動タスク の名前"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'名前変更済み');i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))})()`); await sleep(600);
+  check('double-click rename works', (await text()).includes('名前変更済み'));
   // accessibility audit on every screen
   const a11y = [];
   for (const sc of ['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']) {

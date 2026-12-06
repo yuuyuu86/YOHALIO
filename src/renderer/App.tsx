@@ -28,6 +28,21 @@ const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? `${
 const dayLabel = (d: Date) => `${d.getMonth() + 1}月${d.getDate()}日 ${WEEK[d.getDay()]}曜日`;
 const when = (ms: number) => { const d = new Date(ms); const t = new Date(); const time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === t.toDateString() ? `今日 ${time}` : `${d.getMonth() + 1}/${d.getDate()} ${time}`; };
 const deadline = (t: TaskRow) => (t.due_date ? `${t.due_date}${t.deadline_certainty === 'confirmed' ? '' : '(推定)'}` : t.due_at ? new Date(t.due_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null);
+/** Relative deadline with a tone: overdue / today / soon / later. Never guesses a time that is not set. */
+function dueInfo(t: TaskRow): { text: string; tone: '' | 'bad' | 'warn' } | null {
+  let d: Date | null = null;
+  if (t.due_date) { const [y, m, dd] = t.due_date.split('-').map(Number); d = new Date(y, m - 1, dd); }
+  else if (t.due_at) { const x = new Date(t.due_at); d = new Date(x.getFullYear(), x.getMonth(), x.getDate()); }
+  if (!d) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((d.getTime() - today.getTime()) / 86_400_000);
+  const est = t.due_date && t.deadline_certainty !== 'confirmed' ? '(推定)' : '';
+  if (diff < 0) return { text: `${-diff}日超過${est}`, tone: 'bad' };
+  if (diff === 0) return { text: `今日まで${est}`, tone: 'warn' };
+  if (diff === 1) return { text: `明日まで${est}`, tone: 'warn' };
+  if (diff < 7) return { text: `あと${diff}日${est}`, tone: '' };
+  return { text: `${d.getMonth() + 1}/${d.getDate()}まで${est}`, tone: '' };
+}
 const isActive = (t: TaskRow) => (t.commitment === 'accepted' || t.commitment === 'not_required') && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status);
 const Demo = () => <span className="demo" title="合成データ・モック処理です。外部サービスには接続していません">デモ</span>;
 
@@ -78,6 +93,7 @@ export function App() {
   const [boot, setBoot] = useState<'loading' | 'ready' | 'error'>('loading');
   const [selected, setSelected] = useState<{ kind: 'run' | 'job'; id: string } | null>(null);
   const [editing, setEditing] = useState<TaskRow | null>(null);
+  const [help, setHelp] = useState(false);
 
   const refresh = useCallback(async () => {
     const [t, i, p, pl, r, j] = await Promise.all([api().tasks(), api().inbox(), api().projects(), api().planToday(), api().runs(), api().jobs()]);
@@ -85,6 +101,22 @@ export function App() {
   }, []);
   useEffect(() => { refresh().then(() => setBoot('ready'), () => setBoot('error')); }, [refresh]);
   useEffect(() => { const t = setInterval(() => { void api().jobs().then(setJobs); }, 1500); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof Element ? e.target.closest('input,textarea,select,[contenteditable]') : null;
+      if (document.querySelector('.overlay')) return;
+      if (e.metaKey || e.ctrlKey) {
+        const n = Number(e.key);
+        if (n >= 1 && n <= NAV.length) { e.preventDefault(); go(NAV[n - 1].s); return; }
+        if (e.key === ',') { e.preventDefault(); go('Settings'); return; }
+        if (e.key.toLowerCase() === 'n') { e.preventDefault(); go('Today'); setTimeout(() => document.getElementById('add-task')?.focus(), 50); return; }
+        if (e.key.toLowerCase() === 'z' && !e.shiftKey && !typing) { e.preventDefault(); void act(api().undo(), '元に戻しました'); return; }
+      }
+      if (e.key === '?' && !typing) { e.preventDefault(); setHelp(true); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
 
   /** Runs an action, shows errors inline, refreshes data. */
@@ -119,8 +151,8 @@ export function App() {
         <img className="logo l" src="./lockup-horizontal-black.svg" alt="YOHALIO" />
         <img className="logo d" src="./lockup-horizontal-white.svg" alt="YOHALIO" />
         <Search onOpen={(kind) => go(kind === 'task' ? 'Today' : 'Inbox')} />
-        {NAV.map(({ s, icon }) => (
-          <button key={s} className="nav" aria-current={screen === s ? 'page' : undefined} onClick={() => go(s)}>
+        {NAV.map(({ s, icon }, i) => (
+          <button key={s} className="nav" title={`${s}(⌘${i + 1})`} aria-current={screen === s ? 'page' : undefined} onClick={() => go(s)}>
             <Icon name={icon} /><span>{s}</span>{s === 'Inbox' && candidates.length > 0 && <span className="count" aria-label={`${candidates.length}件の確認待ち`}>{candidates.length}</span>}
           </button>))}
         <div className="side-label">PROJECTS</div>
@@ -133,7 +165,7 @@ export function App() {
       <main className="main" aria-label={screen}>
         <div className="screen" key={screen} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         {error && <div role="alert" className="err">{error}</div>}
-        {screen === 'Today' && <Today tasks={active} plan={plan} runs={runs} jobs={jobs} a={taskActions} act={act} openRun={(k, id) => { setSelected({ kind: k, id }); go('AI Agents'); }} />}
+        {screen === 'Today' && <Today go={go} tasks={active} plan={plan} runs={runs} jobs={jobs} a={taskActions} act={act} openRun={(k, id) => { setSelected({ kind: k, id }); go('AI Agents'); }} />}
         {screen === 'Inbox' && <Inbox inbox={inbox} candidates={candidates} act={act} />}
         {screen === 'Projects' && <Projects projects={projects} tasks={tasks} act={act} a={taskActions} refresh={refresh} />}
         {screen === 'Calendar' && <CalendarScreen plan={plan} />}
@@ -149,6 +181,12 @@ export function App() {
       {screen === 'Memory' && <aside className="right" aria-label="記憶の詳細" id="memory-detail" />}
 
       {editing && <TaskEditor task={editing} projects={projects} onClose={() => setEditing(null)} act={act} />}
+      {help && <Modal title="キーボードショートカット" onClose={() => setHelp(false)}>
+        <dl className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
+          {[['⌘1 〜 ⌘6', '画面を切り替え'], ['⌘,', 'Settings'], ['⌘N', 'タスクを追加'], ['⌘K', '検索'], ['⌘Z', '元に戻す'], ['ダブルクリック', 'タスク名を変更'], ['Esc', '閉じる'], ['?', 'この一覧']].flatMap(([k, v]) => [<dt key={`k${k}`}><kbd className="kbd">{k}</kbd></dt>, <dd key={`v${k}`}>{v}</dd>])}
+        </dl>
+        <div className="actions"><button className="btn primary" onClick={() => setHelp(false)}>閉じる</button></div>
+      </Modal>}
       {toast && <div className="toast" role="status">{toast.msg}{toast.undo && <button onClick={async () => { setToast(null); await act(api().undo(), '元に戻しました'); }}>元に戻す</button>}</div>}
     </div>
   );
@@ -190,7 +228,7 @@ function TaskEditor({ task, projects, onClose, act }: { task: TaskRow; projects:
         const r = await act(api().updateTask({ taskId: task.id, expectedVersion: version, title: f.title, estimatedMinutes: f.min ? Number(f.min) : null, dueDate: f.due || null }), '保存しました');
         if (r.ok) onClose();
       }}>
-        <label className="field">タイトル<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required maxLength={200} /></label>
+        <label className="field">タイトル<input autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required maxLength={200} /></label>
         <label className="field">プロジェクト<select value={f.project} onChange={(e) => setF({ ...f, project: e.target.value })}><option value="">なし</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label className="field">所要時間(分)<input type="number" min={1} max={1440} value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} /></label>
         <label className="field">期限<input type="date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /><span className="meta">あなたが指定した期限は「確定」として扱います</span></label>
@@ -201,14 +239,15 @@ function TaskEditor({ task, projects, onClose, act }: { task: TaskRow; projects:
 }
 
 /* ---------------- Today ---------------- */
-function Today({ tasks, plan, runs, jobs, a, act, openRun }: { tasks: TaskRow[]; plan: PlanView; runs: Run[]; jobs: Job[]; a: TaskActs; act: Act; openRun: (k: 'run' | 'job', id: string) => void }) {
+function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Screen) => void; tasks: TaskRow[]; plan: PlanView; runs: Run[]; jobs: Job[]; a: TaskActs; act: Act; openRun: (k: 'run' | 'job', id: string) => void }) {
   const [skip, setSkip] = useState(0);
   const [text, setText] = useState('');
   const [completing, setCompleting] = useState<Set<string>>(new Set());
+  const [renaming, setRenaming] = useState<string | null>(null);
   const completeAnimated = (t: TaskRow) => {
     if (completing.has(t.id)) return;
     setCompleting((c) => new Set(c).add(t.id));
-    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380;
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500;
     setTimeout(async () => { await a.complete(t); setCompleting((c) => { const n = new Set(c); n.delete(t.id); return n; }); }, delay);
   };
   const order = [...tasks].sort((x, y) => Number(y.status === 'in_progress') - Number(x.status === 'in_progress') || (y.priority ?? 50) - (x.priority ?? 50));
@@ -217,12 +256,15 @@ function Today({ tasks, plan, runs, jobs, a, act, openRun }: { tasks: TaskRow[];
   const aiItems = [...jobs.filter((j) => ['running', 'queued', 'paused'].includes(j.status)).map((j) => ({ k: 'job' as const, j })), ...runs.filter((r) => r.status === 'review').map((r) => ({ k: 'run' as const, r }))];
   const now = new Date();
   return (<>
-    <div className="head"><div><h1 className="title">Today</h1><div className="subtitle">{dayLabel(now)}</div></div></div>
+    <div className="head"><div><h1 className="title">Today</h1><div className="subtitle">{dayLabel(now)}</div></div>
+      <div className="head-stats" aria-label="今日の概要">
+        <span><b>{tasks.length}</b>件</span><span><b>{dur(total)}</b>の作業</span>{tasks.filter((t) => dueInfo(t)?.tone === 'bad').length > 0 && <span className="due bad"><b>{tasks.filter((t) => dueInfo(t)?.tone === 'bad').length}</b>件 期限超過</span>}
+      </div></div>
     <div className="banner">
       <Icon name="sparkle" size={22} />
       <div>
         <div className="b-title">{plan.placed.length ? '今日の計画を準備しました' : '今日の計画はまだ空です'} <Demo /></div>
-        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを予定に配置しました。` : 'Inboxで候補を受諾するか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
+        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを、これからの空き時間に配置しました。` : tasks.length && now.getHours() >= 18 ? '今日の作業時間(〜18:00)は終わりました。おつかれさまでした。' : 'Inboxで候補を受諾するか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
       </div>
     </div>
 
@@ -247,7 +289,7 @@ function Today({ tasks, plan, runs, jobs, a, act, openRun }: { tasks: TaskRow[];
           </div>
         </div>
       </div>
-    ) : <div className="empty">いま取り組むタスクはありません。</div>}
+    ) : <div className="empty">いま取り組むタスクはありません。<div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12 }}><button className="btn" onClick={() => go('Inbox')}><Icon name="inbox" size={14} />Inboxを確認</button><button className="btn primary" onClick={() => document.getElementById('add-task')?.focus()}><Icon name="plus" size={14} />タスクを追加</button></div></div>}
 
     <div className="section">今日のタスク<span className="aside">{tasks.length}件・{dur(total)}</span></div>
     {tasks.length === 0 ? <div className="empty">タスクはまだありません。下の入力欄から追加できます。</div> : (
@@ -255,7 +297,12 @@ function Today({ tasks, plan, runs, jobs, a, act, openRun }: { tasks: TaskRow[];
         {tasks.slice(0, 50).map((t) => (
           <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} key={t.id}>
             <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
-            <div className="grow"><div className="t">{t.title}</div><div className="s">{[t.project_name, deadline(t) && `期限 ${deadline(t)}`, t.status === 'in_progress' && '作業中'].filter(Boolean).join('・') || '個人'}</div></div>
+            <div className="grow">
+              {renaming === t.id
+                ? <input className="text" autoFocus aria-label={`${t.title} の名前`} defaultValue={t.title} onKeyDown={async (e) => { if (e.key === 'Escape') setRenaming(null); if (e.key === 'Enter') { const v = e.currentTarget.value.trim(); setRenaming(null); if (v && v !== t.title) await act(api().updateTask({ taskId: t.id, expectedVersion: t.version, title: v }), '名前を変更しました'); } }} onBlur={() => setRenaming(null)} />
+                : <div className="t" onDoubleClick={() => setRenaming(t.id)} title="ダブルクリックで名前を変更">{t.title}</div>}
+              <div className="s">{[t.project_name, t.status === 'in_progress' && '作業中'].filter(Boolean).join('・') || '個人'}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div>
+            </div>
             <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : '—'}</span>
             <Menu label={`${t.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: 'AIに下書きを依頼(モック)', icon: 'sparkle', onClick: () => a.delegate(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
           </div>))}
@@ -279,7 +326,7 @@ function Today({ tasks, plan, runs, jobs, a, act, openRun }: { tasks: TaskRow[];
     <div className="composer">
       <form onSubmit={async (e) => { e.preventDefault(); if (!text.trim()) return; const r = await act(api().createTask({ title: text.trim() }), 'タスクを追加しました', true); if (r.ok) setText(''); }}>
         <Icon name="plus" size={18} />
-        <input aria-label="タスクを追加" placeholder="タスクを追加" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} />
+        <input id="add-task" aria-label="タスクを追加" placeholder="タスクを追加(⌘N)" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} />
         <button className="btn primary icon" type="submit" aria-label="追加"><Icon name="arrowUp" size={16} /></button>
       </form>
     </div>
@@ -296,6 +343,8 @@ function DayPane({ plan, projects }: { plan: PlanView; projects?: Project[] }) {
     { ...PROTECTED, kind: 'protected', key: 'protected' },
     ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end), title: p.title, kind: 'work', key: p.taskId })),
   ];
+  const [nowMin, setNowMin] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
+  useEffect(() => { const t = setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 60_000); return () => clearInterval(t); }, []);
   const work = plan.placed.reduce((s, p) => s + toMin(p.end) - toMin(p.start), 0);
   const free = DAY_END - DAY_START - (FIXED.end - FIXED.start) - (PROTECTED.end - PROTECTED.start) - work;
   return (<>
@@ -307,6 +356,7 @@ function DayPane({ plan, projects }: { plan: PlanView; projects?: Project[] }) {
         <div key={b.key} className={`tblock ${b.kind} ${b.end - b.start < 45 ? 'short' : ''}`} style={{ top: px(b.start) + 1, height: Math.max(px(b.end) - px(b.start) - 2, 20) }}>
           <b>{b.title}</b><small>{hm(b.start)} – {hm(b.end)}</small>
         </div>))}
+      {nowMin >= DAY_START && nowMin <= DAY_END && <div className="now-line" style={{ top: px(nowMin) }} aria-label={`現在 ${hm(nowMin)}`}><span>{hm(nowMin)}</span></div>}
     </div>
     {projects ? (
       <div className="card pad">
@@ -747,6 +797,7 @@ function Settings() {
             <dt>バージョン</dt><dd>0.1.0(開発版)</dd>
             <dt>外観</dt><dd>macOS の設定(ライト / ダーク)に合わせます</dd>
             <dt>ライセンス</dt><dd>コードは MIT。名称・ロゴは対象外</dd>
+            <dt>ショートカット</dt><dd>? キーで一覧を表示</dd>
           </dl>
         </>}
       </div>

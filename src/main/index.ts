@@ -113,7 +113,8 @@ const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${Str
 handle('planToday', null, (): PlanView => {
   const tasks = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed');
   const r = svc.plan({
-    availableWindows: [{ start: 9 * 60, end: 18 * 60 }],
+    // Never plan into the past: start from now (rounded up to 15 min) within 9:00-18:00.
+    availableWindows: (() => { const d = new Date(); const n = Math.ceil((d.getHours() * 60 + d.getMinutes()) / 15) * 15; const st = Math.max(9 * 60, n); return st < 18 * 60 ? [{ start: st, end: 18 * 60 }] : []; })(),
     fixed: [{ start: 11 * 60, end: 12 * 60, title: '予定' }],
     protectedSpans: [{ start: 12 * 60, end: 13 * 60, title: '休憩' }],
     workLimitMinutes: 240,
