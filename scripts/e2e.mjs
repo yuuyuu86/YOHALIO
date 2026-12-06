@@ -147,6 +147,32 @@ try {
   }
   check('a11y: all controls named, h1 and logo on all 7 screens', a11y.length === 0); if (a11y.length) console.log(a11y);
 
+  // resizable panes
+  await nav('Today');
+  const rw = () => ev(`Math.round(document.querySelector('#right-pane').getBoundingClientRect().width)`);
+  const before = await rw();
+  await ev(`(()=>{const r=document.querySelector('.resizer.right');const b=r.getBoundingClientRect();const o={bubbles:true,pointerId:1,clientX:b.left+4,clientY:300};r.dispatchEvent(new PointerEvent('pointerdown',o));r.dispatchEvent(new PointerEvent('pointermove',{...o,clientX:b.left-76}));r.dispatchEvent(new PointerEvent('pointerup',o));})()`); await sleep(300);
+  check('right pane widens by dragging', (await rw()) >= before + 70);
+  check('pane width is remembered', Number(await ev(`localStorage.getItem('yohalio.rightW')`)) >= before + 70);
+  await ev(`document.querySelector('.resizer.right').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`); await sleep(300);
+  check('double-click resets width', (await rw()) === 340);
+  const sw = () => ev(`Math.round(document.querySelector('nav.side').getBoundingClientRect().width)`);
+  await ev(`(()=>{const r=document.querySelector('.resizer.left');const b=r.getBoundingClientRect();const o={bubbles:true,pointerId:2,clientX:b.left+4,clientY:300};r.dispatchEvent(new PointerEvent('pointerdown',o));r.dispatchEvent(new PointerEvent('pointermove',{...o,clientX:b.left-150}));r.dispatchEvent(new PointerEvent('pointerup',o));})()`); await sleep(300);
+  check('sidebar snaps to icon-only when dragged narrow', (await sw()) === 64 && await ev(`!!document.querySelector('nav.side.collapsed')`));
+  await shot('08_sidebar_collapsed');
+  await ev(`document.querySelector('.resizer.left').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`); await sleep(300);
+  check('sidebar restores to 220', (await sw()) === 220);
+  // window sizes
+  await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 760, deviceScaleFactor: 2, mobile: false }); await sleep(400);
+  check('at 1100px the right pane becomes a drawer', await ev(`!!document.querySelector('.drawer-toggle') && getComputedStyle(document.querySelector('#right-pane')).visibility==='hidden'`));
+  await click('今日のカレンダー'); await sleep(500);
+  check('drawer opens', await ev(`getComputedStyle(document.querySelector('#right-pane')).visibility==='visible'`));
+  await shot('09_narrow_drawer');
+  await ev(`document.querySelector('.drawer-scrim').click()`); await sleep(400);
+  await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 700, deviceScaleFactor: 2, mobile: false }); await sleep(400);
+  check('at 900px sidebar is icon-only and nothing overflows horizontally', await ev(`!!document.querySelector('nav.side.collapsed') && document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth + 1`));
+  await shot('10_900px');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false }); await sleep(300);
   // dark mode screenshot of Today
   await theme('dark'); await nav('Today'); await sleep(300); await shot('01_today_dark'); await theme('light');
   const errs = await ev(`document.querySelectorAll('[role=alert].err').length`);

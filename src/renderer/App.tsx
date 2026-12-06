@@ -58,6 +58,33 @@ function useClickOutside(open: boolean, close: () => void) {
   return ref;
 }
 
+/** Number persisted in localStorage (UI preference only; no personal data). */
+function useStoredNumber(key: string, initial: number): [number, (n: number) => void] {
+  const [v, setV] = useState(() => { const x = Number(localStorage.getItem(key)); return Number.isFinite(x) && x > 0 ? x : initial; });
+  const set = useCallback((n: number) => { const r = Math.round(n); setV(r); localStorage.setItem(key, String(r)); }, [key]);
+  return [v, set];
+}
+function useWindowWidth() {
+  const [w, setW] = useState(window.innerWidth);
+  useEffect(() => { let raf = 0; const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setW(window.innerWidth)); }; window.addEventListener('resize', on); return () => { window.removeEventListener('resize', on); cancelAnimationFrame(raf); }; }, []);
+  return w;
+}
+/** Drag handle between panes. Pointer drag, arrow keys (±16px), double-click to reset. */
+function Resizer({ side, value, min, max, onChange, onReset, label }: { side: 'left' | 'right'; value: number; min: number; max: number; onChange: (w: number) => void; onReset: () => void; label: string }) {
+  const start = useRef<{ x: number; w: number } | null>(null);
+  const [drag, setDrag] = useState(false);
+  const clamp = (w: number) => Math.min(max, Math.max(min, w));
+  return (
+    <div className={`resizer ${side} ${drag ? 'dragging' : ''}`} role="separator" aria-orientation="vertical" aria-label={label} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} tabIndex={0}
+      onPointerDown={(e) => { e.preventDefault(); try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* pointer already released */ } start.current = { x: e.clientX, w: value }; setDrag(true); document.body.classList.add('resizing'); }}
+      onPointerMove={(e) => { if (!start.current) return; const dx = e.clientX - start.current.x; onChange(clamp(start.current.w + (side === 'left' ? dx : -dx))); }}
+      onPointerUp={() => { start.current = null; setDrag(false); document.body.classList.remove('resizing'); }}
+      onPointerCancel={() => { start.current = null; setDrag(false); document.body.classList.remove('resizing'); }}
+      onDoubleClick={onReset}
+      onKeyDown={(e) => { const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0; if (d) { e.preventDefault(); onChange(clamp(value + (side === 'left' ? d : -d))); } }} />
+  );
+}
+
 function Menu({ label, items }: { label: string; items: { label: string; icon?: string; danger?: boolean; onClick: () => void }[] }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -94,6 +121,11 @@ export function App() {
   const [selected, setSelected] = useState<{ kind: 'run' | 'job'; id: string } | null>(null);
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const [help, setHelp] = useState(false);
+  const [sideW, setSideW] = useStoredNumber('yohalio.sideW', 220);
+  const [rightW, setRightW] = useStoredNumber('yohalio.rightW', 340);
+  const winW = useWindowWidth();
+  const [drawer, setDrawer] = useState(false);
+  useEffect(() => { setDrawer(false); }, [screen]);
 
   const refresh = useCallback(async () => {
     const [t, i, p, pl, r, j] = await Promise.all([api().tasks(), api().inbox(), api().projects(), api().planToday(), api().runs(), api().jobs()]);
@@ -144,25 +176,36 @@ export function App() {
       <div className="splash-tag">{boot === 'loading' ? 'Less management. More life.' : '起動に失敗しました。アプリを再起動してください。データは変更されていません。'}</div>
     </div>);
 
-  const layout = screen === 'Settings' ? 'app two' : screen === 'Calendar' ? 'app wide' : 'app';
+  const hasRight = screen !== 'Settings';
+  const collapsed = sideW < 120 || winW < 980;
+  const sideEff = collapsed ? 64 : sideW;
+  const rightAsDrawer = winW < 1180;
+  const rightEff = Math.min(rightW, Math.max(260, winW - sideEff - 480));
+  const cols = hasRight && !rightAsDrawer ? `${sideEff}px minmax(0, 1fr) ${rightEff}px` : `${sideEff}px minmax(0, 1fr)`;
+  const rightCls = `right ${rightAsDrawer ? `drawer ${drawer ? 'open' : ''}` : ''}`;
+  const RIGHT_LABEL: Partial<Record<Screen, string>> = { Today: '今日のカレンダー', Inbox: '今日のカレンダー', Projects: '今日のカレンダー', Calendar: 'Planning', 'AI Agents': '詳細', Memory: '記憶の詳細' };
   return (
-    <div className={layout}>
-      <nav className="side" aria-label="メイン">
-        <img className="logo l" src="./lockup-horizontal-black.svg" alt="YOHALIO" />
-        <img className="logo d" src="./lockup-horizontal-white.svg" alt="YOHALIO" />
-        <Search onOpen={(kind) => go(kind === 'task' ? 'Today' : 'Inbox')} />
+    <div className="app" style={{ gridTemplateColumns: cols }}>
+      <nav className={`side ${collapsed ? 'collapsed' : ''}`} aria-label="メイン">
+        {collapsed ? <img className="logo-symbol" src="./symbol-black.svg" alt="YOHALIO" /> : <>
+          <img className="logo l" src="./lockup-horizontal-black.svg" alt="YOHALIO" />
+          <img className="logo d" src="./lockup-horizontal-white.svg" alt="YOHALIO" /></>}
+        {collapsed ? <button className="nav" title="検索(⌘K)" aria-label="検索" onClick={() => { setSideW(220); setTimeout(() => document.querySelector<HTMLInputElement>('.search input')?.focus(), 60); }}><Icon name="search" /></button>
+          : <Search onOpen={(kind) => go(kind === 'task' ? 'Today' : 'Inbox')} />}
         {NAV.map(({ s, icon }, i) => (
-          <button key={s} className="nav" title={`${s}(⌘${i + 1})`} aria-current={screen === s ? 'page' : undefined} onClick={() => go(s)}>
-            <Icon name={icon} /><span>{s}</span>{s === 'Inbox' && candidates.length > 0 && <span className="count" aria-label={`${candidates.length}件の確認待ち`}>{candidates.length}</span>}
+          <button key={s} className="nav" title={`${s}(⌘${i + 1})`} aria-label={collapsed ? s : undefined} aria-current={screen === s ? 'page' : undefined} onClick={() => go(s)}>
+            <Icon name={icon} /><span className="lbl">{s}</span>{s === 'Inbox' && candidates.length > 0 && <span className="count" aria-label={`${candidates.length}件の確認待ち`}>{candidates.length}</span>}
           </button>))}
-        <div className="side-label">PROJECTS</div>
-        {projects.slice(0, 8).map((p) => <button key={p.id} className="nav proj-nav" onClick={() => go('Projects')}><span className="swatch" style={{ background: p.color ?? '#4B5563' }} />{p.name}</button>)}
-        <button className="nav proj-nav muted" onClick={() => go('Projects')}><Icon name="plus" size={14} />新規プロジェクト</button>
+        <div className="side-label"><span className="lbl">PROJECTS</span></div>
+        {projects.slice(0, 8).map((p) => <button key={p.id} className="nav proj-nav" title={p.name} aria-label={collapsed ? p.name : undefined} onClick={() => go('Projects')}><span className="swatch" style={{ background: p.color ?? '#4B5563' }} /><span className="lbl">{p.name}</span></button>)}
+        <button className="nav proj-nav muted" title="新規プロジェクト" aria-label={collapsed ? '新規プロジェクト' : undefined} onClick={() => go('Projects')}><Icon name="plus" size={14} /><span className="lbl">新規プロジェクト</span></button>
         <div className="spacer" />
-        <button className="nav" aria-current={screen === 'Settings' ? 'page' : undefined} onClick={() => go('Settings')}><Icon name="gear" />Settings</button>
+        <button className="nav" title="Settings(⌘,)" aria-label={collapsed ? 'Settings' : undefined} aria-current={screen === 'Settings' ? 'page' : undefined} onClick={() => go('Settings')}><Icon name="gear" /><span className="lbl">Settings</span></button>
+        <Resizer side="left" value={sideEff} min={64} max={340} onChange={(w) => setSideW(w < 140 ? 64 : Math.max(180, w))} onReset={() => setSideW(220)} label="サイドバーの幅" />
       </nav>
 
       <main className="main" aria-label={screen}>
+        {hasRight && rightAsDrawer && <button className="btn drawer-toggle" aria-expanded={drawer} aria-controls="right-pane" onClick={() => setDrawer(!drawer)}><Icon name={drawer ? 'close' : 'calendar'} size={16} />{drawer ? '閉じる' : RIGHT_LABEL[screen]}</button>}
         <div className="screen" key={screen} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         {error && <div role="alert" className="err">{error}</div>}
         {screen === 'Today' && <Today go={go} tasks={active} plan={plan} runs={runs} jobs={jobs} a={taskActions} act={act} openRun={(k, id) => { setSelected({ kind: k, id }); go('AI Agents'); }} />}
@@ -175,10 +218,14 @@ export function App() {
         </div>
       </main>
 
-      {(screen === 'Today' || screen === 'Inbox' || screen === 'Projects') && <aside className="right" aria-label="今日のカレンダー"><DayPane plan={plan} projects={screen === 'Projects' ? projects : undefined} /></aside>}
-      {screen === 'Calendar' && <aside className="right" aria-label="Planning"><PlanningPane plan={plan} /></aside>}
-      {screen === 'AI Agents' && <aside className="right" aria-label="詳細"><AgentDetail sel={selected} runs={runs} jobs={jobs} act={act} /></aside>}
-      {screen === 'Memory' && <aside className="right" aria-label="記憶の詳細" id="memory-detail" />}
+      {hasRight && <aside id="right-pane" className={rightCls} aria-label={RIGHT_LABEL[screen]} style={rightAsDrawer ? { width: Math.min(rightW, winW - 80) } : undefined}>
+        {!rightAsDrawer && <Resizer side="right" value={rightEff} min={260} max={Math.max(260, Math.min(560, winW - sideEff - 480))} onChange={setRightW} onReset={() => setRightW(340)} label="右パネルの幅" />}
+        {(screen === 'Today' || screen === 'Inbox' || screen === 'Projects') && <DayPane plan={plan} projects={screen === 'Projects' ? projects : undefined} />}
+        {screen === 'Calendar' && <PlanningPane plan={plan} />}
+        {screen === 'AI Agents' && <AgentDetail sel={selected} runs={runs} jobs={jobs} act={act} />}
+        {screen === 'Memory' && <div id="memory-detail" />}
+      </aside>}
+      {rightAsDrawer && drawer && hasRight && <div className="drawer-scrim" onClick={() => setDrawer(false)} />}
 
       {editing && <TaskEditor task={editing} projects={projects} onClose={() => setEditing(null)} act={act} />}
       {help && <Modal title="キーボードショートカット" onClose={() => setHelp(false)}>

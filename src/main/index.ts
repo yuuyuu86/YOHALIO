@@ -139,7 +139,7 @@ handle('integrations', null, (): IntegrationStatus[] => [
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 1180, minHeight: 720, titleBarStyle: 'hiddenInset', backgroundColor: '#FFFFFF', show: false,
+    width: 1440, height: 900, minWidth: 820, minHeight: 600, titleBarStyle: 'hiddenInset', backgroundColor: '#FFFFFF', show: false,
     webPreferences: { preload: join(__dirname, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
   });
   mainWindow = win;
