@@ -1,0 +1,23 @@
+{
+  "measuredAt": "2026-12-06T05:59:03.345Z",
+  "note": "one run, dev machine, synthetic data; not a benchmark",
+  "seed10kMs": 2801,
+  "reloadToAllRowsMs": 104,
+  "todayRows": 51,
+  "apiTasks10kMs": 33,
+  "heapAfterSeedMB": 14,
+  "soak30sHeapMB": [
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14
+  ]
+}

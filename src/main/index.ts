@@ -75,7 +75,8 @@ handle('planToday', null, (): PlanView => {
     fixed: [{ start: 11 * 60, end: 12 * 60, title: '予定' }],
     protectedSpans: [{ start: 12 * 60, end: 13 * 60, title: '休憩' }],
     workLimitMinutes: 240,
-    tasks: tasks.map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: t.priority ?? 50 })),
+    // A day has limited hours: only the top 200 candidates by priority are considered (keeps planning O(1) in backlog size).
+    tasks: [...tasks].sort((a, b) => (b.priority ?? 50) - (a.priority ?? 50)).slice(0, 200).map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: t.priority ?? 50 })),
   });
   const title = (id: string) => tasks.find((t) => t.id === id)?.title ?? id;
   return {

@@ -105,7 +105,7 @@ function Today({ tasks, onDone, onDelegate, onAdd, onDelete, onStart, onEdit }: 
       : <div className="banner">いま取り組むタスクはありません。Inbox で候補を受諾してください。</div>}
     <h2>今日のタスク <span className="meta">{tasks.length}件</span></h2>
     <form className="row" onSubmit={(e) => { e.preventDefault(); if (title.trim()) { onAdd(title); setTitle(''); } }}><input aria-label="タスクを追加" placeholder="タスクを追加" value={title} onChange={(e) => setTitle(e.target.value)} /><button className="btn" type="submit">追加</button></form>
-    {tasks.map((t) => (
+    {tasks.slice(0, 50).map((t) => (
       <div className="row" key={t.id}>
         <div className="grow"><div className="t">{t.title}</div><div className="meta">{t.estimated_minutes ?? '?'}分</div></div>
         <button className="btn" onClick={() => { setEditing(editing === t.id ? null : t.id); setF({ title: t.title, min: String(t.estimated_minutes ?? ''), due: t.due_date ?? '' }); }} aria-label={`${t.title} を編集`}>編集</button>
@@ -113,6 +113,7 @@ function Today({ tasks, onDone, onDelegate, onAdd, onDelete, onStart, onEdit }: 
         <button className="btn" onClick={() => onDone(t)} aria-label={`${t.title} を完了`}>完了</button>
         <button className="btn" onClick={() => onDelete(t)} aria-label={`${t.title} を削除`}>削除</button>
       </div>))}
+    {tasks.length > 50 && <p className="meta">ほか {tasks.length - 50} 件(表示は上位50件。検索で探せます)</p>}
     {editing && tasks.some((t) => t.id === editing) && <form className="form banner" onSubmit={async (e) => { e.preventDefault(); const t = tasks.find((x) => x.id === editing)!; if (await onEdit(t, { title: f.title, estimatedMinutes: f.min ? Number(f.min) : null, dueDate: f.due || null })) setEditing(null); }}>
       <label>タイトル<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
       <label>所要時間(分)<input type="number" min={1} max={1440} value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} /></label>
