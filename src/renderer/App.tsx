@@ -149,6 +149,8 @@ export function App() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
+  useEffect(() => window.yohalioEvents.on((e) => { if (e.type === 'navigate' && (NAV.some((n) => n.s === e.screen) || e.screen === 'Settings')) { go(e.screen as Screen); void refresh(); } }), [refresh]);
+  useEffect(() => { const f = () => void refresh(); window.addEventListener('focus', f); return () => window.removeEventListener('focus', f); }, [refresh]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
 
   /** Runs an action, shows errors inline, refreshes data. */
@@ -846,8 +848,23 @@ function Settings() {
             <dt>ライセンス</dt><dd>コードは MIT。名称・ロゴは対象外</dd>
             <dt>ショートカット</dt><dd>? キーで一覧を表示</dd>
           </dl>
+          <NotchSetting />
         </>}
       </div>
+    </div>
+  </>);
+}
+
+function NotchSetting() {
+  const [st, setSt] = useState<R<'notchSettings'> | null>(null);
+  useEffect(() => { void api().notchSettings().then(setSt); }, []);
+  if (!st) return null;
+  return (<>
+    <div className="group-label">ノッチ</div>
+    <div className="row plain">
+      <div className="tile"><Icon name="sparkle" /></div>
+      <div className="grow"><div className="t">画面上部にノッチを表示</div><div className="s">いつでも今日のタスクを確認し、質問できます。{st.shortcutRegistered ? `${st.shortcut.replace('CommandOrControl', '⌘').replace('Alt', '⌥').replace(/\+/g, '')} で開閉` : 'ショートカットは他のアプリが使用中のため無効です'}</div></div>
+      <label className="switch"><input type="checkbox" role="switch" aria-label="ノッチを表示" checked={st.enabled} onChange={async (e) => { await api().setNotchEnabled({ enabled: e.target.checked }); setSt(await api().notchSettings()); }} /><span /></label>
     </div>
   </>);
 }

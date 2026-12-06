@@ -1,5 +1,8 @@
 import type { Result, TaskRow } from '../core/service';
 import type { Recipient, Extraction } from '../core/extract';
+import type { AsstAnswer } from '../core/assistant';
+export type { AsstAnswer };
+export type AppEvent = { type: 'navigate'; screen: string } | { type: 'toggle' } | { type: 'blur' };
 
 export type { Result, TaskRow, Recipient, Extraction };
 export interface IntegrationStatus { id: string; name: string; gate: string; state: 'mock' | 'not_connected' | 'blocked'; note: string }
@@ -42,8 +45,13 @@ export interface YohalioApi {
   reviewRun(i: { runId: string; decision: 'accept' | 'reject' }): Promise<Result<{ status: string }>>;
   decline(i: { taskId: string; expectedVersion: number }): Promise<Result<TaskRow>>;
   setTaskProject(i: { taskId: string; expectedVersion: number; projectId: string | null }): Promise<Result<TaskRow>>;
+  ask(i: { q: string }): Promise<AsstAnswer>;
+  notchExpand(i: { expanded: boolean }): Promise<Result<{ expanded: boolean }>>;
+  openMain(i: { screen?: 'Today' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings' }): Promise<Result<{ ok: true }>>;
+  notchSettings(): Promise<{ hardwareNotch: boolean; enabled: boolean; shortcut: string; shortcutRegistered: boolean }>;
+  setNotchEnabled(i: { enabled: boolean }): Promise<Result<{ enabled: boolean }>>;
   memories(): Promise<{ id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null; updatedAt: number }[]>;
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'memories', 'addMemory', 'setMemoryStatus'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'ask', 'notchExpand', 'openMain', 'notchSettings', 'setNotchEnabled', 'memories', 'addMemory', 'setMemoryStatus'] as const;

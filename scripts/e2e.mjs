@@ -25,7 +25,7 @@ let failed = 0; const check = (n, c) => { console.log(c ? 'PASS' : 'FAIL', n); i
 
 try {
   let target;
-  for (let i = 0; i < 40 && !target; i++) { await sleep(500); try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch {} }
+  for (let i = 0; i < 40 && !target; i++) { await sleep(500); try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page' && !t.url.includes('#notch')); } catch {} }
   ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (m) => { const d = JSON.parse(m.data); pend.get(d.id)?.(d); };
@@ -173,6 +173,35 @@ try {
   check('at 900px sidebar is icon-only and nothing overflows horizontally', await ev(`!!document.querySelector('nav.side.collapsed') && document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth + 1`));
   await shot('10_900px');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false }); await sleep(300);
+  // Notch window: separate page target
+  {
+    const nt = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page' && t.url.includes('#notch'));
+    check('notch window exists', !!nt);
+    if (nt) {
+      const nws = new WebSocket(nt.webSocketDebuggerUrl); await new Promise((r) => (nws.onopen = r));
+      let nid = 1000; const np = new Map(); nws.onmessage = (m) => { const d = JSON.parse(m.data); np.get(d.id)?.(d); };
+      const nsend = (method, params = {}) => new Promise((res) => { const i = ++nid; np.set(i, res); nws.send(JSON.stringify({ id: i, method, params })); });
+      const nev = async (e) => (await nsend('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
+      await sleep(3500);
+      check('notch shows the current/next task', (await nev(`document.querySelector('.notch-title .nt')?.textContent ?? ''`)).length > 0);
+      await nev(`document.querySelector('.notch').dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))`);
+      await nev(`(()=>{const el=document.querySelector('.notch');const k=Object.keys(el).find(k=>k.startsWith('__reactProps'));el[k].onMouseEnter();})()`); await sleep(700);
+      check('hover expands the notch with today\'s tasks', await nev(`!!document.querySelector('.notch.open .np-row')`));
+      const nshot = async (name) => writeFileSync(`docs/screenshots/${name}.png`, Buffer.from((await nsend('Page.captureScreenshot')).result.data, 'base64'));
+      await nshot('11_notch_tasks');
+      await nev(`[...document.querySelectorAll('.np-tabs button')].find(b=>b.textContent.startsWith('質問する')).click()`); await sleep(300);
+      await nev(`[...document.querySelectorAll('.np-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
+      check('asking "next" gets an answer from local data', (await nev(`document.querySelector('.np-msg.yo .bubble')?.textContent ?? ''`)).length > 4);
+      await nev(`(()=>{const i=document.querySelector('input[aria-label="YOHALIOに質問"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'牛乳を買うを追加して');i.dispatchEvent(new Event('input',{bubbles:true}));i.closest('form').requestSubmit();})()`); await sleep(600);
+      check('add request proposes, does not create by itself', (await nev(`document.body.innerText`)).includes('「牛乳を買う」をタスクにしますか'));
+      await nev(`[...document.querySelectorAll('.np-acts button')].find(b=>b.textContent==='タスクに追加').click()`); await sleep(600);
+      check('confirmed add creates the task', (await ev(`window.yohalio.tasks().then(t=>t.some(x=>x.title==='牛乳を買う'))`)) === true);
+      await nshot('12_notch_ask');
+      const bad = await nev(`window.yohalio.ask({q:'x'.repeat(600)})`);
+      check('ask input is length-limited', bad && bad.ok === false);
+      nws.close();
+    }
+  }
   // dark mode screenshot of Today
   await theme('dark'); await nav('Today'); await sleep(300); await shot('01_today_dark'); await theme('light');
   const errs = await ev(`document.querySelectorAll('[role=alert].err').length`);

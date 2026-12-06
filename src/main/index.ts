@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain, shell, safeStorage, session, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, type IpcMainInvokeEvent } from 'electron';
+import { answer } from '../core/assistant';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync } from 'node:fs';
 import { validateGasUrl, validateApiKey } from '../core/credentials';
@@ -25,10 +26,12 @@ setInterval(() => {
 }, 1000).unref();
 
 let mainWindow: BrowserWindow | null = null;
+let notchWindow: BrowserWindow | null = null;
 /** Only our own top frame may call IPC (blocks iframes / navigated pages). */
 function trustedSender(e: IpcMainInvokeEvent): boolean {
   const frame = e.senderFrame;
-  if (!mainWindow || e.sender !== mainWindow.webContents || !frame || frame !== e.sender.mainFrame) return false;
+  const ours = (mainWindow && e.sender === mainWindow.webContents) || (notchWindow && e.sender === notchWindow.webContents);
+  if (!ours || !frame || frame !== e.sender.mainFrame) return false;
   const dev = process.env['ELECTRON_RENDERER_URL'];
   return dev ? frame.url.startsWith(dev) : frame.url.startsWith('file://') && frame.url.includes('/renderer/index.html');
 }
@@ -110,7 +113,7 @@ handle('addMemory', z.object({ content: z.string().max(500) }), (a) => svc.addMe
 handle('setMemoryStatus', z.object({ id: idS, status: z.enum(['active', 'disabled', 'deleted']) }), (a) => svc.setMemoryStatus(a.id, a.status));
 
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-handle('planToday', null, (): PlanView => {
+function computePlan(): PlanView {
   const tasks = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed');
   const r = svc.plan({
     // Never plan into the past: start from now (rounded up to 15 min) within 9:00-18:00.
@@ -126,7 +129,77 @@ handle('planToday', null, (): PlanView => {
     placed: r.placed.map((p) => ({ taskId: p.taskId, title: title(p.taskId), start: fmt(p.start), end: fmt(p.end) })),
     unplaced: r.unplaced.map((u) => ({ ...u, title: title(u.taskId) })),
   };
+}
+handle('planToday', null, () => computePlan());
+
+// ---- Local assistant (no AI call) ----
+handle('ask', z.object({ q: z.string().max(500) }), (a) => {
+  const all = svc.listTasks();
+  const active = all.filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status));
+  return answer(a.q, {
+    now: new Date(),
+    tasks: active.map((t) => ({ id: t.id, title: t.title, status: t.status, estimatedMinutes: t.estimated_minutes, dueDate: t.due_date, dueAt: t.due_at, certainty: t.deadline_certainty, projectName: t.project_name })),
+    candidates: all.filter((t) => t.status === 'detected').map((t) => ({ id: t.id, title: t.title })),
+    plan: computePlan(),
+    reviewRuns: svc.listRuns().filter((r) => r.status === 'review').map((r) => ({ id: r.id, title: r.task_title })),
+    workLimitMinutes: 240,
+  });
 });
+
+// ---- Notch (always-on-top mini window at the top edge of the screen) ----
+const NOTCH = { collapsed: { w: 320, h: 38 }, expanded: { w: 460, h: 600 } };
+/** Heuristic: a menu bar taller than 30pt means a camera-housing notch (MacBook 2021+). Content is then laid out around the hardware notch. */
+const hasHardwareNotch = () => { const d = screen.getPrimaryDisplay(); return d.workArea.y - d.bounds.y >= 32; };
+const collapsedWidth = () => (hasHardwareNotch() ? 560 : NOTCH.collapsed.w);
+let notchExpanded = false;
+const notchEnabled = () => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key='notch_enabled'").get() as { v: string } | undefined; return r ? JSON.parse(r.v) !== false : true; };
+function placeNotch() {
+  if (!notchWindow) return;
+  const b = screen.getPrimaryDisplay().bounds;
+  const size = notchExpanded ? { w: Math.max(NOTCH.expanded.w, collapsedWidth()), h: NOTCH.expanded.h } : { w: collapsedWidth(), h: NOTCH.collapsed.h };
+  notchWindow.setBounds({ x: Math.round(b.x + (b.width - size.w) / 2), y: b.y, width: size.w, height: size.h });
+}
+handle('notchExpand', z.object({ expanded: z.boolean() }), (a) => { notchExpanded = a.expanded; placeNotch(); if (!a.expanded && notchWindow?.isFocused()) notchWindow.blur(); return { ok: true as const, data: { expanded: notchExpanded } }; });
+handle('openMain', z.object({ screen: z.enum(['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']).optional() }), (a) => {
+  if (!mainWindow) createWindow();
+  const w = mainWindow!; if (w.isMinimized()) w.restore(); w.show(); w.focus();
+  if (a.screen) { const send = () => w.webContents.send('yohalio:event', { type: 'navigate', screen: a.screen }); if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send(); }
+  return { ok: true as const, data: { ok: true as const } };
+});
+handle('notchSettings', null, () => ({ hardwareNotch: hasHardwareNotch(), enabled: notchEnabled(), shortcut: NOTCH_SHORTCUT, shortcutRegistered: globalShortcut.isRegistered(NOTCH_SHORTCUT) }));
+handle('setNotchEnabled', z.object({ enabled: z.boolean() }), (a) => {
+  db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default','notch_enabled',?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(JSON.stringify(a.enabled));
+  if (a.enabled) createNotch(); else { notchWindow?.destroy(); notchWindow = null; }
+  return { ok: true as const, data: { enabled: a.enabled } };
+});
+const NOTCH_SHORTCUT = 'CommandOrControl+Alt+Y';
+function hardenWebContents(win: BrowserWindow) {
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.on('will-redirect', (e) => e.preventDefault());
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
+}
+function loadRenderer(win: BrowserWindow, hash?: string) {
+  const dev = process.env['ELECTRON_RENDERER_URL'];
+  if (dev) void win.loadURL(hash ? `${dev}#${hash}` : dev);
+  else void win.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined);
+}
+function createNotch() {
+  if (notchWindow || !notchEnabled()) return;
+  const win = new BrowserWindow({
+    width: NOTCH.collapsed.w, height: NOTCH.collapsed.h, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
+    fullscreenable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, show: false, roundedCorners: false,
+    webPreferences: { preload: join(__dirname, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
+  });
+  notchWindow = win; notchExpanded = false;
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  hardenWebContents(win);
+  win.once('ready-to-show', () => { placeNotch(); win.showInactive(); });
+  win.on('blur', () => { if (notchExpanded) win.webContents.send('yohalio:event', { type: 'blur' }); });
+  win.on('closed', () => { if (notchWindow === win) notchWindow = null; });
+  loadRenderer(win, 'notch');
+}
 
 handle('integrations', null, (): IntegrationStatus[] => [
   { id: 'mock', name: 'Mock Provider', gate: '-', state: 'mock', note: 'デモ。合成データのみ。実際の連携ではありません' },
@@ -144,15 +217,9 @@ function createWindow() {
   });
   mainWindow = win;
   win.once('ready-to-show', () => win.show());
-  // External links: https only, opened in the default browser. Everything else is refused.
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
-  // The app never navigates: block every navigation and webview attachment.
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
-  win.webContents.on('will-redirect', (e) => e.preventDefault());
-  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
+  hardenWebContents(win); // https links open in the browser; the app itself never navigates
   win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
-  if (process.env['ELECTRON_RENDERER_URL']) void win.loadURL(process.env['ELECTRON_RENDERER_URL']);
-  else void win.loadFile(join(__dirname, '../renderer/index.html'));
+  loadRenderer(win);
 }
 app.on('second-instance', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); } });
 void app.whenReady().then(() => {
@@ -160,7 +227,12 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   createWindow();
+  createNotch();
+  // Global shortcut toggles the notch panel from anywhere. If another app owns it, registration just fails (shown in Settings).
+  globalShortcut.register(NOTCH_SHORTCUT, () => { if (!notchWindow) createNotch(); notchWindow?.webContents.send('yohalio:event', { type: 'toggle' }); });
+  screen.on('display-metrics-changed', placeNotch); screen.on('display-added', placeNotch); screen.on('display-removed', placeNotch);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('web-contents-created', (_e, wc) => { wc.on('will-navigate', (ev) => ev.preventDefault()); });
