@@ -291,8 +291,8 @@ export function Notch() {
               onMouseEnter={() => { window.clearTimeout(leave.current); hovered.current = true; setOrbHover(true); }} onMouseLeave={() => { setOrbHover(false); leaveAll(); }}
               onClick={() => { setOrbSpins((n) => n + 1); if (bubble === 'ask') close(); else { setBubble('ask'); setHeld(true); setTimeout(() => inputRef.current?.focus(), 60); } }}>
               <svg className="h-rest" viewBox="-36 -36 72 72" aria-hidden="true">
-                <circle className="h-ring" r={ORB_ARC.r} fill="none" strokeWidth="8.8" strokeLinecap="round" strokeDasharray={`${ORB_ARC.quarter} ${ORB_ARC.circ}`} />
-                <circle className="h-fill" r={ORB_ARC.r} fill="none" strokeWidth="6.8" strokeLinecap="round" strokeDasharray={`${ORB_ARC.quarter} ${ORB_ARC.circ}`} />
+                <circle className="h-ring" r={ORB_ARC.r} fill="none" strokeWidth="12.8" strokeLinecap="round" strokeDasharray={`${ORB_ARC.quarter} ${ORB_ARC.circ}`} />
+                <circle className="h-fill" r={ORB_ARC.r} fill="none" strokeWidth="10.8" strokeLinecap="round" strokeDasharray={`${ORB_ARC.quarter} ${ORB_ARC.circ}`} />
               </svg>
               <span className="h-disc" />
               <span className="h-glyph"><Icon name="sparkle" size={21} /></span>
