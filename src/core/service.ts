@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { extract, type Extraction, type Recipient } from './extract';
 import { schedule, type SchedInput } from './scheduler';
 import { checkApproval, digest, type Approval } from './gate';
@@ -13,10 +15,19 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: { code: stri
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
-export interface TaskRow { id: string; title: string; status: string; commitment: string; deadline_certainty: string; due_date: string | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string }
+export interface TaskRow { id: string; title: string; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null }
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,
+  p.name AS project_name, p.color AS project_color,
+  (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text
+  FROM tasks t LEFT JOIN projects p ON p.id=t.project_id`;
+/** Muted, non-purple project colors. */
+export const PROJECT_COLORS = ['#2563EB', '#1F7A4D', '#D97706', '#0E7490', '#B91C1C', '#4B5563'];
+export interface RunRow { id: string; task_id: string | null; task_title: string | null; status: string; instruction: string | null; result_summary: string | null; created_at: number; finished_at: number | null }
 
 export class Service {
-  constructor(private db: DatabaseSync) {
+  /** artifactDir: where run artifacts are written (main passes userData/runs). Without it, artifacts are kept in memory (tests). */
+  private memArtifacts = new Map<string, string>();
+  constructor(private db: DatabaseSync, private artifactDir?: string) {
     if (!db.prepare('SELECT 1 FROM workspaces WHERE id=?').get(WS)) {
       db.prepare('INSERT INTO workspaces(id,name,created_at) VALUES(?,?,?)').run(WS, 'Personal', now());
       db.prepare("INSERT INTO integrations(id,workspace_id,provider,account_ref,status,policy_json) VALUES('int_mock',?,'mock','synthetic','mock','{}')").run(WS);
@@ -45,7 +56,7 @@ export class Service {
         taskId = id('task');
         const dueDate = ex.deadline.kind === 'date' ? ex.deadline.date : null;
         this.db.prepare("INSERT INTO tasks(id,workspace_id,title,status,commitment,execution_type,due_date,timezone,deadline_certainty,estimated_minutes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
-          .run(taskId, WS, ex.title, 'detected', ex.commitment === 'accepted' ? 'accepted' : 'proposed', 'human', dueDate, dueDate ? 'Asia/Tokyo' : null, dueDate ? 'inferred' : 'unknown', 60, 'mock_extractor', t, t);
+          .run(taskId, WS, ex.title, 'detected', 'proposed', 'human', dueDate, dueDate ? 'Asia/Tokyo' : null, dueDate ? 'inferred' : 'unknown', 60, 'mock_extractor', t, t);
         this.db.prepare('INSERT INTO task_sources(task_id,source_id) VALUES(?,?)').run(taskId, sid);
         this.db.prepare("INSERT INTO task_field_evidence(id,task_id,field_name,source_id,origin,certainty,value_json) VALUES(?,?,?,?,?,?,?)")
           .run(id('ev'), taskId, 'commitment', sid, 'inference', 'inferred', JSON.stringify(ex.commitment));
@@ -55,31 +66,44 @@ export class Service {
       return ok({ duplicate: false, extraction: ex, taskId });
     } catch (e) {
       this.db.exec('ROLLBACK');
-      return err('INTERNAL', String(e));
+      return err('INTERNAL', '取り込みに失敗しました');
     }
   }
 
   listTasks(): TaskRow[] {
-    return this.db.prepare("SELECT id,title,status,commitment,deadline_certainty,due_date,estimated_minutes,priority,version,execution_type FROM tasks WHERE deleted_at IS NULL ORDER BY created_at, id").all() as unknown as TaskRow[];
+    return this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL ORDER BY t.created_at, t.id`).all() as unknown as TaskRow[];
   }
   getTask(taskId: string): TaskRow | undefined {
-    return this.db.prepare("SELECT id,title,status,commitment,deadline_certainty,due_date,estimated_minutes,priority,version,execution_type FROM tasks WHERE id=? AND deleted_at IS NULL").get(taskId) as unknown as TaskRow | undefined;
+    return this.db.prepare(`${TASK_SELECT} WHERE t.id=? AND t.deleted_at IS NULL`).get(taskId) as unknown as TaskRow | undefined;
   }
-  inbox(): { sourceId: string; content: string; status: string }[] {
-    return this.db.prepare("SELECT id AS sourceId, content, processing_status AS status FROM source_items ORDER BY synced_at DESC").all() as never;
+  inbox(): { sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null }[] {
+    return this.db.prepare(`SELECT s.id AS sourceId, s.content, s.processing_status AS status, s.synced_at AS syncedAt, ts.task_id AS taskId, t.status AS taskStatus
+      FROM source_items s LEFT JOIN task_sources ts ON ts.source_id=s.id LEFT JOIN tasks t ON t.id=ts.task_id
+      WHERE s.integration_id='int_mock' AND s.deleted_at IS NULL ORDER BY s.synced_at DESC, s.rowid DESC LIMIT 200`).all() as never;
   }
 
   /** The user explicitly accepts a candidate; AI never marks acceptance by itself. Optimistic locking via version. */
   acceptTask(taskId: string, expectedVersion: number): Result<TaskRow> {
-    const r = this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL").run(now(), taskId, expectedVersion);
-    if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています。再読み込みしてください', true);
+    const r = this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status IN ('detected','triaged')").run(now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '受諾できる状態ではないか、他の操作で更新されています。再読み込みしてください', true);
     this.audit('accept_task', taskId, 'ok', 'user accepted');
     return ok(this.getTask(taskId)!);
   }
 
+  /** The user declines a candidate: it leaves the Inbox but stays auditable. */
+  declineTask(taskId: string, expectedVersion: number): Result<TaskRow> {
+    const r = this.db.prepare("UPDATE tasks SET commitment='declined', status='cancelled', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status IN ('detected','triaged')").run(now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '見送れる状態ではないか、他の操作で更新されています', true);
+    this.pushUndo('見送り', () => { this.db.prepare("UPDATE tasks SET commitment='proposed', status='detected', version=version+1 WHERE id=?").run(taskId); });
+    this.audit('decline_task', taskId, 'ok', 'user declined');
+    return ok(this.getTask(taskId)!);
+  }
+
   completeTask(taskId: string, expectedVersion: number): Result<TaskRow> {
-    const r = this.db.prepare("UPDATE tasks SET status='completed', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL").run(now(), taskId, expectedVersion);
-    if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
+    const prev = this.getTask(taskId);
+    const r = this.db.prepare("UPDATE tasks SET status='completed', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status NOT IN ('completed','cancelled','detected')").run(now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '完了できる状態ではないか、他の操作で更新されています', true);
+    this.pushUndo('完了', () => { this.db.prepare('UPDATE tasks SET status=?, version=version+1 WHERE id=?').run(prev!.status, taskId); });
     this.audit('complete_task', taskId, 'ok', 'user completed');
     return ok(this.getTask(taskId)!);
   }
@@ -91,16 +115,22 @@ export class Service {
   delegate(taskId: string, instruction: string): Result<{ runId: string; status: string; artifact: { name: string; content: string }; notice: string }> {
     const task = this.getTask(taskId);
     if (!task) return err('NOT_FOUND', 'タスクがありません');
-    if (task.commitment !== 'accepted') return err('PERMISSION_DENIED', '受諾前のタスクはAIに実行させません');
+    if (!(task.commitment === 'accepted' || task.commitment === 'not_required') || ['detected', 'triaged', 'completed', 'cancelled'].includes(task.status)) return err('PERMISSION_DENIED', '受諾前・完了済みのタスクはAIに実行させません');
     const runId = id('run');
     const t = now();
     const content = `# ${task.title}\n\n${MOCK_NOTICE}\n\n指示: ${instruction}\n\n- 下書きの構成案(モック生成)\n- 確認が必要な事項は Inbox に集約`;
     this.db.exec('BEGIN');
-    this.db.prepare("INSERT INTO agent_runs(id,workspace_id,task_id,agent_type,provider,model,status,instruction,result_summary,started_at,finished_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run(runId, WS, taskId, 'executor', 'mock', 'mock', 'review', instruction, 'モック成果物を生成', t, t, t);
-    this.db.prepare('INSERT INTO artifacts(id,run_id,name,relative_path,mime_type,sha256,created_at) VALUES(?,?,?,?,?,?,?)')
-      .run(id('art'), runId, 'draft.md', `runs/${runId}/draft.md`, 'text/markdown', digest(content), t);
-    this.db.exec('COMMIT');
+    try {
+      this.db.prepare("INSERT INTO agent_runs(id,workspace_id,task_id,agent_type,provider,model,status,instruction,result_summary,started_at,finished_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run(runId, WS, taskId, 'executor', 'mock', 'mock', 'review', instruction, 'モック成果物を生成', t, t, t);
+      this.db.prepare('INSERT INTO artifacts(id,run_id,name,relative_path,mime_type,sha256,created_at) VALUES(?,?,?,?,?,?,?)')
+        .run(id('art'), runId, 'draft.md', `runs/${runId}/draft.md`, 'text/markdown', digest(content), t);
+      this.writeArtifact(runId, content);
+      this.db.exec('COMMIT');
+    } catch {
+      this.db.exec('ROLLBACK');
+      return err('INTERNAL', '成果物の作成に失敗しました');
+    }
     this.audit('delegate', runId, 'ok', 'mock run -> review');
     return ok({ runId, status: 'review', artifact: { name: 'draft.md', content }, notice: MOCK_NOTICE });
   }
@@ -113,8 +143,9 @@ export class Service {
     return ok({ approvalId: aid, payloadDigest: digest(payload) });
   }
   decideApproval(approvalId: string, payloadDigest: string, decision: 'approve' | 'reject'): Result<{ status: string }> {
-    const row = this.db.prepare('SELECT payload_digest, status FROM approvals WHERE id=?').get(approvalId) as { payload_digest: string; status: string } | undefined;
+    const row = this.db.prepare('SELECT payload_digest, status, expires_at FROM approvals WHERE id=?').get(approvalId) as { payload_digest: string; status: string; expires_at: number } | undefined;
     if (!row) return err('NOT_FOUND', '承認要求がありません');
+    if (row.status === 'pending' && row.expires_at <= now()) { this.db.prepare("UPDATE approvals SET status='expired' WHERE id=?").run(approvalId); return err('CONFLICT', '承認の期限が切れました。もう一度依頼してください'); }
     if (row.payload_digest !== payloadDigest) return err('PERMISSION_DENIED', '表示内容と承認対象が一致しません');
     if (row.status !== 'pending') return err('CONFLICT', `既に ${row.status} です`);
     const status = decision === 'approve' ? 'granted' : 'rejected';
@@ -127,9 +158,36 @@ export class Service {
     const row = approvalId ? (this.db.prepare('SELECT id,operation_id AS operationId,tool,payload_digest AS payloadDigest,status,expires_at AS expiresAt FROM approvals WHERE id=?').get(approvalId) as Approval | undefined) : undefined;
     const d = checkApproval(row, tool, payload, now());
     if (!d.allowed) { this.audit('side_effect', tool, 'denied', d.reason); return err(d.code, d.reason); }
-    this.db.prepare("UPDATE approvals SET status='consumed', consumed_at=? WHERE id=? AND status='granted'").run(now(), approvalId!);
+    const c = this.db.prepare("UPDATE approvals SET status='consumed', consumed_at=? WHERE id=? AND status='granted'").run(now(), approvalId!);
+    if (c.changes === 0) { this.audit('side_effect', tool, 'denied', 'already consumed'); return err('APPROVAL_REQUIRED', '承認は使用済みです'); }
     this.audit('side_effect', tool, 'ok', 'mock executed');
     return ok({ executed: true, notice: MOCK_NOTICE });
+  }
+
+  // ---- runs / artifacts ----
+  private writeArtifact(runId: string, content: string) {
+    if (!/^run_[a-f0-9-]+$/.test(runId)) throw new Error('bad run id');
+    if (!this.artifactDir) { this.memArtifacts.set(runId, content); return; }
+    const dir = join(this.artifactDir, runId); mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'draft.md'), content, { mode: 0o600 });
+  }
+  readArtifact(runId: string): string | null {
+    if (!/^run_[a-f0-9-]+$/.test(runId)) return null;
+    if (!this.artifactDir) return this.memArtifacts.get(runId) ?? null;
+    const p = join(this.artifactDir, runId, 'draft.md');
+    return existsSync(p) ? readFileSync(p, 'utf8') : null;
+  }
+  listRuns(): RunRow[] {
+    return this.db.prepare(`SELECT r.id, r.task_id, t.title AS task_title, r.status, r.instruction, r.result_summary, r.created_at, r.finished_at
+      FROM agent_runs r LEFT JOIN tasks t ON t.id=r.task_id WHERE r.agent_type='executor' ORDER BY r.created_at DESC, r.rowid DESC LIMIT 50`).all() as unknown as RunRow[];
+  }
+  /** The user reviewed the artifact: review -> completed (or failed if rejected). */
+  reviewRun(runId: string, decision: 'accept' | 'reject'): Result<{ status: string }> {
+    const status = decision === 'accept' ? 'completed' : 'cancelled';
+    const r = this.db.prepare("UPDATE agent_runs SET status=?, finished_at=? WHERE id=? AND status='review'").run(status, now(), runId);
+    if (r.changes === 0) return err('CONFLICT', '確認待ちの実行ではありません');
+    this.audit('review_run', runId, status, decision);
+    return ok({ status });
   }
 
   auditLog(): { action: string; result: string; summary: string }[] {
@@ -151,16 +209,19 @@ export class Service {
     const n = name.trim();
     if (!n || n.length > 100) return err('VALIDATION', 'プロジェクト名は1〜100文字です');
     const pid = id('prj'); const t = now();
-    this.db.prepare('INSERT INTO projects(id,workspace_id,name,created_at,updated_at) VALUES(?,?,?,?,?)').run(pid, WS, n, t, t);
+    const count = (this.db.prepare('SELECT COUNT(*) c FROM projects').get() as { c: number }).c;
+    this.db.prepare('INSERT INTO projects(id,workspace_id,name,color,created_at,updated_at) VALUES(?,?,?,?,?,?)').run(pid, WS, n, PROJECT_COLORS[count % PROJECT_COLORS.length], t, t);
     this.audit('create_project', pid, 'ok', n);
     return ok({ id: pid, name: n });
   }
   /** Progress is the ratio of completed tasks, shown as such (not a time estimate). */
-  listProjects(): { id: string; name: string; status: string; total: number; completed: number }[] {
-    return this.db.prepare(`SELECT p.id, p.name, p.status,
-      (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL) AS total,
-      (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL AND t.status='completed') AS completed
-      FROM projects p WHERE p.status<>'archived' ORDER BY p.created_at`).all() as never;
+  listProjects(): { id: string; name: string; status: string; color: string | null; total: number; completed: number; remainingMinutes: number; candidates: number }[] {
+    return this.db.prepare(`SELECT p.id, p.name, p.status, p.color,
+      (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL AND t.status NOT IN ('cancelled')) AS total,
+      (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL AND t.status='completed') AS completed,
+      (SELECT COALESCE(SUM(COALESCE(t.estimated_minutes,0)),0) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL AND t.status NOT IN ('completed','cancelled','detected')) AS remainingMinutes,
+      (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL AND t.status='detected') AS candidates
+      FROM projects p WHERE p.status<>'archived' ORDER BY p.created_at, p.rowid`).all() as never;
   }
   createTask(input: { title: string; projectId?: string; estimatedMinutes?: number }): Result<TaskRow> {
     const title = input.title.trim();
@@ -170,7 +231,7 @@ export class Service {
     const tid = id('task'); const t = now();
     this.db.prepare("INSERT INTO tasks(id,workspace_id,project_id,title,status,commitment,execution_type,estimated_minutes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
       .run(tid, WS, input.projectId ?? null, title, 'ready', 'not_required', 'human', input.estimatedMinutes ?? null, 'user', t, t);
-    this.pushUndo(`作成: ${title}`, () => { this.db.prepare('UPDATE tasks SET deleted_at=? WHERE id=?').run(now(), tid); });
+    this.pushUndo(`作成: ${title}`, () => { this.db.prepare('UPDATE tasks SET deleted_at=?, version=version+1 WHERE id=?').run(now(), tid); });
     this.audit('create_task', tid, 'ok', 'manual');
     return ok(this.getTask(tid)!);
   }
@@ -251,7 +312,7 @@ export class Service {
   usableMemories(scope?: string): { id: string; content: string; origin: string }[] {
     return this.db.prepare("SELECT id, content, origin_type AS origin FROM memories WHERE status='active' AND (expires_at IS NULL OR expires_at>?) AND (? IS NULL OR scope=?) ORDER BY updated_at DESC").all(now(), scope ?? null, scope ?? null) as never;
   }
-  listMemories() { return this.db.prepare("SELECT m.id, m.content, m.category, m.scope, m.origin_type AS origin, m.status, (SELECT evidence_note FROM memory_evidence e WHERE e.memory_id=m.id LIMIT 1) AS evidence FROM memories m WHERE m.status<>'deleted' ORDER BY m.updated_at DESC").all() as { id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null }[]; }
+  listMemories() { return this.db.prepare("SELECT m.id, m.content, m.category, m.scope, m.origin_type AS origin, m.status, m.updated_at AS updatedAt, (SELECT evidence_note FROM memory_evidence e WHERE e.memory_id=m.id LIMIT 1) AS evidence FROM memories m WHERE m.status<>'deleted' ORDER BY m.updated_at DESC").all() as { id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null; updatedAt: number }[]; }
 
   /** User starts working: ready -> in_progress (optimistic lock). */
   startTask(taskId: string, expectedVersion: number): Result<TaskRow> {

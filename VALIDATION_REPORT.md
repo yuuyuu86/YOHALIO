@@ -65,9 +65,13 @@
 - Settingsに入力欄を追加。URLは `https://script.google.com/macros/s/<ID>/exec` のみ許可(他ホスト・http・認証情報入り・クエリ付きは拒否、単体9ケース)。キーはElectron safeStorage(macOS Keychain連携)で暗号化して保存し、rendererへ返さない。暗号化が使えない環境では保存しない。
 - この情報を使った通信は未実装(ゲートG9/G10未合格のため)。実際の保存(暗号化の実機動作)は未検証(e2eは拒否経路のみ)。
 
+## 追記 レビューとUI作り直し(2026-12-06)
+- セキュリティ8件・バグ10件を修正(`docs/19_REVIEW_2026-12-06.md`)。回帰テスト7件を追加。
+- UIを参考画像に合わせて全7画面を作り直し。e2e 26項目PASS(ライト/ダークのスクリーンショットを docs/screenshots/ に保存)。
+
 ## 実行結果
-- `vitest`: 70 tests PASS(10ファイル)。`tsc --noEmit`: エラーなし。
-- `npm run e2e`: 21 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
+- `vitest`: 77 tests PASS(11ファイル)。`tsc --noEmit`: エラーなし。
+- `npm run e2e`: 26 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
 - 注意: 上記のPASSはすべてモック/合成データ。実サービスでは何も確認していない。
 
 ## 既知の問題・未実施

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, safeStorage, session, type IpcMainInvokeEvent } from 'electron';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync } from 'node:fs';
 import { validateGasUrl, validateApiKey } from '../core/credentials';
@@ -10,20 +10,41 @@ import { startDemoJob, tick } from '../core/demoexec';
 import { ClassroomSync, type CwItem } from '../core/google';
 import type { IntegrationStatus, PlanView } from '../shared/api';
 
+// One instance only: two processes would both write SQLite and both run the job ticker.
+if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+
 const db = openDb(join(app.getPath('userData'), 'yohalio.sqlite'));
-const svc = new Service(db);
+const svc = new Service(db, join(app.getPath('userData'), 'runs'));
 const classroom = new ClassroomSync(db);
 const runner = new Runner(db);
 runner.recover();
 let runningJob: Job | undefined;
-setInterval(() => { runningJob = tick(runner, runningJob && runner.get(runningJob.id)?.status === 'running' ? runningJob : undefined); }, 1000);
+setInterval(() => {
+  try { runningJob = tick(runner, runningJob && runner.get(runningJob.id)?.status === 'running' ? runningJob : undefined); }
+  catch { runningJob = undefined; }
+}, 1000).unref();
+
+let mainWindow: BrowserWindow | null = null;
+/** Only our own top frame may call IPC (blocks iframes / navigated pages). */
+function trustedSender(e: IpcMainInvokeEvent): boolean {
+  const frame = e.senderFrame;
+  if (!mainWindow || e.sender !== mainWindow.webContents || !frame || frame !== e.sender.mainFrame) return false;
+  const dev = process.env['ELECTRON_RENDERER_URL'];
+  return dev ? frame.url.startsWith(dev) : frame.url.startsWith('file://') && frame.url.includes('/renderer/index.html');
+}
 
 const bad = (m: string) => ({ ok: false as const, error: { code: 'VALIDATION', message: m, retryable: false } });
 function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.infer<S>) => unknown) {
-  ipcMain.handle(`yohalio:${name}`, (_e, raw) => {
-    if (!schema) return fn(undefined as never);
-    const p = schema.safeParse(raw);
-    return p.success ? fn(p.data) : bad(p.error.issues[0]?.message ?? 'invalid');
+  ipcMain.handle(`yohalio:${name}`, (e, raw) => {
+    if (!trustedSender(e)) return { ok: false as const, error: { code: 'PERMISSION_DENIED', message: 'untrusted sender', retryable: false } };
+    try {
+      if (!schema) return fn(undefined as never);
+      const p = schema.safeParse(raw);
+      return p.success ? fn(p.data) : bad(p.error.issues[0]?.message ?? 'invalid');
+    } catch (err) {
+      console.error(`[ipc:${name}]`, err instanceof Error ? err.name : 'error'); // no payloads/secrets in logs
+      return { ok: false as const, error: { code: 'INTERNAL', message: '処理に失敗しました', retryable: true } };
+    }
   });
 }
 const text = z.string().trim().min(1).max(4000);
@@ -42,7 +63,7 @@ handle('audit', null, () => svc.auditLog());
 
 handle('projects', null, () => svc.listProjects());
 handle('createProject', z.object({ name: z.string().max(100) }), (a) => svc.createProject(a.name));
-handle('createTask', z.object({ title: z.string().max(200), projectId: idS.optional(), estimatedMinutes: z.number().int().optional() }), (a) => svc.createTask(a));
+handle('createTask', z.object({ title: z.string().max(200), projectId: idS.optional(), estimatedMinutes: z.number().int().min(1).max(1440).optional() }), (a) => svc.createTask(a));
 handle('deleteTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.deleteTask(a.taskId, a.expectedVersion));
 handle('undo', null, () => svc.undo());
 handle('search', z.object({ q: z.string().max(200) }), (a) => svc.search(a.q));
@@ -63,7 +84,15 @@ handle('updateTask', z.object({ taskId: idS, expectedVersion: z.number().int().m
 handle('startTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.startTask(a.taskId, a.expectedVersion));
 handle('jobs', null, () => runner.list());
 handle('jobStart', null, () => ({ ok: true as const, data: { id: startDemoJob(runner, `demo_${Date.now()}`).id } }));
-handle('jobControl', z.object({ id: idS, op: z.enum(['pause', 'resume', 'cancel']) }), (a) => ({ ok: true as const, data: { ok: (a.op === 'pause' ? runner.pause(a.id) : a.op === 'resume' ? runner.resume(a.id) : runner.cancel(a.id)) as true } }));
+handle('jobControl', z.object({ id: idS, op: z.enum(['pause', 'resume', 'cancel']) }), (a) => {
+  const done = a.op === 'pause' ? runner.pause(a.id) : a.op === 'resume' ? runner.resume(a.id) : runner.cancel(a.id);
+  if (done && runningJob?.id === a.id) runningJob = undefined;
+  return done ? { ok: true as const, data: { ok: true as const } } : { ok: false as const, error: { code: 'CONFLICT', message: 'この状態では操作できません', retryable: false } };
+});
+handle('runs', null, () => svc.listRuns());
+handle('artifact', z.object({ runId: idS }), (a) => svc.readArtifact(a.runId));
+handle('reviewRun', z.object({ runId: idS, decision: z.enum(['accept', 'reject']) }), (a) => svc.reviewRun(a.runId, a.decision));
+handle('decline', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.declineTask(a.taskId, a.expectedVersion));
 // Credentials: encrypted with Electron safeStorage (macOS Keychain-backed), never returned to the renderer, never logged.
 const credPath = () => join(app.getPath('userData'), 'gasapi.cred');
 handle('gasStatus', null, () => ({ configured: existsSync(credPath()), encryptionAvailable: safeStorage.isEncryptionAvailable(), policy: 'unverified' as const }));
@@ -108,16 +137,28 @@ handle('integrations', null, (): IntegrationStatus[] => [
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 1100, minHeight: 700, titleBarStyle: 'hiddenInset', backgroundColor: '#FFFFFF',
-    webPreferences: { preload: join(__dirname, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    width: 1440, height: 900, minWidth: 1180, minHeight: 720, titleBarStyle: 'hiddenInset', backgroundColor: '#FFFFFF', show: false,
+    webPreferences: { preload: join(__dirname, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
   });
+  mainWindow = win;
+  win.once('ready-to-show', () => win.show());
+  // External links: https only, opened in the default browser. Everything else is refused.
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(process.env['ELECTRON_RENDERER_URL'] ?? 'file://')) e.preventDefault(); });
+  // The app never navigates: block every navigation and webview attachment.
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.on('will-redirect', (e) => e.preventDefault());
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
+  win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
   if (process.env['ELECTRON_RENDERER_URL']) void win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   else void win.loadFile(join(__dirname, '../renderer/index.html'));
 }
+app.on('second-instance', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); } });
 void app.whenReady().then(() => {
+  // Deny camera/mic/geolocation/notifications etc. — the app needs none of them.
+  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('web-contents-created', (_e, wc) => { wc.on('will-navigate', (ev) => ev.preventDefault()); });

@@ -8,7 +8,7 @@ export interface PlanView { placed: { taskId: string; title: string; start: stri
 /** Typed allowlist exposed to the renderer. No generic invoke. */
 export interface YohalioApi {
   tasks(): Promise<TaskRow[]>;
-  inbox(): Promise<{ sourceId: string; content: string; status: string }[]>;
+  inbox(): Promise<{ sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null }[]>;
   ingest(i: { externalId: string; text: string; recipient: Recipient }): Promise<Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }>>;
   accept(i: { taskId: string; expectedVersion: number }): Promise<Result<TaskRow>>;
   complete(i: { taskId: string; expectedVersion: number }): Promise<Result<TaskRow>>;
@@ -19,7 +19,7 @@ export interface YohalioApi {
   executeSend(i: { approvalId?: string; to: string; body: string }): Promise<Result<{ executed: true; notice: string }>>;
   audit(): Promise<{ action: string; result: string; summary: string }[]>;
   integrations(): Promise<IntegrationStatus[]>;
-  projects(): Promise<{ id: string; name: string; status: string; total: number; completed: number }[]>;
+  projects(): Promise<{ id: string; name: string; status: string; color: string | null; total: number; completed: number; remainingMinutes: number; candidates: number }[]>;
   createProject(i: { name: string }): Promise<Result<{ id: string; name: string }>>;
   createTask(i: { title: string; projectId?: string; estimatedMinutes?: number }): Promise<Result<TaskRow>>;
   deleteTask(i: { taskId: string; expectedVersion: number }): Promise<Result<{ id: string }>>;
@@ -37,8 +37,12 @@ export interface YohalioApi {
   gasStatus(): Promise<{ configured: boolean; encryptionAvailable: boolean; policy: 'unverified' }>;
   gasSetCredential(i: { url: string; apiKey: string }): Promise<Result<{ configured: true }>>;
   gasClearCredential(): Promise<Result<{ configured: false }>>;
-  memories(): Promise<{ id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null }[]>;
+  runs(): Promise<{ id: string; task_id: string | null; task_title: string | null; status: string; instruction: string | null; result_summary: string | null; created_at: number; finished_at: number | null }[]>;
+  artifact(i: { runId: string }): Promise<string | null>;
+  reviewRun(i: { runId: string; decision: 'accept' | 'reject' }): Promise<Result<{ status: string }>>;
+  decline(i: { taskId: string; expectedVersion: number }): Promise<Result<TaskRow>>;
+  memories(): Promise<{ id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null; updatedAt: number }[]>;
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'memories', 'addMemory', 'setMemoryStatus'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'memories', 'addMemory', 'setMemoryStatus'] as const;

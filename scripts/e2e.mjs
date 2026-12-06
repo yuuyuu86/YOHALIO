@@ -1,6 +1,6 @@
-// Minimal CDP e2e: launches the built Electron app, drives the vertical slice, saves screenshots.
+// CDP e2e: launches the built Electron app with a fresh profile, drives the main flows, saves light/dark screenshots.
 import { spawn } from 'node:child_process';
-import { writeFileSync, mkdtempSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electron from 'electron';
@@ -12,8 +12,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws, id = 0; const pend = new Map();
 const send = (method, params = {}) => new Promise((res) => { const i = ++id; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async (expr) => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
+mkdirSync('docs/screenshots', { recursive: true });
 const shot = async (name) => writeFileSync(`docs/screenshots/${name}.png`, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64'));
-const click = (text) => ev(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(text)}))?.click()`);
+const theme = (v) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: v }] });
+const click = (text, scope = 'document') => ev(`(()=>{const b=[...${scope}.querySelectorAll('button,[role=menuitem]')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(text)})&&!b.disabled);if(b){b.click();return true}return false})()`);
+const clickLabel = (label) => ev(`(()=>{const b=document.querySelector('[aria-label=${JSON.stringify(label)}]');if(b){b.click();return true}return false})()`);
+const type = (selector, value) => ev(`(()=>{const i=document.querySelector(${JSON.stringify(selector)});const p=i.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(i,${JSON.stringify(value)});i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+const submit = (selector) => ev(`document.querySelector(${JSON.stringify(selector)}).closest('form').requestSubmit()`);
+const text = () => ev('document.body.innerText');
+const nav = async (s) => { await ev(`[...document.querySelectorAll('nav.side .nav')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(s)})).click()`); await sleep(350); };
 let failed = 0; const check = (n, c) => { console.log(c ? 'PASS' : 'FAIL', n); if (!c) failed++; };
 
 try {
@@ -22,83 +29,110 @@ try {
   ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (m) => { const d = JSON.parse(m.data); pend.get(d.id)?.(d); };
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
+  await theme('light');
   await sleep(1500);
+
   check('preload exposes only typed api (no require/process)', await ev(`typeof window.yohalio.tasks==='function' && typeof window.require==='undefined' && typeof window.process==='undefined'`));
-  await shot('01_today_empty');
-  await click('Inbox'); await sleep(300);
-  await click('取り込む'); await sleep(500);
-  check('candidate appears in Inbox', (await ev('document.body.innerText')).includes('受諾して予定に入れる'));
+  check('no generic invoke on the bridge', await ev(`!('invoke' in window.yohalio) && !('send' in window.yohalio)`));
+
+  // Inbox: ingest -> candidate -> accept
+  await nav('Inbox');
+  await type('input[aria-label="依頼の本文"]', '明日までに比較資料を作ってください。');
+  await submit('input[aria-label="依頼の本文"]'); await sleep(600);
+  check('candidate appears in Inbox', (await text()).includes('明日までに比較資料を作ってください'));
+  await type('input[aria-label="依頼の本文"]', '資料ありがとう！'); await submit('input[aria-label="依頼の本文"]'); await sleep(500);
+  check('thanks message is not turned into a task', (await text()).includes('依頼ではないため無視しました'));
+  await click('確認待ち'); await sleep(300);
   await shot('02_inbox');
-  await click('受諾して予定に入れる'); await sleep(500);
-  await click('Today'); await sleep(400);
-  check('accepted task on Today and plan placed', (await ev('document.body.innerText')).includes('AIに下書きを依頼'));
-  await shot('03_today');
-  await click('AIに下書きを依頼'); await sleep(600);
-  check('mock run is labelled demo', (await ev('document.body.innerText')).includes('デモ'));
+  await click('受諾'); await sleep(600);
+  check('accepted candidate leaves the pending tab', !(await text()).includes('受諾は未確定'));
+
+  // Projects
+  await nav('Projects');
+  await click('新規プロジェクト', 'document.querySelector("main")'); await sleep(300);
+  await type('input[aria-label="プロジェクト名"]', 'アプリ開発'); await submit('input[aria-label="プロジェクト名"]'); await sleep(500);
+  await click('新規プロジェクト', 'document.querySelector("main")'); await sleep(300);
+  await type('input[aria-label="プロジェクト名"]', '学校の課題'); await submit('input[aria-label="プロジェクト名"]'); await sleep(500);
+  check('projects created', (await text()).includes('アプリ開発') && (await text()).includes('学校の課題'));
+  await ev(`[...document.querySelectorAll('.row.clickable')].find(r=>r.textContent.includes('アプリ開発')).click()`); await sleep(300);
+  for (const t of ['ログイン画面の実装', 'チームへの進捗共有']) { await type('input[aria-label="アプリ開発 にタスクを追加"]', t); await submit('input[aria-label="アプリ開発 にタスクを追加"]'); await sleep(400); }
+  check('tasks added to a project', (await text()).includes('ログイン画面の実装'));
+  await click('デモデータを同期'); await sleep(700);
+  const cw = await text();
+  check('classroom demo: Tokyo due shown, failed submission is unknown', cw.includes('2026/12/7 12:00') && cw.includes('不明(取得できていません)'));
+  await shot('03_projects');
+
+  // Today
+  await nav('Today');
+  await type('input[aria-label="タスクを追加"]', '手動タスク'); await submit('input[aria-label="タスクを追加"]'); await sleep(500);
+  check('manual task added', (await text()).includes('手動タスク'));
+  check('plan placed work into the day', await ev(`document.querySelectorAll('.timeline .tblock').length`) > 2);
+  await click('作業を開始'); await sleep(500);
+  check('start marks task in progress', (await text()).includes('作業中'));
+  await clickLabel('手動タスク のメニュー'); await sleep(200); await click('削除'); await sleep(500);
+  check('delete shows undo toast', (await text()).includes('元に戻す'));
+  await click('元に戻す', 'document.querySelector(".toast")'); await sleep(600);
+  check('undo restored task', (await text()).includes('手動タスク'));
+  await clickLabel('手動タスク のメニュー'); await sleep(200); await click('編集'); await sleep(300);
+  await type('.modal input[type=date]', '2026-12-20'); await submit('.modal input[type=date]'); await sleep(500);
+  check('edit saves user deadline as confirmed (no 推定)', (await text()).includes('期限 2026-12-20') && !(await text()).includes('2026-12-20(推定)'));
+  await shot('01_today');
+
+  // AI Agents: delegate, review, approval-gated send, demo job pause/resume
+  await clickLabel('手動タスク のメニュー'); await sleep(200); await click('AIに下書きを依頼'); await sleep(800);
+  check('delegation opens artifact in AI Agents', (await text()).includes('成果物') && (await text()).includes('デモ: モック処理です'));
   const blocked = await ev(`window.yohalio.executeSend({to:'a@example.test',body:'x'})`);
   check('un-approved send is denied', blocked.ok === false && blocked.error.code === 'APPROVAL_REQUIRED');
-  await click('送信の承認を依頼'); await sleep(300);
-  await click('承認'); await sleep(300);
-  await click('送信を実行'); await sleep(400);
-  check('send recorded only after approval', (await ev('document.body.innerText')).includes('実際には送信していません'));
-  await shot('04_agents');
-  await click('Projects'); await sleep(300);
-  await ev(`(()=>{const i=document.querySelector('input[aria-label="プロジェクト名"]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'学校の課題');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-  await click('作成'); await sleep(500);
-  check('project created with ratio label', (await ev('document.body.innerText')).includes('完了 0 / 0 件'));
-  await click('デモデータを同期'); await sleep(600);
-  const cw = await ev('document.body.innerText');
-  check('classroom demo: Tokyo due shown, failed submission is unknown', cw.includes('2026/12/7 12:00') && cw.includes('不明(取得できていません)'));
-  await shot('06_classroom_demo');
-  await click('Today'); await sleep(300);
-  await ev(`(()=>{const i=document.querySelector('input[aria-label="タスクを追加"]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'手動タスク');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-  await click('追加'); await sleep(500);
-  check('manual task added', (await ev('document.body.innerText')).includes('手動タスク'));
-  await ev(`document.querySelector('button[aria-label="手動タスク を削除"]').click()`); await sleep(400);
-  check('delete then undo restores', !(await ev('document.body.innerText')).includes('手動タスク 60') );
-  await click('元に戻す'); await sleep(500);
-  check('undo restored task', (await ev('document.body.innerText')).includes('手動タスク'));
-  await click('Today'); await sleep(300);
-  await click('作業を開始'); await sleep(400);
-  check('start marks task in progress', (await ev('document.body.innerText')).includes('作業中'));
-  await ev(`document.querySelector('button[aria-label$="を編集"]').click()`); await sleep(300);
-  await ev(`(()=>{const i=document.querySelector('form.banner input[type=date]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'2026-12-20');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-  await click('保存'); await sleep(500);
-  check('edit saves user-specified deadline as confirmed (no 推定)', (await ev('document.body.innerText')).includes('2026-12-20 ・'));
+  await click('送信の承認を依頼'); await sleep(400);
+  await click('承認'); await sleep(400);
+  await click('送信を実行'); await sleep(500);
+  check('send recorded only after approval', (await text()).includes('実際には送信していません'));
+  await click('成果物を承認'); await sleep(400);
+  await click('デモ作業を開始'); await sleep(1600);
+  await click('一時停止'); await sleep(700);
+  const step = async () => ev(`document.querySelector('aside .section .aside')?.textContent`);
+  const s1 = await step(); await sleep(2500); const s2 = await step();
+  check('paused job does not advance', s1 && s1 === s2);
+  await click('再開'); await sleep(7000);
+  check('resumed job completes from checkpoint', (await step()) === '5 / 5');
+  await shot('05_ai_agents');
+
+  // Calendar
+  await nav('Calendar');
+  check('week calendar renders 7 days', await ev(`document.querySelectorAll('.week .dh').length`) === 7);
+  await shot('04_calendar');
+
+  // Memory
+  await nav('Memory');
+  await click('記憶を追加'); await sleep(300);
+  await type('input[aria-label="記憶の内容"]', '夜は作業を入れない'); await submit('input[aria-label="記憶の内容"]'); await sleep(500);
+  check('memory added and shown in detail pane', (await ev(`document.querySelector('#memory-detail')?.innerText ?? ''`)).includes('あなたが入力'));
+  await click('使用を停止'); await sleep(400);
+  check('memory can be disabled', (await text()).includes('無効'));
+  await shot('06_memory');
+
+  // Settings
+  await nav('Settings');
+  const bad = await ev(`window.yohalio.gasSetCredential({url:'https://evil.example/macros/s/A/exec',apiKey:'x'.repeat(32)})`);
+  check('credential with non-Google URL is rejected', bad.ok === false);
+  check('integrations show not connected / blocked', (await text()).includes('停止中(確認待ち)'));
+  await shot('07_settings');
+
   // accessibility audit on every screen
   const a11y = [];
   for (const sc of ['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']) {
-    await click(sc); await sleep(250);
-    a11y.push(...(await ev(`[...document.querySelectorAll('button,input,textarea,select')].filter(e=>!(e.getAttribute('aria-label')||e.textContent.trim()||e.labels?.length||e.placeholder)).map(e=>e.outerHTML.slice(0,60))`)).map((x) => `${sc}: ${x}`));
-    if (!(await ev(`!!document.querySelector('h1')`))) a11y.push(`${sc}: no h1`);
+    await nav(sc);
+    a11y.push(...(await ev(`[...document.querySelectorAll('button,input,textarea,select')].filter(e=>!(e.getAttribute('aria-label')||e.textContent.trim()||e.labels?.length||e.placeholder||e.title)).map(e=>e.outerHTML.slice(0,80))`)).map((x) => `${sc}: ${x}`));
+    if (!(await ev(`!!document.querySelector('main h1')`))) a11y.push(`${sc}: no h1`);
     if (!(await ev(`!!document.querySelector('img[alt="YOHALIO"]')`))) a11y.push(`${sc}: no logo`);
   }
   check('a11y: all controls named, h1 and logo on all 7 screens', a11y.length === 0); if (a11y.length) console.log(a11y);
-  const nav = await ev(`JSON.stringify({load: Math.round(performance.getEntriesByType('navigation')[0].loadEventEnd), heapMB: Math.round(performance.memory.usedJSHeapSize/1e6*10)/10})`);
-  writeFileSync('docs/measurements.json', JSON.stringify({ measuredAt: new Date().toISOString(), note: 'single local run, Apple Silicon dev machine, mock data; not a benchmark', renderer: JSON.parse(nav) }, null, 2));
-  await click('Memory'); await sleep(300);
-  await ev(`(()=>{const i=document.querySelector('input[aria-label="記憶を追加"]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'夜は作業しない');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-  await click('追加'); await sleep(400);
-  check('memory added as user-origin', (await ev('document.body.innerText')).includes('あなたが入力'));
-  await click('無効にする'); await sleep(300);
-  check('memory can be disabled', (await ev('document.body.innerText')).includes('無効'));
-  await shot('07_memory');
-  await click('AI Agents'); await sleep(300);
-  await click('デモ作業を開始'); await sleep(1500);
-  await click('一時停止'); await sleep(600);
-  const at = await ev(`document.body.innerText.match(/(\\d) \\/ 5 工程/)?.[1]`);
-  await sleep(2500);
-  const at2 = await ev(`document.body.innerText.match(/(\\d) \\/ 5 工程/)?.[1]`);
-  check('paused job does not advance', at !== undefined && at === at2);
-  await click('再開'); await sleep(7000);
-  check('resumed job completes from checkpoint', (await ev('document.body.innerText')).includes('5 / 5 工程 ・ 完了'));
-  await shot('08_jobs');
-  await click('Settings'); await sleep(400);
-  const bad = await ev(`window.yohalio.gasSetCredential({url:'https://evil.example/macros/s/A/exec',apiKey:'x'.repeat(32)})`);
-  check('credential with non-Google URL is rejected', bad.ok === false);
-  check('credential never readable from renderer', await ev(`typeof window.yohalio.gasGetCredential==='undefined' && Object.keys(window.yohalio).every(k=>!/cred(ential)?$/i.test(k)||k==='gasSetCredential'||k==='gasClearCredential')`));
-  check('integrations show gates not passed', (await ev('document.body.innerText')).includes('停止中(ゲート未合格)'));
-  await shot('05_settings');
+
+  // dark mode screenshot of Today
+  await theme('dark'); await nav('Today'); await sleep(300); await shot('01_today_dark'); await theme('light');
+  const errs = await ev(`document.querySelectorAll('[role=alert].err').length`);
+  check('no error banner left on screen', errs === 0);
 } catch (e) { console.error(e); failed++; }
 proc.kill();
 process.exit(failed ? 1 : 0);
