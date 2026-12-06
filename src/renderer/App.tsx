@@ -28,7 +28,7 @@ export function App() {
   useEffect(() => { void refresh(); }, [refresh]);
   const fail = (m: string) => setError(m);
   const candidates = tasks.filter((t) => t.status === 'detected');
-  const active = tasks.filter((t) => t.commitment === 'accepted' && t.status !== 'completed');
+  const active = tasks.filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed');
 
   return (
     <div className="app">

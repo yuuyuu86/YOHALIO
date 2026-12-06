@@ -43,7 +43,7 @@ handle('backup', null, () => {
 
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 handle('planToday', null, (): PlanView => {
-  const tasks = svc.listTasks().filter((t) => t.commitment === 'accepted' && t.status !== 'completed');
+  const tasks = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed');
   const r = svc.plan({
     availableWindows: [{ start: 9 * 60, end: 18 * 60 }],
     fixed: [{ start: 11 * 60, end: 12 * 60, title: '予定' }],
