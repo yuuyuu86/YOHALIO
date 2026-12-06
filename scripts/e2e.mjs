@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electron from 'electron';
 
-const port = 9333;
+const port = 20000 + Math.floor(Math.random() * 20000); // fresh port: a previous run's Electron may still hold the old one
 const userData = mkdtempSync(join(tmpdir(), 'yohalio-e2e-'));
 const proc = spawn(electron, [`--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, '.'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -20,6 +20,7 @@ const clickLabel = (label) => ev(`(()=>{const b=document.querySelector('[aria-la
 const type = (selector, value) => ev(`(()=>{const i=document.querySelector(${JSON.stringify(selector)});const p=i.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(i,${JSON.stringify(value)});i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
 const submit = (selector) => ev(`document.querySelector(${JSON.stringify(selector)}).closest('form').requestSubmit()`);
 const text = () => ev('document.body.innerText');
+const until = async (expr, ms = 5000) => { for (let t = 0; t < ms; t += 250) { if (await ev(expr)) return true; await sleep(250); } return false; };
 const nav = async (s) => { await ev(`[...document.querySelectorAll('nav.side .nav')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(s)})).click()`); await sleep(350); };
 let failed = 0; const check = (n, c) => { console.log(c ? 'PASS' : 'FAIL', n); if (!c) failed++; };
 
@@ -129,7 +130,9 @@ try {
   check('working hours: saved and used by the plan', (await ev(`window.yohalio.setSchedule({dayStart:480,dayEnd:1200,breakStart:720,breakEnd:780,limit:300}).then(()=>window.yohalio.planToday()).then(p=>p.schedule.dayEnd===1200 && p.schedule.limit===300)`)) === true);
   check('no demo fixed event in the plan', (await ev(`window.yohalio.planToday().then(p=>JSON.stringify(p).includes('デモ'))`)) === false);
   check('login item is disabled outside the installed app', (await ev(`window.yohalio.setLoginItem({openAtLogin:true})`)).ok === false);
-  check('integrations show not connected / blocked', (await text()).includes('停止中(確認待ち)'));
+  check('integrations list real services with live status', (await text()).includes('Google Calendar(GasAPI)') && (await text()).includes('AI(Codex / ChatGPTプラン)'));
+  check('google toggles stay disabled until a GasAPI key is saved', await ev(`document.querySelector('input[aria-label="Google Calendar"]').disabled===true`));
+  check('sync without a key is refused', (await ev(`window.yohalio.gasTest()`)).ok === false);
   await shot('07_settings');
 
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'2',metaKey:true,bubbles:true}))`); await sleep(400);
@@ -167,14 +170,14 @@ try {
   await ev(`document.querySelector('.resizer.left').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`); await sleep(300);
   check('sidebar restores to 220', (await sw()) === 220);
   // window sizes
-  await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 760, deviceScaleFactor: 2, mobile: false }); await sleep(400);
-  check('at 1100px the right pane becomes a drawer', await ev(`!!document.querySelector('.drawer-toggle') && getComputedStyle(document.querySelector('#right-pane')).visibility==='hidden'`));
+  await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 760, deviceScaleFactor: 2, mobile: false }); await sleep(1200);
+  check('at 1100px the right pane becomes a drawer', await until(`!!document.querySelector('.drawer-toggle') && getComputedStyle(document.querySelector('#right-pane')).visibility==='hidden'`));
   await click('今日のカレンダー'); await sleep(500);
   check('drawer opens', await ev(`getComputedStyle(document.querySelector('#right-pane')).visibility==='visible'`));
   await shot('09_narrow_drawer');
   await ev(`document.querySelector('.drawer-scrim').click()`); await sleep(400);
-  await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 700, deviceScaleFactor: 2, mobile: false }); await sleep(400);
-  check('at 900px sidebar is icon-only and nothing overflows horizontally', await ev(`!!document.querySelector('nav.side.collapsed') && document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth + 1`));
+  await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 700, deviceScaleFactor: 2, mobile: false }); await sleep(1200);
+  check('at 900px sidebar is icon-only and nothing overflows horizontally', await until(`!!document.querySelector('nav.side.collapsed') && document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth + 1`));
   await shot('10_900px');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false }); await sleep(300);
   // Side notch window: separate page target

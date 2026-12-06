@@ -55,10 +55,11 @@ export interface PageSource { fetchPage(token?: string): Page }
 const id = (p: string) => `${p}_${randomUUID().slice(0, 8)}`;
 
 export class ClassroomSync {
-  constructor(private db: DatabaseSync, private ws = 'ws_default', private integrationId = 'int_gw_mock') {
+  constructor(private db: DatabaseSync, private ws = 'ws_default', private integrationId = 'int_gw_mock', adapter: Adapter = 'mock') {
     if (!db.prepare('SELECT 1 FROM integrations WHERE id=?').get(integrationId)) {
-      db.prepare("INSERT INTO integrations(id,workspace_id,provider,account_ref,status,policy_json) VALUES(?,?,'google_classroom','synthetic','mock','{}')").run(integrationId, ws);
-      db.prepare("INSERT INTO google_workspace_connections(integration_id,service,adapter,policy_status,read_allowed,retention_allowed,ai_transfer_allowed) VALUES(?,'classroom','mock','allowed',1,1,0)").run(integrationId);
+      db.prepare("INSERT INTO integrations(id,workspace_id,provider,account_ref,status,policy_json) VALUES(?,?,'google_classroom',?,?,'{}')").run(integrationId, ws, adapter === 'mock' ? 'synthetic' : 'self', adapter === 'mock' ? 'mock' : 'active');
+      // A real adapter is only constructed after the user enabled it in Settings: that is the recorded consent.
+      db.prepare("INSERT INTO google_workspace_connections(integration_id,service,adapter,policy_status,read_allowed,retention_allowed,ai_transfer_allowed) VALUES(?,'classroom',?,'allowed',1,1,0)").run(integrationId, adapter);
     }
   }
   /** Fetch ALL pages first; commit only if every page succeeded. Partial = no upsert, no delete, cursor unchanged. */

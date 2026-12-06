@@ -17,6 +17,13 @@ const NAV: { s: Screen; icon: string }[] = [
   { s: 'Calendar', icon: 'calendar' }, { s: 'AI Agents', icon: 'sparkle' }, { s: 'Memory', icon: 'memory' },
 ];
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+/** Google Calendar events (via GasAPI) for a given day, in minutes from midnight. */
+const eventsOn = (plan: PlanView, day: Date) => {
+  const d0 = new Date(day); d0.setHours(0, 0, 0, 0); const t0 = d0.getTime();
+  return (plan.events ?? []).filter((e) => e.endAt > t0 && e.startAt < t0 + 86_400_000)
+    .map((e) => ({ title: e.title, start: Math.max(0, Math.round((e.startAt - t0) / 60000)), end: Math.min(1440, Math.round((e.endAt - t0) / 60000)) }));
+};
+const todayEvents = (plan: PlanView) => eventsOn(plan, new Date());
 /** Working hours come with the plan (Settings › 一般). */
 const hoursOf = (plan: PlanView) => {
   const sc = plan.schedule ?? DEFAULT_SCHEDULE;
@@ -67,7 +74,13 @@ function useStoredNumber(key: string, initial: number): [number, (n: number) => 
 }
 function useWindowWidth() {
   const [w, setW] = useState(window.innerWidth);
-  useEffect(() => { let raf = 0; const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setW(window.innerWidth)); }; window.addEventListener('resize', on); return () => { window.removeEventListener('resize', on); cancelAnimationFrame(raf); }; }, []);
+  useEffect(() => {
+    // ResizeObserver as well as 'resize': the event alone can be missed (e.g. while the window is in the background).
+    const on = () => setW(window.innerWidth);
+    const ro = new ResizeObserver(on); ro.observe(document.documentElement);
+    window.addEventListener('resize', on);
+    return () => { ro.disconnect(); window.removeEventListener('resize', on); };
+  }, []);
   return w;
 }
 /** Drag handle between panes. Pointer drag, arrow keys (±16px), double-click to reset. */
@@ -150,7 +163,7 @@ export function App() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
-  useEffect(() => window.yohalioEvents.on((e) => { if (e.type === 'navigate' && (NAV.some((n) => n.s === e.screen) || e.screen === 'Settings')) { go(e.screen as Screen); void refresh(); } }), [refresh]);
+  useEffect(() => window.yohalioEvents.on((e) => { if (e.type === 'synced') void refresh(); if (e.type === 'navigate' && (NAV.some((n) => n.s === e.screen) || e.screen === 'Settings')) { go(e.screen as Screen); void refresh(); } }), [refresh]);
   useEffect(() => { const f = () => void refresh(); window.addEventListener('focus', f); return () => window.removeEventListener('focus', f); }, [refresh]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
 
@@ -392,7 +405,8 @@ function DayPane({ plan, projects }: { plan: PlanView; projects?: Project[] }) {
   const blocks = [
     ...(hasBreak ? [{ ...PROTECTED, kind: 'protected', key: 'protected' }] : []),
     ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end), title: p.title, kind: 'work', key: p.taskId })),
-  ];
+    ...todayEvents(plan).map((e, i) => ({ ...e, kind: 'fixed', key: `ev${i}` })),
+  ].filter((b) => b.end > DAY_START && b.start < DAY_END).map((b) => ({ ...b, start: Math.max(b.start, DAY_START), end: Math.min(b.end, DAY_END) }));
   const [nowMin, setNowMin] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
   useEffect(() => { const t = setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 60_000); return () => clearInterval(t); }, []);
   const work = plan.placed.reduce((s, p) => s + toMin(p.end) - toMin(p.start), 0);
@@ -579,12 +593,13 @@ function CalendarScreen({ plan }: { plan: PlanView }) {
           {hours.map((h) => <div className="slot" key={h} />)}
           {hasBreak && <div className="tblock protected" style={{ top: px(PROTECTED.start) + 2, height: px(PROTECTED.end) - px(PROTECTED.start) - 4 }}><b>{PROTECTED.title}</b></div>}
           
+          {eventsOn(plan, d).filter((e) => e.end > DAY_START && e.start < DAY_END).map((e, i) => <div key={`e${i}`} className="tblock fixed" style={{ top: px(Math.max(e.start, DAY_START)) + 2, height: Math.max(px(Math.min(e.end, DAY_END)) - px(Math.max(e.start, DAY_START)) - 4, 18) }}><b>{e.title}</b></div>)}
           {isToday && plan.placed.map((p) => <div key={p.taskId} className="tblock" style={{ top: px(toMin(p.start)) + 2, height: Math.max(px(toMin(p.end)) - px(toMin(p.start)) - 4, 20) }}><b>{p.title}</b><small>{p.start}–{p.end}</small></div>)}
         </div>);
       })}
     </div>
-    <div className="legend"><span><i style={{ background: 'var(--work-bg)', border: '1px solid var(--text)' }} />作業</span><span><i style={{ background: 'var(--protected-bg)', border: '1px solid var(--success)' }} />保護時間</span></div>
-    <p className="meta" style={{ margin: '12px 0 24px' }}>外部カレンダーは未接続です。表示しているのは今日の計画と休憩だけです。勤務時間と休憩は Settings › 一般 で変えられます。</p>
+    <div className="legend"><span><i style={{ background: 'var(--fixed-bg)', border: '1px solid var(--info)' }} />Googleカレンダーの予定</span><span><i style={{ background: 'var(--work-bg)', border: '1px solid var(--text)' }} />作業</span><span><i style={{ background: 'var(--protected-bg)', border: '1px solid var(--success)' }} />保護時間</span></div>
+    <p className="meta" style={{ margin: '12px 0 24px' }}>Googleカレンダーの予定は Settings › 連携 でオンにすると表示され、その時間には作業を入れません。勤務時間と休憩は Settings › 一般 で変えられます。</p>
   </>);
 }
 
@@ -795,13 +810,12 @@ function Settings() {
   const [filter, setFilter] = useState('');
   const [backup, setBackup] = useState('');
   useEffect(() => { void api().integrations().then(setItems); void api().audit().then(setAudit); }, [sec]);
-  const STATE = { mock: ['デモ', 'info'], not_connected: ['未接続', ''], blocked: ['停止中(確認待ち)', 'warn'] } as const;
+  const STATE = { mock: ['デモ', 'info'], not_connected: ['未接続', ''], blocked: ['要確認', 'warn'], connected: ['接続中', 'ok'] } as const;
   const GROUPS: { label: string; ids: string[]; icon: Record<string, string> }[] = [
     { label: 'AI', ids: ['chatgpt'], icon: { chatgpt: 'sparkle' } },
-    { label: 'コミュニケーション', ids: ['slack', 'gasapi'], icon: { slack: 'message', gasapi: 'mail' } },
-    { label: 'カレンダー', ids: ['notion-calendar'], icon: { 'notion-calendar': 'calendar' } },
+    { label: 'カレンダー', ids: ['calendar', 'notion-calendar'], icon: { calendar: 'calendar', 'notion-calendar': 'calendar' } },
     { label: '学校', ids: ['classroom'], icon: { classroom: 'school' } },
-    { label: '開発用', ids: ['mock'], icon: { mock: 'database' } },
+    { label: 'メール・チャット', ids: ['gmail', 'slack'], icon: { gmail: 'mail', slack: 'message' } },
   ];
   const byId = useMemo(() => Object.fromEntries(items.map((i) => [i.id, i])), [items]);
   return (<>
@@ -813,7 +827,7 @@ function Settings() {
       <div style={{ paddingBottom: 32 }}>
         {sec === 'integrations' && <>
           <div style={{ fontSize: 18, fontWeight: 600 }}>連携</div>
-          <div className="meta" style={{ margin: '4px 0 12px' }}>許可したサービスから、必要な情報だけを読み取ります。利用条件と許可の確認が済むまで、どのサービスにも接続しません。</div>
+          <div className="meta" style={{ margin: '4px 0 12px' }}>オンにしたサービスから、必要な情報だけを読み取ります(書き込み・送信はしません)。</div>
           <input className="text" aria-label="サービスを検索" placeholder="サービスを検索" value={filter} onChange={(e) => setFilter(e.target.value)} />
           {GROUPS.map((g) => {
             const list = g.ids.map((id) => byId[id]).filter((i): i is IntegrationStatus => !!i && i.name.toLowerCase().includes(filter.toLowerCase()));
@@ -823,9 +837,11 @@ function Settings() {
                 <div className="tile"><Icon name={g.icon[i.id] ?? 'link'} /></div>
                 <div className="grow"><div className="t">{i.name}</div><div className="s">{i.note}</div></div>
                 <span className={`chip ${STATE[i.state][1]}`}>{STATE[i.state][0]}</span>
-                {i.state !== 'mock' && <button className="btn" disabled title={`ゲート ${i.gate} の確認が済むまで接続できません`}>接続</button>}
+
               </div>))}</div></div>);
           })}
+          <AiSetting onChange={() => void api().integrations().then(setItems)} />
+          <GasSetting onChange={() => void api().integrations().then(setItems)} />
           <GasCredential />
         </>}
         {sec === 'permissions' && <>
@@ -923,6 +939,56 @@ function NotchSetting() {
   </>);
 }
 type NotchEdge = 'right' | 'left' | 'top' | 'bottom';
+
+function AiSetting({ onChange }: { onChange: () => void }) {
+  const [st, setSt] = useState<R<'aiStatus'> | null>(null);
+  const load = useCallback(async () => setSt(await api().aiStatus()), []);
+  useEffect(() => { void load(); }, [load]);
+  return (<>
+    <div className="group-label">AI(Codex)</div>
+    <div className="card pad">
+      {!st ? <div className="meta">確認中…</div> : <>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div className="grow" style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>このMacのCodexを使う</div>
+            <div className="meta">{st.codex.detail}。「YOHALIOに聞く」で答えられない質問と、AIへの下書き依頼にCodexを使います。ChatGPTプランの利用枠を使い、追加料金はかかりません。</div></div>
+          <label className="switch"><input type="checkbox" role="switch" aria-label="Codexを使う" disabled={!st.codex.loggedIn} checked={st.prefs.codex} onChange={async (e) => { await api().setAiPrefs({ codex: e.target.checked }); await load(); onChange(); }} /><span /></label>
+        </div>
+        <div className="meta" style={{ marginTop: 10 }}>送る内容: タスク名・状態・期限・今日の予定と質問文だけ。メール本文やキーは送りません。Codexはファイルを書き換えられない設定で動かします。</div>
+      </>}
+    </div>
+  </>);
+}
+
+function GasSetting({ onChange }: { onChange: () => void }) {
+  const [st, setSt] = useState<R<'gasPrefs'> | null>(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => setSt(await api().gasPrefs()), []);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => window.yohalioEvents.on((e) => { if (e.type === 'synced') void load(); }), [load]);
+  if (!st) return null;
+  const toggle = async (k: 'calendar' | 'classroom' | 'gmail', v: boolean) => { await api().setGasPrefs({ ...st.prefs, [k]: v }); await load(); onChange(); };
+  const row = (k: 'calendar' | 'classroom' | 'gmail', title: string, desc: string) => {
+    const r = st.status[k];
+    return (<div className="row plain" key={k}><div className="grow"><div className="t">{title}</div><div className="s">{desc}{r ? ` ・ ${r.ok ? `前回 ${r.count ?? 0}件` : r.message}` : ''}</div></div>
+      <label className="switch"><input type="checkbox" role="switch" aria-label={title} disabled={!st.configured} checked={st.prefs[k]} onChange={(e) => toggle(k, e.target.checked)} /><span /></label></div>);
+  };
+  return (<>
+    <div className="group-label">Google(GasAPI)</div>
+    <div className="card pad">
+      <div className="meta" style={{ marginBottom: 8 }}>{st.configured ? '下の接続情報で、あなたのGasAPIから読み取ります。15分ごとと起動時に同期します。' : 'まず下の「GasAPI の接続情報」にURLとキーを保存してください。'}</div>
+      {row('calendar', 'Google Calendar', '今週と来週の予定。予定の時間には作業を入れません(Notion Calendarの予定も同じものです)')}
+      {row('classroom', 'Google Classroom', '提出していない課題を Inbox の候補にします。提出・取り消しはしません')}
+      {row('gmail', 'Gmail', '直近3日の未読(宣伝などを除く)の件名と冒頭を、このMacに保存して Inbox で依頼を探します')}
+      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <button className="btn" disabled={!st.configured || busy} onClick={async () => { setBusy(true); const r = await api().gasTest(); setBusy(false); setMsg(r.ok ? `接続OK(API ${r.data.apiVersion}、使える操作 ${r.data.actions}件${r.data.readOnly ? '・読み取り専用キー' : ''})` : r.error.message); }}>接続テスト</button>
+        <button className="btn primary" disabled={!st.configured || busy || !(st.prefs.calendar || st.prefs.classroom || st.prefs.gmail)} onClick={async () => { setBusy(true); setMsg('同期中…'); const r = await api().gasSyncNow(); setBusy(false); await load(); onChange(); setMsg(r.ok ? '同期しました' : '同期に失敗しました'); }}>今すぐ同期</button>
+      </div>
+      {msg && <div role="status" className="meta" style={{ marginTop: 8 }}>{msg}</div>}
+      {st.status.at > 0 && <div className="meta" style={{ marginTop: 4 }}>最終同期: {new Date(st.status.at).toLocaleString('ja-JP')}</div>}
+    </div>
+  </>);
+}
 
 function GasCredential() {
   const [st, setSt] = useState<R<'gasStatus'> | null>(null);

@@ -134,9 +134,16 @@
 - `npm run install:local` を追加。アドホック署名(このMac専用、配布不可)で /Applications/YOHALIO.app に配置。実機で起動し、画面右端にノッチが出ることを確認。Developer ID署名・公証は未実施のまま。
 - e2e 65項目PASS。
 
+## 追記 実サービス連携(2026-12-07)
+- **AI(Codex)**: このMacにインストール済みの Codex CLI(ChatGPTでログイン済み)を、ローカルの回答で分からない質問と「AIに下書きを依頼」に使用。Settings › 連携 でオン(既定オフ)。空のフォルダ・読み取り専用サンドボックス・一時セッション(--ephemeral)で実行し、送るのはタスク名・状態・期限・予定と質問のみ。YOHALIOはCodexの認証情報を読まない。実機で1回実行し応答を確認(1回あたり約1.8万トークンをプラン枠から消費)。
+- **Google(GasAPI = 利用者自身のGASデプロイ)**: 読み取り専用の操作のみ(許可リスト外は送信前に拒否)。Calendar: 今週〜来週の予定を取り込み、今日の予定の時間には作業を入れない(カレンダー画面・右パネル・ノッチに表示)。Classroom: 未提出の課題(期限が1週間以上前のものと提出済み・返却済みを除く)をInboxの候補に。Gmail(任意): 直近3日の未読の件名と冒頭を取り込み、依頼を抽出。起動時と15分ごとに同期、手動同期と接続テストあり。HTTP 200でも ok:false はエラー、HTMLが返った場合は公開範囲の案内を表示、ページ途中の失敗は結果を捨てる。
+- Notion Calendar: Google Calendarの予定を表示するアプリのため、Google Calendarを取り込めば同じ予定が反映される。Slack: 未対応(Slackアプリとトークンが必要)。
+- テスト: GasAPIと同じ形式の偽サーバーで単体5件(許可外操作の拒否、エラー処理、全ページ取得、取消予定の除外、課題の絞り込みと重複なし、メールの抽出と重複なし)。e2e 67項目PASS(3回連続)。**実際のGasAPIデプロイへの接続はURLとキーが未入力のため未確認。**
+- e2eの不安定さの原因(前回のElectronが同じデバッグポートを使っていた)を、実行ごとに別ポートにして解消。
+
 ## 実行結果
-- `vitest`: 86 tests PASS(12ファイル)。`tsc --noEmit`: エラーなし。
-- `npm run e2e`: 65 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
+- `vitest`: 91 tests PASS(12ファイル)。`tsc --noEmit`: エラーなし。
+- `npm run e2e`: 67 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
 - 注意: 上記のPASSはすべてモック/合成データ。実サービスでは何も確認していない。
 
 ## 既知の問題・未実施

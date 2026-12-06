@@ -24,7 +24,7 @@ export function extract(text: string, recipient: Recipient, now = new Date()): E
   const mk = (label: Label, commitment: Commitment, reason: string): Extraction => ({
     label,
     commitment,
-    title: text.replace(/[。！!？?]+$/u, '').slice(0, 80),
+    title: text.split('\n')[0].replace(/[。！!？?]+$/u, '').slice(0, 80),
     deadline: /明日/.test(text) ? { kind: 'date', date: addDays(now, 1), certainty: 'inferred' } : { kind: 'unknown' },
     reason,
   });

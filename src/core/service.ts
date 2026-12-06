@@ -42,9 +42,9 @@ export class Service {
   }
 
   /** Vertical slice step 1-3: synthetic request -> structured -> source-linked task candidate. Idempotent per externalId. */
-  ingest(input: { externalId: string; text: string; recipient: Recipient }): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
+  ingest(input: { externalId: string; text: string; recipient: Recipient }, integrationId = 'int_mock'): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
     if (!input.text.trim()) return err('VALIDATION', '本文が空です');
-    const dup = this.db.prepare('SELECT id FROM source_items WHERE integration_id=? AND external_id=?').get('int_mock', input.externalId) as { id: string } | undefined;
+    const dup = this.db.prepare('SELECT id FROM source_items WHERE integration_id=? AND external_id=?').get(integrationId, input.externalId) as { id: string } | undefined;
     const ex = extract(input.text, input.recipient);
     if (dup) return ok({ duplicate: true, extraction: ex, taskId: null });
     const sid = id('src');
@@ -52,7 +52,7 @@ export class Service {
     this.db.exec('BEGIN');
     try {
       this.db.prepare("INSERT INTO source_items(id,integration_id,external_id,source_type,author_ref,content,content_hash,occurred_at,synced_at,processing_status) VALUES(?,?,?,?,?,?,?,?,?,?)")
-        .run(sid, 'int_mock', input.externalId, 'synthetic_message', 'synthetic', input.text, digest(input.text), t, t, ex.label === 'ignore' ? 'ignored' : 'processed');
+        .run(sid, integrationId, input.externalId, integrationId === 'int_mock' ? 'synthetic_message' : 'gmail_message', integrationId === 'int_mock' ? 'synthetic' : 'gmail', input.text, digest(input.text), t, t, ex.label === 'ignore' ? 'ignored' : 'processed');
       let taskId: string | null = null;
       if (ex.label === 'candidate') {
         taskId = id('task');
@@ -79,9 +79,9 @@ export class Service {
     return this.db.prepare(`${TASK_SELECT} WHERE t.id=? AND t.deleted_at IS NULL`).get(taskId) as unknown as TaskRow | undefined;
   }
   inbox(): { sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null }[] {
-    return this.db.prepare(`SELECT s.id AS sourceId, s.content, s.processing_status AS status, s.synced_at AS syncedAt, ts.task_id AS taskId, t.status AS taskStatus
+    return this.db.prepare(`SELECT s.id AS sourceId, s.content, s.processing_status AS status, s.source_type AS sourceType, s.synced_at AS syncedAt, ts.task_id AS taskId, t.status AS taskStatus
       FROM source_items s LEFT JOIN task_sources ts ON ts.source_id=s.id LEFT JOIN tasks t ON t.id=ts.task_id
-      WHERE s.integration_id='int_mock' AND s.deleted_at IS NULL ORDER BY s.synced_at DESC, s.rowid DESC LIMIT 200`).all() as never;
+      WHERE s.integration_id IN ('int_mock','int_gmail_gas') AND s.deleted_at IS NULL ORDER BY s.synced_at DESC, s.rowid DESC LIMIT 200`).all() as never;
   }
 
   /** The user explicitly accepts a candidate; AI never marks acceptance by itself. Optimistic locking via version. */
@@ -114,17 +114,18 @@ export class Service {
   plan(input: SchedInput) { return schedule(input); }
 
   /** Step 5: mock executor produces an artifact in review state. Needs an accepted task. No external side effect. */
-  delegate(taskId: string, instruction: string): Result<{ runId: string; status: string; artifact: { name: string; content: string }; notice: string }> {
+  delegate(taskId: string, instruction: string, generated?: { content: string; provider: string }): Result<{ runId: string; status: string; artifact: { name: string; content: string }; notice: string }> {
     const task = this.getTask(taskId);
     if (!task) return err('NOT_FOUND', 'タスクがありません');
     if (!(task.commitment === 'accepted' || task.commitment === 'not_required') || ['detected', 'triaged', 'completed', 'cancelled'].includes(task.status)) return err('PERMISSION_DENIED', '受諾前・完了済みのタスクはAIに実行させません');
     const runId = id('run');
     const t = now();
-    const content = `# ${task.title}\n\n${MOCK_NOTICE}\n\n指示: ${instruction}\n\n- 下書きの構成案(モック生成)\n- 確認が必要な事項は Inbox に集約`;
+    const content = generated?.content ?? `# ${task.title}\n\n${MOCK_NOTICE}\n\n指示: ${instruction}\n\n- 下書きの構成案(モック生成)\n- 確認が必要な事項は Inbox に集約`;
+    const provider = generated?.provider ?? 'mock';
     this.db.exec('BEGIN');
     try {
       this.db.prepare("INSERT INTO agent_runs(id,workspace_id,task_id,agent_type,provider,model,status,instruction,result_summary,started_at,finished_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
-        .run(runId, WS, taskId, 'executor', 'mock', 'mock', 'review', instruction, 'モック成果物を生成', t, t, t);
+        .run(runId, WS, taskId, 'executor', provider, provider, 'review', instruction, provider === 'mock' ? 'モック成果物を生成' : 'AIが下書きを作成', t, t, t);
       this.db.prepare('INSERT INTO artifacts(id,run_id,name,relative_path,mime_type,sha256,created_at) VALUES(?,?,?,?,?,?,?)')
         .run(id('art'), runId, 'draft.md', `runs/${runId}/draft.md`, 'text/markdown', digest(content), t);
       this.writeArtifact(runId, content);
@@ -134,7 +135,7 @@ export class Service {
       return err('INTERNAL', '成果物の作成に失敗しました');
     }
     this.audit('delegate', runId, 'ok', 'mock run -> review');
-    return ok({ runId, status: 'review', artifact: { name: 'draft.md', content }, notice: MOCK_NOTICE });
+    return ok({ runId, status: 'review', artifact: { name: 'draft.md', content }, notice: provider === 'mock' ? MOCK_NOTICE : 'AI(Codex)が作成した下書きです。内容を確認してください。' });
   }
 
   /** Side effects (send/publish) require an approval bound to the payload digest; consumed once. */

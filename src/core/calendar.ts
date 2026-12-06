@@ -29,6 +29,11 @@ export class CalendarMirror {
     } catch (err) { this.db.exec('ROLLBACK'); throw err; }
     return { upserted: up, deleted: del };
   }
+  /** Removes events in [from,to) that the latest full read no longer returned (deleted upstream). */
+  pruneWindow(from: number, to: number, keepIds: Set<string>) {
+    const rows = this.db.prepare('SELECT id, external_event_id e, instance_key k FROM calendar_events WHERE integration_id=? AND deleted_at IS NULL AND start_at IS NOT NULL AND start_at < ? AND end_at > ?').all(this.integrationId, to, from) as { id: string; e: string; k: string }[];
+    for (const r of rows) if (!keepIds.has(`${r.e}|${r.k}`)) this.db.prepare('UPDATE calendar_events SET deleted_at=? WHERE id=?').run(Date.now(), r.id);
+  }
   timedBetween(from: number, to: number) {
     return this.db.prepare('SELECT title, start_at AS startAt, end_at AS endAt FROM calendar_events WHERE deleted_at IS NULL AND start_at IS NOT NULL AND start_at < ? AND end_at > ? ORDER BY start_at').all(to, from) as { title: string; startAt: number; endAt: number }[];
   }

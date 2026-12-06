@@ -3,13 +3,14 @@ import type { Recipient, Extraction } from '../core/extract';
 import type { AsstAnswer } from '../core/assistant';
 export type { AsstAnswer };
 export interface NotchPrefs { enabled: boolean; edge: 'right' | 'left' | 'top' | 'bottom'; offset: number; alwaysShow: boolean; scale: 'small' | 'medium' | 'large'; peek: boolean; sound: boolean }
-export type AppEvent = { type: 'navigate'; screen: string } | { type: 'toggle' } | { type: 'blur' } | { type: 'pin'; pinned: boolean } | { type: 'peek'; reason: 'done' | 'review' } | { type: 'prefs'; prefs: NotchPrefs };
+export type AppEvent = { type: 'navigate'; screen: string } | { type: 'toggle' } | { type: 'blur' } | { type: 'pin'; pinned: boolean } | { type: 'peek'; reason: 'done' | 'review' } | { type: 'prefs'; prefs: NotchPrefs } | { type: 'synced' };
 
 export type { Result, TaskRow, Recipient, Extraction };
-export interface IntegrationStatus { id: string; name: string; gate: string; state: 'mock' | 'not_connected' | 'blocked'; note: string }
+export interface IntegrationStatus { id: string; name: string; gate: string; state: 'mock' | 'not_connected' | 'blocked' | 'connected'; note: string }
 export interface Schedule { dayStart: number; dayEnd: number; breakStart: number; breakEnd: number; limit: number } // minutes from midnight / minutes
 export const DEFAULT_SCHEDULE: Schedule = { dayStart: 9 * 60, dayEnd: 18 * 60, breakStart: 12 * 60, breakEnd: 13 * 60, limit: 240 };
-export interface PlanView { placed: { taskId: string; title: string; start: string; end: string }[]; unplaced: { taskId: string; title: string; reason: string }[]; schedule?: Schedule }
+export interface SvcResult { ok: boolean; count?: number; message?: string }
+export interface PlanView { placed: { taskId: string; title: string; start: string; end: string }[]; unplaced: { taskId: string; title: string; reason: string }[]; schedule?: Schedule; events?: { title: string; startAt: number; endAt: number }[] }
 
 /** Typed allowlist exposed to the renderer. No generic invoke. */
 export interface YohalioApi {
@@ -59,8 +60,14 @@ export interface YohalioApi {
   setSchedule(i: Schedule): Promise<Result<Schedule>>;
   loginItem(): Promise<{ supported: boolean; openAtLogin: boolean }>;
   setLoginItem(i: { openAtLogin: boolean }): Promise<Result<{ openAtLogin: boolean }>>;
+  gasPrefs(): Promise<{ prefs: { calendar: boolean; classroom: boolean; gmail: boolean }; status: { at: number; calendar?: SvcResult; classroom?: SvcResult; gmail?: SvcResult }; configured: boolean }>;
+  setGasPrefs(i: { calendar: boolean; classroom: boolean; gmail: boolean }): Promise<Result<{ calendar: boolean; classroom: boolean; gmail: boolean }>>;
+  gasTest(): Promise<Result<{ apiVersion: string; actions: number; readOnly: boolean | null }>>;
+  gasSyncNow(): Promise<Result<{ at: number; calendar?: SvcResult; classroom?: SvcResult; gmail?: SvcResult }>>;
+  aiStatus(): Promise<{ prefs: { codex: boolean }; codex: { installed: boolean; loggedIn: boolean; detail: string } }>;
+  setAiPrefs(i: { codex: boolean }): Promise<Result<{ codex: boolean }>>;
   memories(): Promise<{ id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null; updatedAt: number }[]>;
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'memories', 'addMemory', 'setMemoryStatus'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'gasPrefs', 'setGasPrefs', 'gasTest', 'gasSyncNow', 'aiStatus', 'setAiPrefs', 'memories', 'addMemory', 'setMemoryStatus'] as const;
