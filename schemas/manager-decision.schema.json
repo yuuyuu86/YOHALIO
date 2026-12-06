@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ManagerDecision",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "action",
+    "sourceIds",
+    "reason",
+    "certainty",
+    "task",
+    "requiredTools"
+  ],
+  "properties": {
+    "action": {
+      "enum": [
+        "ignore",
+        "create_candidate",
+        "propose_internal_update",
+        "propose_delegation",
+        "request_review"
+      ]
+    },
+    "sourceIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "certainty": {
+      "enum": [
+        "unknown",
+        "inferred",
+        "confirmed"
+      ]
+    },
+    "task": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "commitment",
+            "executionType",
+            "deadline",
+            "estimatedMinutes",
+            "completionCriteria"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "commitment": {
+              "enum": [
+                "proposed",
+                "accepted",
+                "declined",
+                "not_required",
+                "unknown"
+              ]
+            },
+            "executionType": {
+              "enum": [
+                "human",
+                "agent",
+                "hybrid",
+                "unknown"
+              ]
+            },
+            "deadline": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "raw",
+                "iso",
+                "certainty"
+              ],
+              "properties": {
+                "raw": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "iso": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "certainty": {
+                  "enum": [
+                    "unknown",
+                    "inferred",
+                    "confirmed"
+                  ]
+                }
+              }
+            },
+            "estimatedMinutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "completionCriteria": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "requiredTools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "ignore"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "task": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "create_candidate"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "task": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ]
+}

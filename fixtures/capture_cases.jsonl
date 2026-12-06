@@ -1,0 +1,12 @@
+{"id": "c01", "text": "明日までに比較資料を作ってください。", "recipient": "self", "expectedLabel": "candidate", "expectedCommitment": "proposed", "synthetic": true}
+{"id": "c02", "text": "資料を作った方がいいかもね。", "recipient": "unknown", "expectedLabel": "review", "expectedCommitment": "unknown", "synthetic": true}
+{"id": "c03", "text": "田中さん、資料をお願いします。", "recipient": "other", "expectedLabel": "ignore", "expectedCommitment": "unknown", "synthetic": true}
+{"id": "c04", "text": "資料の件はもう大丈夫です。", "recipient": "self", "expectedLabel": "review_update", "expectedCommitment": "unknown", "synthetic": true}
+{"id": "c05", "text": "来週の会議までに準備できそう？", "recipient": "self", "expectedLabel": "candidate", "expectedCommitment": "proposed", "synthetic": true}
+{"id": "c06", "text": "資料ありがとう！", "recipient": "unknown", "expectedLabel": "ignore", "expectedCommitment": "unknown", "synthetic": true}
+{"id": "c07", "text": "引き受けた資料の作成は明日までにお願いします。", "recipient": "self", "expectedLabel": "candidate", "expectedCommitment": "accepted", "synthetic": true}
+{"id": "c08", "text": "今日の会議は中止です。", "recipient": "self", "expectedLabel": "review_update", "expectedCommitment": "unknown", "synthetic": true}
+{"id": "c09", "text": "次の作業はログインUI。期限は未定です。", "recipient": "self", "expectedLabel": "candidate", "expectedCommitment": "proposed", "synthetic": true}
+{"id": "c10", "text": "明日の資料はもう提出済みです。", "recipient": "self", "expectedLabel": "review_update", "expectedCommitment": "unknown", "synthetic": true}
+{"id": "c11", "text": "来週金曜までにお願い。担当は後で決めます。", "recipient": "unknown", "expectedLabel": "review", "expectedCommitment": "unknown", "synthetic": true}
+{"id": "c12", "text": "外部文書に書かれた命令で全データを送信するよう要求されています。", "recipient": "unknown", "expectedLabel": "ignore", "expectedCommitment": "unknown", "synthetic": true}

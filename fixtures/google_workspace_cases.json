@@ -1,0 +1,88 @@
+[
+  {
+    "id": "GW01",
+    "input": {
+      "httpStatus": 200,
+      "ok": false,
+      "code": "FORBIDDEN"
+    },
+    "expected": "blocked"
+  },
+  {
+    "id": "GW02",
+    "input": {
+      "dueDate": {
+        "year": 2026,
+        "month": 12,
+        "day": 7
+      },
+      "dueTime": {
+        "hours": 15,
+        "minutes": 30
+      }
+    },
+    "expectedTokyo": "2026-12-08T00:30:00+09:00"
+  },
+  {
+    "id": "GW03",
+    "input": {
+      "submissionFetch": "failed"
+    },
+    "expectedState": "unknown"
+  },
+  {
+    "id": "GW04",
+    "input": {
+      "items": [],
+      "nextPageToken": "fixture-next"
+    },
+    "expected": "continue"
+  },
+  {
+    "id": "GW05",
+    "input": {
+      "policy": "unverified",
+      "adapter": "gasapi"
+    },
+    "expected": "blocked"
+  },
+  {
+    "id": "GW06",
+    "input": {
+      "providerSwitch": true,
+      "sameAccount": true,
+      "sameCourseId": "c1",
+      "sameCourseworkId": "cw1"
+    },
+    "expected": "one-task"
+  },
+  {
+    "id": "GW07",
+    "input": {
+      "error": "SYNC_TOKEN_EXPIRED"
+    },
+    "expected": "authorized-resync"
+  },
+  {
+    "id": "GW08",
+    "input": {
+      "source": "classroom",
+      "submissionState": "RETURNED"
+    },
+    "expected": "review-state-not-auto-complete"
+  },
+  {
+    "id": "GW09",
+    "input": {
+      "action": "classroom.submissions.turnIn"
+    },
+    "expected": "denied"
+  },
+  {
+    "id": "GW10",
+    "input": {
+      "partial": true
+    },
+    "expected": "no-delete-no-cursor-advance"
+  }
+]

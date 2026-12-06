@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+dist/
+out/
+release/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.db
+.claude/settings.local.json
+playwright-report/
+test-results/
