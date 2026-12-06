@@ -149,11 +149,16 @@ handle('ask', z.object({ q: z.string().max(500) }), (a) => {
 // ---- Notch: a black side notch welded to a screen edge (after vinzdg/codenotch's interaction model; code written from scratch) ----
 type Edge = 'right' | 'left' | 'top' | 'bottom';
 interface NotchPrefs { enabled: boolean; edge: Edge; offset: number; alwaysShow: boolean; scale: 'small' | 'medium' | 'large'; peek: boolean; sound: boolean }
-const DEFAULT_PREFS: NotchPrefs = { enabled: true, edge: 'right', offset: 0.5, alwaysShow: true, scale: 'medium', peek: true, sound: false };
+const DEFAULT_PREFS: NotchPrefs = { enabled: true, edge: 'right', offset: 0.5, alwaysShow: false, scale: 'medium', peek: true, sound: false };
 const PANEL = { across: 440, along: 640 }; // window = notch + room for the bubble; transparent and click-through outside the notch
 const readPrefs = (): NotchPrefs => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key='notch_prefs'").get() as { v: string } | undefined; try { return { ...DEFAULT_PREFS, ...(r ? JSON.parse(r.v) : {}) }; } catch { return DEFAULT_PREFS; } };
 const writePrefs = (p: NotchPrefs) => db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default','notch_prefs',?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(JSON.stringify(p));
 let prefs = readPrefs();
+// One-time switch to auto-hide (hide at rest, unfold when the pointer reaches the edge).
+if (!db.prepare("SELECT 1 FROM settings WHERE workspace_id='ws_default' AND key='notch_autohide_v2'").get()) {
+  prefs = { ...prefs, alwaysShow: false }; writePrefs(prefs);
+  db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default','notch_autohide_v2','true')").run();
+}
 let hiddenUntil = 0;
 const notchEvent = (e: Record<string, unknown>) => notchWindow?.webContents.send('yohalio:event', e);
 function placeNotch() {
@@ -246,6 +251,7 @@ function createNotch() {
   win.setIgnoreMouseEvents(true, { forward: true });
   hardenWebContents(win);
   win.once('ready-to-show', () => { placeNotch(); win.showInactive(); });
+  win.on('blur', () => notchEvent({ type: 'blur' }));
   win.on('closed', () => { if (notchWindow === win) notchWindow = null; });
   loadRenderer(win, 'notch');
 }

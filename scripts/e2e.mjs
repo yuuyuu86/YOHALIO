@@ -87,7 +87,7 @@ try {
   // AI Agents: delegate, review, approval-gated send, demo job pause/resume
   await ev(`[...document.querySelectorAll('.row.plain')].find(r=>r.textContent.includes('チームへの進捗共有')).querySelector('.check').click()`); await sleep(150);
   check('completing row animates before removal', await ev(`!!document.querySelector('.row.completing')`));
-  await sleep(700);
+  await sleep(1400);
   check('completed task leaves the list', !(await ev(`[...document.querySelectorAll('.row.plain')].some(r=>r.textContent.includes('チームへの進捗共有'))`)));
   await clickLabel('手動タスク のメニュー'); await sleep(200); await click('AIに下書きを依頼'); await sleep(800);
   check('delegation opens artifact in AI Agents', (await text()).includes('成果物') && (await text()).includes('デモ: モック処理です'));
@@ -185,11 +185,18 @@ try {
       const nshot = async (name) => writeFileSync(`docs/screenshots/${name}.png`, Buffer.from((await nsend('Page.captureScreenshot')).result.data, 'base64'));
       const react = (sel, fn) => nev(`(()=>{const el=document.querySelector(${JSON.stringify(sel)});const k=Object.keys(el).find(k=>k.startsWith('__reactProps'));el[k].${fn}();})()`);
       await sleep(3000);
+      for (let i = 0; i < 20 && !(await nev(`!!document.querySelector('.cn.rest')`)); i++) await sleep(500); // a peek from the earlier demo job may still be open
+      check('notch rests hidden (thin pill, no rings) until the pointer reaches the edge', await nev(`!!document.querySelector('.cn.rest .cn-edge-hit') && document.querySelectorAll('.cn-cell').length===0`));
+      await nshot('10b_notch_rest');
+      await react('.cn-edge-hit', 'onMouseEnter'); await sleep(500);
       check('notch sits on the right edge with 4 ring cells', await nev(`!!document.querySelector('.cn.edge-right') && document.querySelectorAll('.cn-cell').length===4`));
       check('rings carry labels (load %, counts)', (await nev(`[...document.querySelectorAll('.cn-label')].map(e=>e.textContent).join(',')`)).includes('%'));
       await react('.cn-cell:nth-child(2) .cn-cell-btn', 'onMouseEnter'); await sleep(400);
       check('hovering a ring shows its speech-bubble card', await nev(`!!document.querySelector('.cn-card[aria-label="今日のタスク"] .cn-tail')`));
       await nshot('11_notch_tasks');
+      await react('.cn-body-wrap', 'onMouseLeave'); await sleep(700);
+      check('leaving the notch closes it automatically', await nev(`!!document.querySelector('.cn.rest') && !document.querySelector('.cn-card')`));
+      await react('.cn-edge-hit', 'onMouseEnter'); await sleep(500);
       await react('.cn-orb', 'onClick'); await sleep(400);
       check('the orb opens the ask card', await nev(`!!document.querySelector('.cn-card.ask')`));
       await nev(`[...document.querySelectorAll('.cn-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
@@ -205,9 +212,13 @@ try {
       const bad = await nev(`window.yohalio.ask({q:'x'.repeat(600)})`);
       check('ask input is length-limited', bad && bad.ok === false);
       // peek: a finishing agent job opens the AI card for a few seconds
-      await ev(`window.yohalio.jobStart()`); await sleep(9000);
-      check('peek opens the AI card when a job finishes', await nev(`!!document.querySelector('.cn-card[aria-label="AI Agents"]')`));
+      await nev(`document.querySelector('input[aria-label="YOHALIOに質問"]')?.blur()`); await react('.cn-body-wrap', 'onMouseLeave'); await sleep(700); // pointer leaves the notch
+      await ev(`window.yohalio.jobStart()`);
+      let peeked = false; for (let i = 0; i < 30 && !peeked; i++) { await sleep(500); peeked = await nev(`!!document.querySelector('.cn-card[aria-label="AI Agents"] .cn-peek')`); }
+      check('peek opens the AI card when a job finishes', peeked);
       await nshot('13_notch_peek');
+      let closed = false; for (let i = 0; i < 16 && !closed; i++) { await sleep(500); closed = await nev(`!!document.querySelector('.cn.rest')`); }
+      check('peek closes itself after a few seconds', closed);
       nws.close();
     }
   }

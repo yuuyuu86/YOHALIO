@@ -59,10 +59,12 @@ export function Notch() {
   const [done, setDone] = useState<Set<string>>(new Set());
   const leave = useRef<number | undefined>(undefined);
   const hitRef = useRef(false);
+  const hovered = useRef(false);
   const drag = useRef<{ last: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
+  const typing = () => document.activeElement === inputRef.current && !!inputRef.current?.value;
   const load = useCallback(async () => {
     const [t, p, r, j] = await Promise.all([api().tasks(), api().planToday(), api().runs(), api().jobs()]);
     setTasks(t); setPlan(p); setRuns(r); setJobs(j);
@@ -83,8 +85,9 @@ export function Notch() {
     if (e.type === 'prefs') setPrefs(e.prefs);
     if (e.type === 'pin') setPinned(e.pinned);
     if (e.type === 'toggle') { if (bubble === 'ask') close(); else { setRevealed(true); setBubble('ask'); setHeld(true); setHit(true); setTimeout(() => inputRef.current?.focus(), 80); } }
-    if (e.type === 'peek') { setRevealed(true); setPeek(true); setBubble('ai'); void load(); setTimeout(() => { setPeek(false); setBubble((b) => (b === 'ai' ? null : b)); }, 5000); }
-  }), [bubble, close, load, setHit]);
+    if (e.type === 'blur' && !pinned && !typing()) { setBubble(null); setHeld(false); setRevealed(false); }
+    if (e.type === 'peek') { setRevealed(true); setPeek(true); setBubble('ai'); void load(); setTimeout(() => { setPeek(false); if (!hovered.current) { setBubble((b) => (b === 'ai' ? null : b)); setRevealed(false); } }, 5000); }
+  }), [bubble, close, load, setHit, pinned]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); setPinned(false); } }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [close]);
 
   if (!prefs) return null;
@@ -112,8 +115,9 @@ export function Notch() {
     { id: 'ai', name: 'AI Agents', glyph: 'sparkle', label: running.length ? `${running.length}` : review.length ? `${review.length}` : '—', ring: <Ring pct={running.length ? (running[0].done / running[0].steps) : review.length ? 1 : 0} color={PROGRESS} glyph="sparkle" busy={running.length > 0} waiting={review.length > 0} dim={!running.length && !review.length} /> },
   ];
 
-  const enter = (b: Bubble) => { window.clearTimeout(leave.current); setRevealed(true); if (!held) setBubble(b); };
-  const leaveAll = () => { window.clearTimeout(leave.current); leave.current = window.setTimeout(() => { if (!held) setBubble(null); if (!pinned && !held) setRevealed(false); }, 250); };
+  const enter = (b: Bubble) => { hovered.current = true; window.clearTimeout(leave.current); setRevealed(true); if (!(held && bubble === 'ask')) setBubble(b); };
+  /** Leaving the notch closes everything after a short grace, unless held open from the menu or a question is being typed. */
+  const leaveAll = () => { hovered.current = false; window.clearTimeout(leave.current); leave.current = window.setTimeout(() => { if (pinned || typing()) return; setBubble(null); setHeld(false); setRevealed(false); }, 350); };
 
   const ask = async (text: string) => {
     const v = text.trim(); if (!v || busy) return;
@@ -186,6 +190,7 @@ export function Notch() {
   const corners = edge === 'right' ? ['', 'fy'] : edge === 'left' ? ['fx', 'fxy'] : edge === 'top' ? ['fy', 'fxy'] : ['', 'fx'];
   return (
     <div className={`cn edge-${edge} size-${prefs.scale} ${shown ? 'shown' : 'rest'}`}>
+      {!shown && <span className="cn-edge-hit" data-hit aria-hidden="true" onMouseEnter={() => enter(null)} />}
       <div className="cn-stack">
         <div className="cn-body-wrap" data-hit onMouseEnter={() => enter(bubble)} onMouseLeave={leaveAll}
           onContextMenu={(e) => { e.preventDefault(); void api().notchMenu({ pinned }); }}
@@ -198,11 +203,12 @@ export function Notch() {
               <div key={c.id} className={`cn-cell ${bubble === c.id ? 'active' : ''}`}>
                 <button className="cn-cell-btn" aria-label={`${c.name} ${c.label}`} aria-expanded={bubble === c.id}
                   onMouseEnter={() => enter(c.id)} onFocus={() => setBubble(c.id)}
-                  onClick={() => { if (held && bubble === c.id) close(); else { setBubble(c.id); setHeld(true); } }}>
+                  onClick={() => setBubble(bubble === c.id ? null : c.id)}>
                   {c.ring}<span className="cn-label">{c.label}</span>
                 </button>
                 {bubble === c.id && <div className="cn-card" data-hit role="dialog" aria-label={c.name} onMouseEnter={() => enter(c.id)}>{card(c.id)}<span className="cn-tail" /></div>}
               </div>)) : <span className="cn-pill" aria-hidden="true" />}
+
           </div>
           <Corner cls={`c2 ${corners[1]}`} />
         </div>
