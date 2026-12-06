@@ -1,0 +1,72 @@
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { openDb } from '../core/db';
+import { Service } from '../core/service';
+import type { IntegrationStatus, PlanView } from '../shared/api';
+
+const svc = new Service(openDb(join(app.getPath('userData'), 'yohalio.sqlite')));
+
+const bad = (m: string) => ({ ok: false as const, error: { code: 'VALIDATION', message: m, retryable: false } });
+function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.infer<S>) => unknown) {
+  ipcMain.handle(`yohalio:${name}`, (_e, raw) => {
+    if (!schema) return fn(undefined as never);
+    const p = schema.safeParse(raw);
+    return p.success ? fn(p.data) : bad(p.error.issues[0]?.message ?? 'invalid');
+  });
+}
+const text = z.string().trim().min(1).max(4000);
+const idS = z.string().min(1).max(64);
+
+handle('tasks', null, () => svc.listTasks());
+handle('inbox', null, () => svc.inbox());
+handle('ingest', z.object({ externalId: idS, text, recipient: z.enum(['self', 'other', 'unknown']) }), (a) => svc.ingest(a));
+handle('accept', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.acceptTask(a.taskId, a.expectedVersion));
+handle('complete', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.completeTask(a.taskId, a.expectedVersion));
+handle('delegate', z.object({ taskId: idS, instruction: text }), (a) => svc.delegate(a.taskId, a.instruction));
+handle('requestSend', z.object({ runId: idS, to: text, body: text }), (a) => svc.requestApproval(a.runId, 'send_message', { to: a.to, body: a.body }));
+handle('decide', z.object({ approvalId: idS, payloadDigest: z.string().length(64), decision: z.enum(['approve', 'reject']) }), (a) => svc.decideApproval(a.approvalId, a.payloadDigest, a.decision));
+handle('executeSend', z.object({ approvalId: idS.optional(), to: text, body: text }), (a) => svc.executeSideEffect(a.approvalId, 'send_message', { to: a.to, body: a.body }));
+handle('audit', null, () => svc.auditLog());
+
+const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+handle('planToday', null, (): PlanView => {
+  const tasks = svc.listTasks().filter((t) => t.commitment === 'accepted' && t.status !== 'completed');
+  const r = svc.plan({
+    availableWindows: [{ start: 9 * 60, end: 18 * 60 }],
+    fixed: [{ start: 11 * 60, end: 12 * 60, title: '予定' }],
+    protectedSpans: [{ start: 12 * 60, end: 13 * 60, title: '休憩' }],
+    workLimitMinutes: 240,
+    tasks: tasks.map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: t.priority ?? 50 })),
+  });
+  const title = (id: string) => tasks.find((t) => t.id === id)?.title ?? id;
+  return {
+    placed: r.placed.map((p) => ({ taskId: p.taskId, title: title(p.taskId), start: fmt(p.start), end: fmt(p.end) })),
+    unplaced: r.unplaced.map((u) => ({ ...u, title: title(u.taskId) })),
+  };
+});
+
+handle('integrations', null, (): IntegrationStatus[] => [
+  { id: 'mock', name: 'Mock Provider', gate: '-', state: 'mock', note: 'デモ。合成データのみ。実際の連携ではありません' },
+  { id: 'chatgpt', name: 'ChatGPT 認証 / Codex app-server', gate: 'G1/G2', state: 'blocked', note: '未検証(NOT_RUN)。公式認証と利用条件の確認が必要。本人の操作待ち' },
+  { id: 'gasapi', name: 'GasAPI (Gmail / Calendar)', gate: 'G9/G10', state: 'blocked', note: '未検証(NOT_RUN)。規約・本人・管理者許可の確認前は接続しません' },
+  { id: 'classroom', name: 'Google Classroom', gate: 'G10', state: 'blocked', note: '未検証。自分の課題・提出状態の読み取りのみ予定' },
+  { id: 'notion-calendar', name: 'Notion Calendar', gate: 'G4', state: 'not_connected', note: 'Google Calendar共通元で確認予定。未接続' },
+  { id: 'slack', name: 'Slack', gate: 'G3', state: 'not_connected', note: '未接続' },
+]);
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 1100, minHeight: 700, titleBarStyle: 'hiddenInset', backgroundColor: '#FFFFFF',
+    webPreferences: { preload: join(__dirname, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(process.env['ELECTRON_RENDERER_URL'] ?? 'file://')) e.preventDefault(); });
+  if (process.env['ELECTRON_RENDERER_URL']) void win.loadURL(process.env['ELECTRON_RENDERER_URL']);
+  else void win.loadFile(join(__dirname, '../renderer/index.html'));
+}
+void app.whenReady().then(() => {
+  createWindow();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

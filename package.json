@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "description": "YOHALIO - Less management. More life.",
-  "type": "module",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -11,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm run test",
+    "e2e": "npm run build && node scripts/e2e.mjs",
     "package:check": "python3 tools/check_package.py"
   },
   "devDependencies": {

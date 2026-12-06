@@ -1,0 +1,155 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Extraction, IntegrationStatus, PlanView, Recipient, TaskRow } from '../shared/api';
+
+type Screen = 'Today' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings';
+const SCREENS: Screen[] = ['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory'];
+interface Run { runId: string; taskTitle: string; artifact: { name: string; content: string }; notice: string }
+interface Pending { approvalId: string; payloadDigest: string; to: string; body: string; status: 'pending' | 'granted' | 'rejected' | 'sent' }
+const api = () => window.yohalio;
+const Demo = () => <span className="demo">デモ</span>;
+
+export function App() {
+  const [screen, setScreen] = useState<Screen>('Today');
+  const [tasks, setTasks] = useState<TaskRow[]>([]);
+  const [inbox, setInbox] = useState<{ sourceId: string; content: string; status: string }[]>([]);
+  const [plan, setPlan] = useState<PlanView>({ placed: [], unplaced: [] });
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    setTasks(await api().tasks());
+    setInbox(await api().inbox());
+    setPlan(await api().planToday());
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  const fail = (m: string) => setError(m);
+  const candidates = tasks.filter((t) => t.status === 'detected');
+  const active = tasks.filter((t) => t.commitment === 'accepted' && t.status !== 'completed');
+
+  return (
+    <div className="app">
+      <nav className="side" aria-label="メイン">
+        <img className="logo l" src="./lockup-horizontal-black.svg" alt="YOHALIO" />
+        <img className="logo d" src="./lockup-horizontal-white.svg" alt="YOHALIO" />
+        {SCREENS.map((s) => (
+          <button key={s} className="nav" aria-current={screen === s ? 'page' : undefined} onClick={() => { setError(''); setScreen(s); }}>
+            <span>{s}</span>{s === 'Inbox' && candidates.length > 0 && <span className="badge">{candidates.length}</span>}
+          </button>
+        ))}
+        <div className="spacer" />
+        <button className="nav" aria-current={screen === 'Settings' ? 'page' : undefined} onClick={() => setScreen('Settings')}>Settings</button>
+      </nav>
+      <main className="main">
+        {error && <div role="alert" className="err">{error}</div>}
+        {screen === 'Today' && <Today tasks={active} onDone={async (t) => { const r = await api().complete({ taskId: t.id, expectedVersion: t.version }); if (!r.ok) fail(r.error.message); void refresh(); }}
+          onDelegate={async (t) => { const r = await api().delegate({ taskId: t.id, instruction: `${t.title} の下書きを作る` }); if (!r.ok) return fail(r.error.message); setRuns((x) => [{ runId: r.data.runId, taskTitle: t.title, artifact: r.data.artifact, notice: r.data.notice }, ...x]); setScreen('AI Agents'); }} />}
+        {screen === 'Inbox' && <Inbox inbox={inbox} candidates={candidates} fail={fail} refresh={refresh} />}
+        {screen === 'Projects' && <Empty title="Projects" text="プロジェクト管理は Phase 1 (Core) で実装予定です。現在は未実装です。" />}
+        {screen === 'Calendar' && <CalendarScreen plan={plan} />}
+        {screen === 'AI Agents' && <Agents runs={runs} fail={fail} />}
+        {screen === 'Memory' && <Empty title="Memory" text="記憶機能は Phase 3 で実装予定です。現在は未実装で、何も保存していません。" />}
+        {screen === 'Settings' && <Settings />}
+      </main>
+      <aside className="right" aria-label="今日の計画">
+        <h1>Calendar</h1>
+        <div className="meta">今日の計画案 <Demo /></div>
+        <h2>配置</h2>
+        {plan.placed.length === 0 && <p className="meta">受諾したタスクがありません。</p>}
+        {plan.placed.map((p) => <div key={p.taskId} className="block"><div className="t">{p.title}</div><div className="meta">{p.start} – {p.end}</div></div>)}
+        {plan.unplaced.map((u) => <div key={u.taskId} className="block p"><div className="t">未配置: {u.title}</div><div className="meta">{u.reason}</div></div>)}
+        <div className="block p"><div className="t">休憩</div><div className="meta">12:00 – 13:00 (保護時間・動かしません)</div></div>
+      </aside>
+    </div>
+  );
+}
+
+function Empty({ title, text }: { title: string; text: string }) {
+  return <><h1>{title}</h1><div className="banner">{text}</div></>;
+}
+
+function Today({ tasks, onDone, onDelegate }: { tasks: TaskRow[]; onDone: (t: TaskRow) => void; onDelegate: (t: TaskRow) => void }) {
+  const next = tasks[0];
+  return (<>
+    <h1>Today</h1><div className="meta">合成データによるデモ <Demo /></div>
+    <h2>Up next</h2>
+    {next ? <div className="banner"><div className="t">{next.title}</div><div className="meta">{next.estimated_minutes ?? '?'}分 ・ 期限: {next.due_date ? `${next.due_date} (推定)` : '未定'}</div></div>
+      : <div className="banner">いま取り組むタスクはありません。Inbox で候補を受諾してください。</div>}
+    <h2>今日のタスク <span className="meta">{tasks.length}件</span></h2>
+    {tasks.map((t) => (
+      <div className="row" key={t.id}>
+        <div className="grow"><div className="t">{t.title}</div><div className="meta">{t.estimated_minutes ?? '?'}分</div></div>
+        <button className="btn" onClick={() => onDelegate(t)}>AIに下書きを依頼(モック)</button>
+        <button className="btn" onClick={() => onDone(t)} aria-label={`${t.title} を完了`}>完了</button>
+      </div>))}
+  </>);
+}
+
+function Inbox({ inbox, candidates, fail, refresh }: { inbox: { sourceId: string; content: string; status: string }[]; candidates: TaskRow[]; fail: (m: string) => void; refresh: () => Promise<void> }) {
+  const [text, setText] = useState('明日までに比較資料を作ってください。');
+  const [recipient, setRecipient] = useState<Recipient>('self');
+  const [last, setLast] = useState<Extraction | null>(null);
+  const send = async () => {
+    const r = await api().ingest({ externalId: `syn_${Date.now()}`, text, recipient });
+    if (!r.ok) return fail(r.error.message);
+    setLast(r.data.extraction); void refresh();
+  };
+  const LABEL: Record<string, string> = { candidate: 'タスク候補', review: '要確認', ignore: '無視', review_update: '既存の更新確認' };
+  return (<>
+    <h1>Inbox</h1><div className="meta">合成メッセージの取り込み <Demo /> 外部サービスには接続していません</div>
+    <h2>合成依頼を取り込む</h2>
+    <div className="form">
+      <label>本文<textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
+      <label>宛先<select value={recipient} onChange={(e) => setRecipient(e.target.value as Recipient)}><option value="self">自分</option><option value="other">他の人</option><option value="unknown">不明</option></select></label>
+      <div><button className="btn primary" onClick={send}>取り込む</button></div>
+      {last && <div className="banner"><b>{LABEL[last.label]}</b> ・ {last.reason}</div>}
+    </div>
+    <h2>承認待ちの候補 <span className="meta">{candidates.length}件</span></h2>
+    {candidates.length === 0 && <p className="meta">候補はありません。</p>}
+    {candidates.map((t) => (
+      <div className="row" key={t.id}>
+        <div className="grow"><div className="t">{t.title}</div><div className="meta">受諾: {t.commitment === 'accepted' ? '済' : '未確定'} ・ 期限: {t.due_date ? `${t.due_date} (推定)` : '未定'}</div></div>
+        <button className="btn primary" onClick={async () => { const r = await api().accept({ taskId: t.id, expectedVersion: t.version }); if (!r.ok) fail(r.error.message); void refresh(); }}>受諾して予定に入れる</button>
+      </div>))}
+    <h2>取り込み履歴</h2>
+    {inbox.map((i) => <div className="row" key={i.sourceId}><div className="grow">{i.content}</div><span className="chip">{i.status}</span></div>)}
+  </>);
+}
+
+function CalendarScreen({ plan }: { plan: PlanView }) {
+  return (<><h1>Calendar</h1><div className="banner">外部カレンダー(Google Calendar / Notion Calendar)は未接続です。表示は内部の計画案のみ(デモ)。</div>
+    {plan.placed.map((p) => <div key={p.taskId} className="block"><b>{p.start}–{p.end}</b> {p.title}</div>)}
+    {plan.placed.length === 0 && <p className="meta">配置済みの作業はありません。</p>}</>);
+}
+
+function Agents({ runs, fail }: { runs: Run[]; fail: (m: string) => void }) {
+  const [pending, setPending] = useState<Record<string, Pending>>({});
+  const set = (k: string, p: Pending) => setPending((x) => ({ ...x, [k]: p }));
+  return (<><h1>AI Agents</h1><div className="meta">Mock Executor <Demo /> 外部送信・公開・削除は承認なしでは実行されません</div>
+    {runs.length === 0 && <div className="banner">実行履歴はありません。Today からタスクを依頼してください。</div>}
+    {runs.map((r) => { const p = pending[r.runId]; const to = 'team@example.test'; return (
+      <div key={r.runId}><h2>{r.taskTitle}</h2><span className="chip">review</span>
+        <pre>{r.artifact.content}</pre>
+        {!p && <button className="btn" onClick={async () => { const a = await api().requestSend({ runId: r.runId, to, body: r.artifact.content }); if (!a.ok) return fail(a.error.message); set(r.runId, { ...a.data, to, body: r.artifact.content, status: 'pending' }); }}>送信の承認を依頼</button>}
+        {p && <div className="banner"><div>送信先: <b>{p.to}</b> に成果物を送信します(モック)</div>
+          <div className="meta">内容ダイジェスト: {p.payloadDigest.slice(0, 12)}…</div>
+          {p.status === 'pending' && <><button className="btn primary" onClick={async () => { const d = await api().decide({ approvalId: p.approvalId, payloadDigest: p.payloadDigest, decision: 'approve' }); if (!d.ok) return fail(d.error.message); set(r.runId, { ...p, status: 'granted' }); }}>承認</button>{' '}
+            <button className="btn" onClick={async () => { await api().decide({ approvalId: p.approvalId, payloadDigest: p.payloadDigest, decision: 'reject' }); set(r.runId, { ...p, status: 'rejected' }); }}>却下</button></>}
+          {p.status === 'granted' && <button className="btn primary" onClick={async () => { const x = await api().executeSend({ approvalId: p.approvalId, to: p.to, body: p.body }); if (!x.ok) return fail(x.error.message); set(r.runId, { ...p, status: 'sent' }); }}>送信を実行(モック)</button>}
+          {p.status === 'sent' && <span className="ok">モック送信を記録しました。実際には送信していません。</span>}
+          {p.status === 'rejected' && <span className="meta">却下しました。</span>}
+        </div>}
+      </div>); })}
+  </>);
+}
+
+function Settings() {
+  const [items, setItems] = useState<IntegrationStatus[]>([]);
+  const [audit, setAudit] = useState<{ action: string; result: string; summary: string }[]>([]);
+  useEffect(() => { void api().integrations().then(setItems); void api().audit().then(setAudit); }, []);
+  const STATE = { mock: 'デモ', not_connected: '未接続', blocked: '停止中(ゲート未合格)' } as const;
+  return (<><h1>Settings</h1><h2>連携状態</h2>
+    {items.map((i) => <div className="row" key={i.id}><div className="grow"><div className="t">{i.name}</div><div className="meta">{i.note}</div></div><span className="chip">{i.gate}</span><span className="chip">{STATE[i.state]}</span></div>)}
+    <h2>監査ログ</h2>
+    {audit.length === 0 && <p className="meta">記録はまだありません。</p>}
+    {audit.map((a, i) => <div className="row" key={i}><div className="grow">{a.action} <span className="meta">{a.summary}</span></div><span className={`chip ${a.result === 'denied' ? 'bad' : ''}`}>{a.result}</span></div>)}
+  </>);
+}
