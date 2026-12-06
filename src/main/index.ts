@@ -9,7 +9,7 @@ import { Service } from '../core/service';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
 import { ClassroomSync, type CwItem } from '../core/google';
-import type { IntegrationStatus, PlanView } from '../shared/api';
+import { DEFAULT_SCHEDULE, type IntegrationStatus, type PlanView, type Schedule } from '../shared/api';
 
 // One instance only: two processes would both write SQLite and both run the job ticker.
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -112,15 +112,34 @@ handle('memories', null, () => svc.listMemories());
 handle('addMemory', z.object({ content: z.string().max(500) }), (a) => svc.addMemory({ content: a.content, category: 'general', scope: 'personal', origin: 'user' }));
 handle('setMemoryStatus', z.object({ id: idS, status: z.enum(['active', 'disabled', 'deleted']) }), (a) => svc.setMemoryStatus(a.id, a.status));
 
+// ---- Working hours (user settings; replaces the demo fixed event) ----
+const readSchedule = (): Schedule => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key='schedule'").get() as { v: string } | undefined; try { return { ...DEFAULT_SCHEDULE, ...(r ? JSON.parse(r.v) : {}) }; } catch { return DEFAULT_SCHEDULE; } };
+const minuteOfDay = z.number().int().min(0).max(24 * 60);
+handle('setSchedule', z.object({ dayStart: minuteOfDay, dayEnd: minuteOfDay, breakStart: minuteOfDay, breakEnd: minuteOfDay, limit: z.number().int().min(15).max(16 * 60) }), (a) => {
+  if (a.dayEnd - a.dayStart < 60) return bad('終了は開始の1時間以上あとにしてください');
+  if (a.breakEnd < a.breakStart) return bad('休憩の終了は開始より後にしてください');
+  if (a.breakStart !== a.breakEnd && (a.breakStart < a.dayStart || a.breakEnd > a.dayEnd)) return bad('休憩は作業時間の中に入れてください');
+  db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default','schedule',?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(JSON.stringify(a));
+  return { ok: true as const, data: a };
+});
+// Launch at login: only for the installed app (in development it would register the Electron binary). Off until the user turns it on.
+handle('loginItem', null, () => ({ supported: app.isPackaged, openAtLogin: app.isPackaged ? app.getLoginItemSettings().openAtLogin : false }));
+handle('setLoginItem', z.object({ openAtLogin: z.boolean() }), (a) => {
+  if (!app.isPackaged) return { ok: false as const, error: { code: 'UNSUPPORTED', message: 'インストールしたアプリでのみ設定できます', retryable: false } };
+  app.setLoginItemSettings({ openAtLogin: a.openAtLogin });
+  return { ok: true as const, data: { openAtLogin: app.getLoginItemSettings().openAtLogin } };
+});
+
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function computePlan(): PlanView {
   const tasks = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed');
+  const sc = readSchedule();
   const r = svc.plan({
-    // Never plan into the past: start from now (rounded up to 15 min) within 9:00-18:00.
-    availableWindows: (() => { const d = new Date(); const n = Math.ceil((d.getHours() * 60 + d.getMinutes()) / 15) * 15; const st = Math.max(9 * 60, n); return st < 18 * 60 ? [{ start: st, end: 18 * 60 }] : []; })(),
-    fixed: [{ start: 11 * 60, end: 12 * 60, title: '予定' }],
-    protectedSpans: [{ start: 12 * 60, end: 13 * 60, title: '休憩' }],
-    workLimitMinutes: 240,
+    // Never plan into the past: start from now (rounded up to 15 min) within the working hours.
+    availableWindows: (() => { const d = new Date(); const n = Math.ceil((d.getHours() * 60 + d.getMinutes()) / 15) * 15; const st = Math.max(sc.dayStart, n); return st < sc.dayEnd ? [{ start: st, end: sc.dayEnd }] : []; })(),
+    fixed: [], // real calendar events arrive here once a calendar is connected (G4)
+    protectedSpans: sc.breakEnd > sc.breakStart ? [{ start: sc.breakStart, end: sc.breakEnd, title: '休憩' }] : [],
+    workLimitMinutes: sc.limit,
     // A day has limited hours: only the top 200 candidates by priority are considered (keeps planning O(1) in backlog size).
     tasks: [...tasks].sort((a, b) => (b.priority ?? 50) - (a.priority ?? 50)).slice(0, 200).map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: t.priority ?? 50 })),
   });
@@ -128,6 +147,7 @@ function computePlan(): PlanView {
   return {
     placed: r.placed.map((p) => ({ taskId: p.taskId, title: title(p.taskId), start: fmt(p.start), end: fmt(p.end) })),
     unplaced: r.unplaced.map((u) => ({ ...u, title: title(u.taskId) })),
+    schedule: sc,
   };
 }
 handle('planToday', null, () => computePlan());
@@ -142,7 +162,8 @@ handle('ask', z.object({ q: z.string().max(500) }), (a) => {
     candidates: all.filter((t) => t.status === 'detected').map((t) => ({ id: t.id, title: t.title })),
     plan: computePlan(),
     reviewRuns: svc.listRuns().filter((r) => r.status === 'review').map((r) => ({ id: r.id, title: r.task_title })),
-    workLimitMinutes: 240,
+    workLimitMinutes: readSchedule().limit,
+    dayStart: readSchedule().dayStart, dayEnd: readSchedule().dayEnd,
   });
 });
 

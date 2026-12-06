@@ -13,7 +13,8 @@
     "e2e": "npm run build && node scripts/e2e.mjs",
     "package:check": "python3 tools/check_package.py",
     "pack": "npm run build && electron-builder --dir -c.mac.identity=null",
-    "dist": "npm run build && electron-builder"
+    "dist": "npm run build && electron-builder",
+    "install:local": "sh scripts/install-local.sh"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

@@ -7,7 +7,9 @@ export type AppEvent = { type: 'navigate'; screen: string } | { type: 'toggle' }
 
 export type { Result, TaskRow, Recipient, Extraction };
 export interface IntegrationStatus { id: string; name: string; gate: string; state: 'mock' | 'not_connected' | 'blocked'; note: string }
-export interface PlanView { placed: { taskId: string; title: string; start: string; end: string }[]; unplaced: { taskId: string; title: string; reason: string }[] }
+export interface Schedule { dayStart: number; dayEnd: number; breakStart: number; breakEnd: number; limit: number } // minutes from midnight / minutes
+export const DEFAULT_SCHEDULE: Schedule = { dayStart: 9 * 60, dayEnd: 18 * 60, breakStart: 12 * 60, breakEnd: 13 * 60, limit: 240 };
+export interface PlanView { placed: { taskId: string; title: string; start: string; end: string }[]; unplaced: { taskId: string; title: string; reason: string }[]; schedule?: Schedule }
 
 /** Typed allowlist exposed to the renderer. No generic invoke. */
 export interface YohalioApi {
@@ -54,8 +56,11 @@ export interface YohalioApi {
   notchMoveBy(i: { delta: number }): Promise<Result<{ offset: number }>>;
   notchMoveEnd(): Promise<Result<{ ok: true }>>;
   notchMenu(i: { pinned: boolean }): Promise<Result<{ ok: true }>>;
+  setSchedule(i: Schedule): Promise<Result<Schedule>>;
+  loginItem(): Promise<{ supported: boolean; openAtLogin: boolean }>;
+  setLoginItem(i: { openAtLogin: boolean }): Promise<Result<{ openAtLogin: boolean }>>;
   memories(): Promise<{ id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null; updatedAt: number }[]>;
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'memories', 'addMemory', 'setMemoryStatus'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'memories', 'addMemory', 'setMemoryStatus'] as const;

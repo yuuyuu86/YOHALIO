@@ -128,9 +128,15 @@
 ## 追記 Mission Controlでノッチを隠す(2026-12-07)
 - ノッチのウィンドウに Electron の `hiddenInMissionControl` を設定し、Mission Control / アプリケーションExposéの一覧に出ないようにした。e2e 61項目PASS。実機のMission Controlでの確認は未実施。
 
+## 追記 実用版のビルドとインストール(2026-12-07)
+- デモの固定予定(11:00〜12:00)を計画から削除。勤務時間・休憩・1日の作業上限を Settings › 一般 で設定可能にし(既定 9:00〜18:00、休憩 12:00〜13:00、上限4時間)、計画・カレンダー・ノッチ・質問の回答に反映。
+- 「ログイン時に起動」をオン/オフ可能に(インストールしたアプリのみ・既定はオフ)。
+- `npm run install:local` を追加。アドホック署名(このMac専用、配布不可)で /Applications/YOHALIO.app に配置。実機で起動し、画面右端にノッチが出ることを確認。Developer ID署名・公証は未実施のまま。
+- e2e 65項目PASS。
+
 ## 実行結果
 - `vitest`: 86 tests PASS(12ファイル)。`tsc --noEmit`: エラーなし。
-- `npm run e2e`: 61 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
+- `npm run e2e`: 65 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
 - 注意: 上記のPASSはすべてモック/合成データ。実サービスでは何も確認していない。
 
 ## 既知の問題・未実施

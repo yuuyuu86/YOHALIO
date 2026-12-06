@@ -59,3 +59,10 @@ A案の角丸スクエアとY字のネガティブスペースを採用。既存
 - 署名・公証: 利用者のApple Developer IDで行う。認証情報はリポジトリに置かず環境変数で渡す。
   `CSC_NAME="Developer ID Application: <自分の名前> (<TeamID>)"`、公証は `APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID` を設定し、`electron-builder.yml` の `notarize` を有効化して `npm run dist`。
 - ライセンス: コードはMIT(`LICENSE`)。名前・ロゴ等のブランド素材は対象外(`assets/brand/NOTICE.md`)。依存は `THIRD_PARTY_LICENSES.md`。リポジトリは現在**非公開**。公開は別途の承認後。
+
+
+## 自分のMacで使う
+```bash
+npm run install:local
+```
+ビルドして、このMac専用に署名(アドホック)し、`/Applications/YOHALIO.app` に入れて起動します。更新するときも同じコマンドです。データは `~/Library/Application Support/YOHALIO` に残ります。勤務時間・休憩・作業の上限、ログイン時の起動、ノッチの設定は Settings › 一般 にあります。

@@ -15,7 +15,6 @@ type CellId = 'today' | 'tasks' | 'inbox' | 'ai';
 type Bubble = CellId | 'ask' | null;
 type Msg = { from: 'me' | 'yo'; text: string; items?: string[]; actions?: AsstAnswer['actions'] };
 
-const LIMIT = 240;
 const toMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? `${m % 60}分` : ''}` : `${m}分`);
 const isActive = (t: TaskRow) => (t.commitment === 'accepted' || t.commitment === 'not_required') && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status);
@@ -149,6 +148,7 @@ export function Notch() {
   const doneToday = tasks.filter((t) => t.status === 'completed' && t.updated_at >= today0.getTime()).length;
   const candidates = tasks.filter((t) => t.status === 'detected');
   const work = plan.placed.reduce((s, p) => s + toMin(p.end) - toMin(p.start), 0);
+  const LIMIT = plan.schedule?.limit ?? 240; const DAY_END = plan.schedule?.dayEnd ?? 18 * 60; const DAY_START = plan.schedule?.dayStart ?? 9 * 60;
   const loadPct = work / LIMIT;
   const running = jobs.filter((j) => j.status === 'running' || j.status === 'queued');
   const review = runs.filter((r) => r.status === 'review');
@@ -187,7 +187,7 @@ export function Notch() {
   const card = (id: Bubble): ReactNode => {
     if (id === 'today') return (<>
       <div className="cn-h"><Icon name="clock" size={16} />今日の作業量</div>
-      <div className="cn-win"><div className="cn-row"><span>予定した作業</span><span className="muted">18:00まで あと{dur(Math.max(0, 18 * 60 - Math.max(nowMin, 9 * 60)))}</span></div>
+      <div className="cn-win"><div className="cn-row"><span>予定した作業</span><span className="muted">{Math.floor(DAY_END / 60)}:{String(DAY_END % 60).padStart(2, '0')}まで あと{dur(Math.max(0, DAY_END - Math.max(nowMin, DAY_START)))}</span></div>
         <div className="cn-bar"><i style={{ width: `${Math.min(100, loadPct * 100)}%`, background: burn(loadPct) }} /></div><div className="cn-sub">{Math.round(loadPct * 100)}% 使用 ・ {dur(work)} / {dur(LIMIT)}</div></div>
       <div className="cn-win"><div className="cn-row"><span>{inProg ? '作業中' : '次の作業'}</span><span className="muted">{inProg ? '' : nextBlock ? `${nextBlock.start}〜${nextBlock.end}` : ''}</span></div>
         <div className="cn-title">{inProg?.title ?? nextBlock?.title ?? (active.length ? '今日の空き時間には入りません' : 'タスクはありません')}</div></div>

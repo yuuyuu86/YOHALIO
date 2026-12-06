@@ -125,6 +125,10 @@ try {
   await nav('Settings');
   const bad = await ev(`window.yohalio.gasSetCredential({url:'https://evil.example/macros/s/A/exec',apiKey:'x'.repeat(32)})`);
   check('credential with non-Google URL is rejected', bad.ok === false);
+  check('working hours: invalid range rejected', (await ev(`window.yohalio.setSchedule({dayStart:600,dayEnd:620,breakStart:610,breakEnd:615,limit:60})`)).ok === false);
+  check('working hours: saved and used by the plan', (await ev(`window.yohalio.setSchedule({dayStart:480,dayEnd:1200,breakStart:720,breakEnd:780,limit:300}).then(()=>window.yohalio.planToday()).then(p=>p.schedule.dayEnd===1200 && p.schedule.limit===300)`)) === true);
+  check('no demo fixed event in the plan', (await ev(`window.yohalio.planToday().then(p=>JSON.stringify(p).includes('デモ'))`)) === false);
+  check('login item is disabled outside the installed app', (await ev(`window.yohalio.setLoginItem({openAtLogin:true})`)).ok === false);
   check('integrations show not connected / blocked', (await text()).includes('停止中(確認待ち)'));
   await shot('07_settings');
 

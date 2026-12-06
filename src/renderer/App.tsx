@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { IntegrationStatus, PlanView, Recipient, Result, TaskRow, YohalioApi } from '../shared/api';
+import { DEFAULT_SCHEDULE, type IntegrationStatus, type PlanView, type Recipient, type Result, type Schedule, type TaskRow, type YohalioApi } from '../shared/api';
 import { createPortal } from 'react-dom';
 import { Icon } from './icons';
 
@@ -17,10 +17,11 @@ const NAV: { s: Screen; icon: string }[] = [
   { s: 'Calendar', icon: 'calendar' }, { s: 'AI Agents', icon: 'sparkle' }, { s: 'Memory', icon: 'memory' },
 ];
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
-const WORK_LIMIT = 240;
-const DAY_START = 9 * 60, DAY_END = 18 * 60;
-const FIXED = { start: 11 * 60, end: 12 * 60, title: '予定(デモ)' };
-const PROTECTED = { start: 12 * 60, end: 13 * 60, title: '休憩' };
+/** Working hours come with the plan (Settings › 一般). */
+const hoursOf = (plan: PlanView) => {
+  const sc = plan.schedule ?? DEFAULT_SCHEDULE;
+  return { DAY_START: sc.dayStart, DAY_END: sc.dayEnd, WORK_LIMIT: sc.limit, PROTECTED: { start: sc.breakStart, end: sc.breakEnd, title: '休憩' }, hasBreak: sc.breakEnd > sc.breakStart };
+};
 
 const toMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
@@ -312,8 +313,8 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
     <div className="banner">
       <Icon name="sparkle" size={22} />
       <div>
-        <div className="b-title">{plan.placed.length ? '今日の計画を準備しました' : '今日の計画はまだ空です'} <Demo /></div>
-        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを、これからの空き時間に配置しました。` : tasks.length && now.getHours() >= 18 ? '今日の作業時間(〜18:00)は終わりました。おつかれさまでした。' : 'Inboxで候補を受諾するか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
+        <div className="b-title">{plan.placed.length ? '今日の計画を準備しました' : '今日の計画はまだ空です'}</div>
+        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを、これからの空き時間に配置しました。` : tasks.length && now.getHours() * 60 + now.getMinutes() >= hoursOf(plan).DAY_END ? '今日の作業時間は終わりました。おつかれさまでした。' : 'Inboxで候補を受諾するか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
       </div>
     </div>
 
@@ -384,20 +385,20 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
 
 /* ---------------- Right pane: day timeline ---------------- */
 function DayPane({ plan, projects }: { plan: PlanView; projects?: Project[] }) {
+  const { DAY_START, DAY_END, WORK_LIMIT, PROTECTED, hasBreak } = hoursOf(plan);
   const now = new Date();
   const hours = Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => DAY_START / 60 + i);
   const px = (m: number) => ((m - DAY_START) / 60) * 48;
   const blocks = [
-    { ...FIXED, kind: 'fixed', key: 'fixed' },
-    { ...PROTECTED, kind: 'protected', key: 'protected' },
+    ...(hasBreak ? [{ ...PROTECTED, kind: 'protected', key: 'protected' }] : []),
     ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end), title: p.title, kind: 'work', key: p.taskId })),
   ];
   const [nowMin, setNowMin] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
   useEffect(() => { const t = setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 60_000); return () => clearInterval(t); }, []);
   const work = plan.placed.reduce((s, p) => s + toMin(p.end) - toMin(p.start), 0);
-  const free = DAY_END - DAY_START - (FIXED.end - FIXED.start) - (PROTECTED.end - PROTECTED.start) - work;
+  const free = DAY_END - DAY_START - (hasBreak ? PROTECTED.end - PROTECTED.start : 0) - work;
   return (<>
-    <div className="rp-head"><h2 className="title" style={{ fontSize: 24 }}>Calendar</h2><Demo /></div>
+    <div className="rp-head"><h2 className="title" style={{ fontSize: 24 }}>Calendar</h2></div>
     <div className="subtitle">{dayLabel(now)}</div>
     <div className="timeline" style={{ height: (hours.length - 1) * 48 }}>
       {hours.map((h) => <div className="hour" key={h} style={h === hours[hours.length - 1] ? { height: 0 } : undefined}><span>{h}:00</span></div>)}
@@ -560,6 +561,7 @@ function ClassroomDemo({ refresh }: { refresh: () => Promise<void> }) {
 
 /* ---------------- Calendar ---------------- */
 function CalendarScreen({ plan }: { plan: PlanView }) {
+  const { DAY_START, DAY_END, PROTECTED, hasBreak } = hoursOf(plan);
   const today = new Date();
   const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; });
@@ -575,18 +577,19 @@ function CalendarScreen({ plan }: { plan: PlanView }) {
         const isToday = d.toDateString() === today.toDateString();
         return (<div className="col" key={d.toDateString()}>
           {hours.map((h) => <div className="slot" key={h} />)}
-          <div className="tblock protected" style={{ top: px(PROTECTED.start) + 2, height: px(PROTECTED.end) - px(PROTECTED.start) - 4 }}><b>{PROTECTED.title}</b></div>
-          {isToday && <div className="tblock fixed" style={{ top: px(FIXED.start) + 2, height: px(FIXED.end) - px(FIXED.start) - 4 }}><b>{FIXED.title}</b></div>}
+          {hasBreak && <div className="tblock protected" style={{ top: px(PROTECTED.start) + 2, height: px(PROTECTED.end) - px(PROTECTED.start) - 4 }}><b>{PROTECTED.title}</b></div>}
+          
           {isToday && plan.placed.map((p) => <div key={p.taskId} className="tblock" style={{ top: px(toMin(p.start)) + 2, height: Math.max(px(toMin(p.end)) - px(toMin(p.start)) - 4, 20) }}><b>{p.title}</b><small>{p.start}–{p.end}</small></div>)}
         </div>);
       })}
     </div>
-    <div className="legend"><span><i style={{ background: 'var(--fixed-bg)', border: '1px solid var(--info)' }} />固定予定</span><span><i style={{ background: 'var(--work-bg)', border: '1px solid var(--text)' }} />作業</span><span><i style={{ background: 'var(--protected-bg)', border: '1px solid var(--success)' }} />保護時間</span></div>
-    <p className="meta" style={{ margin: '12px 0 24px' }}>外部カレンダーは未接続です。表示しているのは内部の計画案(今日分)と保護時間だけです。</p>
+    <div className="legend"><span><i style={{ background: 'var(--work-bg)', border: '1px solid var(--text)' }} />作業</span><span><i style={{ background: 'var(--protected-bg)', border: '1px solid var(--success)' }} />保護時間</span></div>
+    <p className="meta" style={{ margin: '12px 0 24px' }}>外部カレンダーは未接続です。表示しているのは今日の計画と休憩だけです。勤務時間と休憩は Settings › 一般 で変えられます。</p>
   </>);
 }
 
 function PlanningPane({ plan }: { plan: PlanView }) {
+  const { WORK_LIMIT } = hoursOf(plan);
   const work = plan.placed.reduce((s, p) => s + toMin(p.end) - toMin(p.start), 0);
   return (<>
     <h2 className="title" style={{ fontSize: 20 }}>Planning</h2>
@@ -848,9 +851,44 @@ function Settings() {
             <dt>ライセンス</dt><dd>コードは MIT。名称・ロゴは対象外</dd>
             <dt>ショートカット</dt><dd>? キーで一覧を表示</dd>
           </dl>
+          <ScheduleSetting />
+          <LoginItemSetting />
           <NotchSetting />
         </>}
       </div>
+    </div>
+  </>);
+}
+
+const toHM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const fromHM = (v: string) => { const [h, m] = v.split(':').map(Number); return h * 60 + (m || 0); };
+function ScheduleSetting() {
+  const [sc, setSc] = useState<Schedule | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { void api().planToday().then((p) => setSc(p.schedule ?? DEFAULT_SCHEDULE)); }, []);
+  if (!sc) return null;
+  const save = async (n: Schedule) => { setSc(n); const r = await api().setSchedule(n); setMsg(r.ok ? '保存しました。今日の計画に反映されます。' : r.error.message); };
+  const time = (label: string, key: keyof Schedule) => <label className="field" style={{ flex: 1 }}>{label}<input type="time" step={900} value={toHM(sc[key])} onChange={(e) => { if (e.target.value) void save({ ...sc, [key]: fromHM(e.target.value) }); }} /></label>;
+  return (<>
+    <div className="group-label">勤務時間</div>
+    <div className="card pad">
+      <div style={{ display: 'flex', gap: 12 }}>{time('開始', 'dayStart')}{time('終了', 'dayEnd')}</div>
+      <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>{time('休憩 開始', 'breakStart')}{time('休憩 終了', 'breakEnd')}</div>
+      <label className="field" style={{ marginTop: 12 }}>1日の作業の上限(時間)<input type="number" min={0.5} max={16} step={0.5} value={sc.limit / 60} onChange={(e) => { const h = Number(e.target.value); if (h >= 0.25) void save({ ...sc, limit: Math.round(h * 60) }); }} /></label>
+      <div className="meta" style={{ marginTop: 8 }}>休憩の時間には作業を入れません。休憩なしにするには開始と終了を同じ時刻にしてください。</div>
+      {msg && <div role="status" className="meta" style={{ marginTop: 6 }}>{msg}</div>}
+    </div>
+  </>);
+}
+function LoginItemSetting() {
+  const [st, setSt] = useState<R<'loginItem'> | null>(null);
+  useEffect(() => { void api().loginItem().then(setSt); }, []);
+  if (!st) return null;
+  return (<>
+    <div className="group-label">起動</div>
+    <div className="row plain">
+      <div className="grow"><div className="t">ログイン時に起動</div><div className="s">{st.supported ? 'Macにログインしたら自動でYOHALIOを開きます' : 'アプリケーションフォルダに入れたアプリでのみ設定できます'}</div></div>
+      <label className="switch"><input type="checkbox" role="switch" aria-label="ログイン時に起動" disabled={!st.supported} checked={st.openAtLogin} onChange={async (e) => { const r = await api().setLoginItem({ openAtLogin: e.target.checked }); if (r.ok) setSt({ ...st, openAtLogin: r.data.openAtLogin }); }} /><span /></label>
     </div>
   </>);
 }

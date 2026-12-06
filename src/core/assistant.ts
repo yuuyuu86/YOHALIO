@@ -10,6 +10,7 @@ export interface AsstContext {
   plan: { placed: { taskId: string; title: string; start: string; end: string }[]; unplaced: { taskId: string; title: string; reason: string }[] };
   reviewRuns: { id: string; title: string | null }[];
   workLimitMinutes: number;
+  dayStart?: number; dayEnd?: number;
 }
 export type AsstAction = { kind: 'create_task'; title: string } | { kind: 'open'; screen: 'Today' | 'Inbox' | 'Calendar' | 'AI Agents' } | { kind: 'start_task'; taskId: string };
 export interface AsstAnswer { intent: string; text: string; items?: string[]; actions?: { label: string; action: AsstAction }[] }
@@ -66,9 +67,9 @@ export function answer(raw: string, c: AsstContext): AsstAnswer {
     return { intent: 'agents', text: `確認待ちの成果物が${c.reviewRuns.length}件あります。`, items: c.reviewRuns.slice(0, 5).map((r) => r.title ?? '作業'), actions: [{ label: 'AI Agentsを開く', action: { kind: 'open', screen: 'AI Agents' } }] };
   }
   if (has(q, '空き', '自由', '余裕', '休憩', 'ひま', '暇', 'free')) {
-    const end = 18 * 60; const remainingDay = Math.max(0, end - Math.max(nowMin, 9 * 60));
+    const end = c.dayEnd ?? 18 * 60; const remainingDay = Math.max(0, end - Math.max(nowMin, c.dayStart ?? 9 * 60));
     const remainingWork = upcoming.reduce((s, p) => s + toMin(p.end) - Math.max(toMin(p.start), nowMin), 0);
-    return { intent: 'free', text: remainingDay ? `18時までの残り${dur(remainingDay)}のうち、予定した作業は${dur(remainingWork)}です。` : '今日の作業時間(〜18:00)は終わりました。' };
+    return { intent: 'free', text: remainingDay ? `${Math.floor(end / 60)}時${end % 60 ? `${end % 60}分` : ''}までの残り${dur(remainingDay)}のうち、予定した作業は${dur(remainingWork)}です。` : `今日の作業時間(〜${Math.floor(end / 60)}:${String(end % 60).padStart(2, '0')})は終わりました。` };
   }
   if (has(q, '進捗', '残り', 'どれくらい', 'どのくらい', '何件', 'なんけん', '量', 'progress')) {
     const total = c.tasks.reduce((s, t) => s + (t.estimatedMinutes ?? 0), 0);
