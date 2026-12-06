@@ -131,6 +131,7 @@ export function App() {
       </nav>
 
       <main className="main" aria-label={screen}>
+        <div className="screen" key={screen} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         {error && <div role="alert" className="err">{error}</div>}
         {screen === 'Today' && <Today tasks={active} plan={plan} runs={runs} jobs={jobs} a={taskActions} act={act} openRun={(k, id) => { setSelected({ kind: k, id }); go('AI Agents'); }} />}
         {screen === 'Inbox' && <Inbox inbox={inbox} candidates={candidates} act={act} />}
@@ -139,6 +140,7 @@ export function App() {
         {screen === 'AI Agents' && <Agents runs={runs} jobs={jobs} tasks={active} selected={selected} setSelected={setSelected} act={act} refresh={refresh} />}
         {screen === 'Memory' && <MemoryScreen setError={setError} />}
         {screen === 'Settings' && <Settings />}
+        </div>
       </main>
 
       {(screen === 'Today' || screen === 'Inbox' || screen === 'Projects') && <aside className="right" aria-label="今日のカレンダー"><DayPane plan={plan} projects={screen === 'Projects' ? projects : undefined} /></aside>}
@@ -146,7 +148,7 @@ export function App() {
       {screen === 'AI Agents' && <aside className="right" aria-label="詳細"><AgentDetail sel={selected} runs={runs} jobs={jobs} act={act} /></aside>}
       {screen === 'Memory' && <aside className="right" aria-label="記憶の詳細" id="memory-detail" />}
 
-      {editing && <TaskEditor task={editing} onClose={() => setEditing(null)} act={act} />}
+      {editing && <TaskEditor task={editing} projects={projects} onClose={() => setEditing(null)} act={act} />}
       {toast && <div className="toast" role="status">{toast.msg}{toast.undo && <button onClick={async () => { setToast(null); await act(api().undo(), '元に戻しました'); }}>元に戻す</button>}</div>}
     </div>
   );
@@ -174,16 +176,22 @@ function Search({ onOpen }: { onOpen: (kind: 'task' | 'source') => void }) {
   );
 }
 
-function TaskEditor({ task, onClose, act }: { task: TaskRow; onClose: () => void; act: Act }) {
-  const [f, setF] = useState({ title: task.title, min: String(task.estimated_minutes ?? ''), due: task.due_date ?? '' });
+function TaskEditor({ task, projects, onClose, act }: { task: TaskRow; projects: Project[]; onClose: () => void; act: Act }) {
+  const [f, setF] = useState({ title: task.title, min: String(task.estimated_minutes ?? ''), due: task.due_date ?? '', project: task.project_id ?? '' });
   return (
     <Modal title="タスクを編集" onClose={onClose}>
       <form className="form" onSubmit={async (e) => {
         e.preventDefault();
-        const r = await act(api().updateTask({ taskId: task.id, expectedVersion: task.version, title: f.title, estimatedMinutes: f.min ? Number(f.min) : null, dueDate: f.due || null }), '保存しました');
+        let version = task.version;
+        if ((f.project || null) !== task.project_id) {
+          const m = await act(api().setTaskProject({ taskId: task.id, expectedVersion: version, projectId: f.project || null }));
+          if (!m.ok) return; version = m.data.version;
+        }
+        const r = await act(api().updateTask({ taskId: task.id, expectedVersion: version, title: f.title, estimatedMinutes: f.min ? Number(f.min) : null, dueDate: f.due || null }), '保存しました');
         if (r.ok) onClose();
       }}>
         <label className="field">タイトル<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required maxLength={200} /></label>
+        <label className="field">プロジェクト<select value={f.project} onChange={(e) => setF({ ...f, project: e.target.value })}><option value="">なし</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label className="field">所要時間(分)<input type="number" min={1} max={1440} value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} /></label>
         <label className="field">期限<input type="date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /><span className="meta">あなたが指定した期限は「確定」として扱います</span></label>
         <div className="actions"><button type="button" className="btn" onClick={onClose}>キャンセル</button><button type="submit" className="btn primary">保存</button></div>
@@ -196,6 +204,13 @@ function TaskEditor({ task, onClose, act }: { task: TaskRow; onClose: () => void
 function Today({ tasks, plan, runs, jobs, a, act, openRun }: { tasks: TaskRow[]; plan: PlanView; runs: Run[]; jobs: Job[]; a: TaskActs; act: Act; openRun: (k: 'run' | 'job', id: string) => void }) {
   const [skip, setSkip] = useState(0);
   const [text, setText] = useState('');
+  const [completing, setCompleting] = useState<Set<string>>(new Set());
+  const completeAnimated = (t: TaskRow) => {
+    if (completing.has(t.id)) return;
+    setCompleting((c) => new Set(c).add(t.id));
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380;
+    setTimeout(async () => { await a.complete(t); setCompleting((c) => { const n = new Set(c); n.delete(t.id); return n; }); }, delay);
+  };
   const order = [...tasks].sort((x, y) => Number(y.status === 'in_progress') - Number(x.status === 'in_progress') || (y.priority ?? 50) - (x.priority ?? 50));
   const next = order.length ? order[skip % order.length] : undefined;
   const total = tasks.reduce((s, t) => s + (t.estimated_minutes ?? 0), 0);
@@ -238,8 +253,8 @@ function Today({ tasks, plan, runs, jobs, a, act, openRun }: { tasks: TaskRow[];
     {tasks.length === 0 ? <div className="empty">タスクはまだありません。下の入力欄から追加できます。</div> : (
       <div>
         {tasks.slice(0, 50).map((t) => (
-          <div className="row plain" key={t.id}>
-            <button className="check" aria-label={`${t.title} を完了`} onClick={() => a.complete(t)}><Icon name="check" size={13} /></button>
+          <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} key={t.id}>
+            <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
             <div className="grow"><div className="t">{t.title}</div><div className="s">{[t.project_name, deadline(t) && `期限 ${deadline(t)}`, t.status === 'in_progress' && '作業中'].filter(Boolean).join('・') || '個人'}</div></div>
             <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : '—'}</span>
             <Menu label={`${t.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: 'AIに下書きを依頼(モック)', icon: 'sparkle', onClick: () => a.delegate(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />

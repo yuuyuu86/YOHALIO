@@ -69,9 +69,16 @@
 - セキュリティ8件・バグ10件を修正(`docs/19_REVIEW_2026-12-06.md`)。回帰テスト7件を追加。
 - UIを参考画像に合わせて全7画面を作り直し。e2e 26項目PASS(ライト/ダークのスクリーンショットを docs/screenshots/ に保存)。
 
+## 追記 改善とアニメーション(2026-12-06)
+- 開発サーバー: 開発時だけCSPを緩める設定を追加(本番ビルドのCSPは変更なし)。`electron-vite dev` で画面が表示されることをCDPで確認。
+- Undo: 履歴をSQLiteに保存し、再起動後も元に戻せる(単体テストで確認)。
+- タスクのプロジェクト付け替え: 編集画面から変更でき、Undo可。
+- アニメーション: 画面切り替え、一覧の表示、完了時のチェックとフェードアウト、トースト、モーダル、メニュー、進捗バー。macOSの「視差効果を減らす」設定時はすべて無効。
+- 単体79件、e2e 29項目 PASS。
+
 ## 実行結果
-- `vitest`: 77 tests PASS(11ファイル)。`tsc --noEmit`: エラーなし。
-- `npm run e2e`: 26 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
+- `vitest`: 79 tests PASS(11ファイル)。`tsc --noEmit`: エラーなし。
+- `npm run e2e`: 29 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
 - 注意: 上記のPASSはすべてモック/合成データ。実サービスでは何も確認していない。
 
 ## 既知の問題・未実施

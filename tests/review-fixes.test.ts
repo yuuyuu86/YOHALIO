@@ -49,4 +49,19 @@ describe('fixes from code review', () => {
     expect(s.listProjects()[0]).toMatchObject({ color: '#2563EB', remainingMinutes: 45, total: 1 });
     expect(s.listTasks()[0]).toMatchObject({ project_name: 'P' });
   });
+
+  it('undo history survives a restart (new Service on the same DB)', () => {
+    const db = openDb(); const s1 = new Service(db); const t = ok(s1.createTask({ title: 'A' }));
+    ok(s1.deleteTask(t.id, t.version));
+    const s2 = new Service(db); expect(s2.undoLabel()).toBe('削除');
+    ok(s2.undo()); expect(s2.getTask(t.id)).toBeTruthy();
+  });
+  it('move task between projects, validated and undoable', () => {
+    const s = mk(); const a = ok(s.createProject('A')); const b = ok(s.createProject('B'));
+    const t = ok(s.createTask({ title: 'x', projectId: a.id }));
+    expect(ok(s.setTaskProject(t.id, t.version, b.id)).project_id).toBe(b.id);
+    expect(s.setTaskProject(t.id, t.version, a.id).ok).toBe(false);
+    expect(s.setTaskProject(t.id, t.version + 1, 'nope').ok).toBe(false);
+    ok(s.undo()); expect(s.getTask(t.id)!.project_id).toBe(a.id);
+  });
 });

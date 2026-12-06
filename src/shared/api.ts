@@ -41,8 +41,9 @@ export interface YohalioApi {
   artifact(i: { runId: string }): Promise<string | null>;
   reviewRun(i: { runId: string; decision: 'accept' | 'reject' }): Promise<Result<{ status: string }>>;
   decline(i: { taskId: string; expectedVersion: number }): Promise<Result<TaskRow>>;
+  setTaskProject(i: { taskId: string; expectedVersion: number; projectId: string | null }): Promise<Result<TaskRow>>;
   memories(): Promise<{ id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null; updatedAt: number }[]>;
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'memories', 'addMemory', 'setMemoryStatus'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'memories', 'addMemory', 'setMemoryStatus'] as const;

@@ -76,10 +76,18 @@ try {
   check('undo restored task', (await text()).includes('手動タスク'));
   await clickLabel('手動タスク のメニュー'); await sleep(200); await click('編集'); await sleep(300);
   await type('.modal input[type=date]', '2026-12-20'); await submit('.modal input[type=date]'); await sleep(500);
+  await clickLabel('手動タスク のメニュー'); await sleep(200); await click('編集'); await sleep(300);
+  await ev(`(()=>{const sel=[...document.querySelectorAll('.modal select')][0];const o=[...sel.options].find(o=>o.text==='学校の課題');sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await submit('.modal select'); await sleep(600);
+  check('task moved to another project via editor', (await text()).includes('学校の課題・期限 2026-12-20') || (await text()).includes('学校の課題・'));
   check('edit saves user deadline as confirmed (no 推定)', (await text()).includes('期限 2026-12-20') && !(await text()).includes('2026-12-20(推定)'));
   await shot('01_today');
 
   // AI Agents: delegate, review, approval-gated send, demo job pause/resume
+  await ev(`[...document.querySelectorAll('.row.plain')].find(r=>r.textContent.includes('チームへの進捗共有')).querySelector('.check').click()`); await sleep(150);
+  check('completing row animates before removal', await ev(`!!document.querySelector('.row.completing')`));
+  await sleep(700);
+  check('completed task leaves the list', !(await ev(`[...document.querySelectorAll('.row.plain')].some(r=>r.textContent.includes('チームへの進捗共有'))`)));
   await clickLabel('手動タスク のメニュー'); await sleep(200); await click('AIに下書きを依頼'); await sleep(800);
   check('delegation opens artifact in AI Agents', (await text()).includes('成果物') && (await text()).includes('デモ: モック処理です'));
   const blocked = await ev(`window.yohalio.executeSend({to:'a@example.test',body:'x'})`);

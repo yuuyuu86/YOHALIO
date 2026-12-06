@@ -89,6 +89,7 @@ handle('jobControl', z.object({ id: idS, op: z.enum(['pause', 'resume', 'cancel'
   if (done && runningJob?.id === a.id) runningJob = undefined;
   return done ? { ok: true as const, data: { ok: true as const } } : { ok: false as const, error: { code: 'CONFLICT', message: 'この状態では操作できません', retryable: false } };
 });
+handle('setTaskProject', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), projectId: idS.nullable() }), (a) => svc.setTaskProject(a.taskId, a.expectedVersion, a.projectId));
 handle('runs', null, () => svc.listRuns());
 handle('artifact', z.object({ runId: idS }), (a) => svc.readArtifact(a.runId));
 handle('reviewRun', z.object({ runId: idS, decision: z.enum(['accept', 'reject']) }), (a) => svc.reviewRun(a.runId, a.decision));

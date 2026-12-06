@@ -22,6 +22,8 @@ const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.commitment,t.d
   FROM tasks t LEFT JOIN projects p ON p.id=t.project_id`;
 /** Muted, non-purple project colors. */
 export const PROJECT_COLORS = ['#2563EB', '#1F7A4D', '#D97706', '#0E7490', '#B91C1C', '#4B5563'];
+type UndoAction = { op: 'soft_delete'; taskId: string } | { op: 'restore'; taskId: string } | { op: 'set_state'; taskId: string; status: string; commitment?: string } | { op: 'set_project'; taskId: string; projectId: string | null };
+interface UndoEntry { id: string; label: string; action: UndoAction; at: number }
 export interface RunRow { id: string; task_id: string | null; task_title: string | null; status: string; instruction: string | null; result_summary: string | null; created_at: number; finished_at: number | null }
 
 export class Service {
@@ -94,7 +96,7 @@ export class Service {
   declineTask(taskId: string, expectedVersion: number): Result<TaskRow> {
     const r = this.db.prepare("UPDATE tasks SET commitment='declined', status='cancelled', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status IN ('detected','triaged')").run(now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '見送れる状態ではないか、他の操作で更新されています', true);
-    this.pushUndo('見送り', () => { this.db.prepare("UPDATE tasks SET commitment='proposed', status='detected', version=version+1 WHERE id=?").run(taskId); });
+    this.pushUndo('見送り', { op: 'set_state', taskId, status: 'detected', commitment: 'proposed' });
     this.audit('decline_task', taskId, 'ok', 'user declined');
     return ok(this.getTask(taskId)!);
   }
@@ -103,7 +105,7 @@ export class Service {
     const prev = this.getTask(taskId);
     const r = this.db.prepare("UPDATE tasks SET status='completed', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status NOT IN ('completed','cancelled','detected')").run(now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '完了できる状態ではないか、他の操作で更新されています', true);
-    this.pushUndo('完了', () => { this.db.prepare('UPDATE tasks SET status=?, version=version+1 WHERE id=?').run(prev!.status, taskId); });
+    this.pushUndo('完了', { op: 'set_state', taskId, status: prev!.status });
     this.audit('complete_task', taskId, 'ok', 'user completed');
     return ok(this.getTask(taskId)!);
   }
@@ -195,14 +197,43 @@ export class Service {
   }
 
   // ---- Phase 1: Core CRUD ----
-  private undoStack: { id: string; label: string; run: () => void }[] = [];
-  private pushUndo(label: string, run: () => void): string { const u = { id: id('undo'), label, run }; this.undoStack.push(u); if (this.undoStack.length > 50) this.undoStack.shift(); return u.id; }
-  /** Undo history is in-memory only (lost on restart). */
+  /** Undo history is stored as data in SQLite (settings table), so it survives restarts. Max 50 entries. */
+  private readUndo(): UndoEntry[] {
+    const r = this.db.prepare("SELECT value_json v FROM settings WHERE workspace_id=? AND key='undo_stack'").get(WS) as { v: string } | undefined;
+    try { return r ? (JSON.parse(r.v) as UndoEntry[]) : []; } catch { return []; }
+  }
+  private writeUndo(list: UndoEntry[]) {
+    this.db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES(?,'undo_stack',?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(WS, JSON.stringify(list.slice(-50)));
+  }
+  private pushUndo(label: string, action: UndoAction): string {
+    const u = { id: id('undo'), label, action, at: now() };
+    this.writeUndo([...this.readUndo(), u]);
+    return u.id;
+  }
+  undoLabel(): string | null { const l = this.readUndo(); return l.length ? l[l.length - 1].label : null; }
   undo(): Result<{ label: string }> {
-    const u = this.undoStack.pop();
+    const list = this.readUndo(); const u = list.pop();
     if (!u) return err('NOT_FOUND', '元に戻す操作がありません');
-    u.run(); this.audit('undo', u.id, 'ok', u.label);
+    const a = u.action;
+    if (a.op === 'soft_delete') this.db.prepare('UPDATE tasks SET deleted_at=?, version=version+1 WHERE id=?').run(now(), a.taskId);
+    else if (a.op === 'restore') this.db.prepare('UPDATE tasks SET deleted_at=NULL, version=version+1 WHERE id=?').run(a.taskId);
+    else if (a.op === 'set_state') this.db.prepare('UPDATE tasks SET status=?, commitment=COALESCE(?,commitment), version=version+1, updated_at=? WHERE id=?').run(a.status, a.commitment ?? null, now(), a.taskId);
+    else if (a.op === 'set_project') this.db.prepare('UPDATE tasks SET project_id=?, version=version+1, updated_at=? WHERE id=?').run(a.projectId, now(), a.taskId);
+    this.writeUndo(list);
+    this.audit('undo', u.id, 'ok', u.label);
     return ok({ label: u.label });
+  }
+
+  /** Move a task to another project (or none). Undoable. */
+  setTaskProject(taskId: string, expectedVersion: number, projectId: string | null): Result<TaskRow> {
+    const cur = this.getTask(taskId);
+    if (!cur) return err('NOT_FOUND', 'タスクがありません');
+    if (projectId && !this.db.prepare("SELECT 1 FROM projects WHERE id=? AND status<>'archived'").get(projectId)) return err('NOT_FOUND', 'プロジェクトがありません');
+    const r = this.db.prepare('UPDATE tasks SET project_id=?, version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL').run(projectId, now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
+    this.pushUndo('プロジェクトの変更', { op: 'set_project', taskId, projectId: cur.project_id });
+    this.audit('set_task_project', taskId, 'ok', projectId ? 'moved' : 'cleared');
+    return ok(this.getTask(taskId)!);
   }
 
   createProject(name: string): Result<{ id: string; name: string }> {
@@ -231,7 +262,7 @@ export class Service {
     const tid = id('task'); const t = now();
     this.db.prepare("INSERT INTO tasks(id,workspace_id,project_id,title,status,commitment,execution_type,estimated_minutes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
       .run(tid, WS, input.projectId ?? null, title, 'ready', 'not_required', 'human', input.estimatedMinutes ?? null, 'user', t, t);
-    this.pushUndo(`作成: ${title}`, () => { this.db.prepare('UPDATE tasks SET deleted_at=?, version=version+1 WHERE id=?').run(now(), tid); });
+    this.pushUndo(`作成: ${title}`, { op: 'soft_delete', taskId: tid });
     this.audit('create_task', tid, 'ok', 'manual');
     return ok(this.getTask(tid)!);
   }
@@ -254,7 +285,7 @@ export class Service {
   deleteTask(taskId: string, expectedVersion: number): Result<{ id: string }> {
     const r = this.db.prepare('UPDATE tasks SET deleted_at=?, version=version+1 WHERE id=? AND version=? AND deleted_at IS NULL').run(now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
-    this.pushUndo('削除', () => { this.db.prepare('UPDATE tasks SET deleted_at=NULL, version=version+1 WHERE id=?').run(taskId); });
+    this.pushUndo('削除', { op: 'restore', taskId });
     this.audit('delete_task', taskId, 'ok', 'soft');
     return ok({ id: taskId });
   }

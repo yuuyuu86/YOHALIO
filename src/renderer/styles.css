@@ -199,3 +199,38 @@ pre.artifact { background: var(--surface); border-radius: 8px; padding: 12px; wh
 .tblock.short b { flex: 1; min-width: 0; font-size: 12px; }
 .tblock.short small { flex: none; font-size: 11px; }
 .banner > svg { flex: none; }
+
+/* ---- motion (only when the user has not asked for reduced motion) ---- */
+.row.completing .check { background: var(--success); border-color: var(--success); color: #fff; }
+.row.completing .t { text-decoration: line-through; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .nav, .btn, .row.clickable, .tab, .check, .menu button, .search-results button, .chip { transition: background-color .14s ease, color .14s ease, border-color .14s ease, opacity .14s ease, transform .12s ease; }
+  .btn:active:not(:disabled), .check:active { transform: scale(.96); }
+  .bar > i { transition: width .45s cubic-bezier(.2, .8, .2, 1); }
+  .screen { animation: screen-in .22s cubic-bezier(.2, .8, .2, 1); }
+  .right > * { animation: fade-in .25s ease both; }
+  .list > .row, .row.plain, .stat, .card, .banner, .empty { animation: rise-in .26s cubic-bezier(.2, .8, .2, 1) both; }
+  .list > .row:nth-child(2), .row.plain:nth-child(2) { animation-delay: .03s; }
+  .list > .row:nth-child(3), .row.plain:nth-child(3) { animation-delay: .06s; }
+  .list > .row:nth-child(4), .row.plain:nth-child(4) { animation-delay: .09s; }
+  .list > .row:nth-child(n+5), .row.plain:nth-child(n+5) { animation-delay: .12s; }
+  .stat:nth-child(2) { animation-delay: .04s; } .stat:nth-child(3) { animation-delay: .08s; } .stat:nth-child(4) { animation-delay: .12s; }
+  .tblock { animation: block-in .3s cubic-bezier(.2, .8, .2, 1) both; transform-origin: left center; }
+  .row.completing { animation: complete-out .38s ease forwards; }
+  .row.completing .check { animation: pop .3s cubic-bezier(.3, 1.6, .5, 1); }
+  .toast { animation: toast-in .24s cubic-bezier(.2, .8, .2, 1); }
+  .overlay { animation: fade-in .16s ease; }
+  .modal { animation: modal-in .2s cubic-bezier(.2, .8, .2, 1); }
+  .menu, .search-results { animation: pop-in .14s ease-out; transform-origin: top right; }
+  .count { animation: pop .3s ease; }
+  .row.selected { transition: background-color .2s ease; }
+}
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes block-in { from { opacity: 0; transform: scaleX(.96); } to { opacity: 1; transform: none; } }
+@keyframes complete-out { 0% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; transform: translateX(12px); } }
+@keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
