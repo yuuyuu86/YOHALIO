@@ -4,9 +4,12 @@ import { mkdirSync } from 'node:fs';
 import { z } from 'zod';
 import { openDb } from '../core/db';
 import { Service } from '../core/service';
+import { ClassroomSync, type CwItem } from '../core/google';
 import type { IntegrationStatus, PlanView } from '../shared/api';
 
-const svc = new Service(openDb(join(app.getPath('userData'), 'yohalio.sqlite')));
+const db = openDb(join(app.getPath('userData'), 'yohalio.sqlite'));
+const svc = new Service(db);
+const classroom = new ClassroomSync(db);
 
 const bad = (m: string) => ({ ok: false as const, error: { code: 'VALIDATION', message: m, retryable: false } });
 function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.infer<S>) => unknown) {
@@ -40,6 +43,14 @@ handle('backup', null, () => {
   const dir = join(app.getPath('userData'), 'backups'); mkdirSync(dir, { recursive: true });
   return svc.backup(join(dir, `yohalio-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`));
 });
+
+const DEMO_CW: CwItem[] = [
+  { courseId: 'demo-math', courseName: '数学(デモ)', courseworkId: 'cw1', title: '数学の課題(デモ)', dueDate: { year: 2026, month: 12, day: 7 }, dueTime: { hours: 3, minutes: 0 }, submission: { fetch: 'ok', state: 'NEW' } },
+  { courseId: 'demo-jp', courseName: '国語(デモ)', courseworkId: 'cw2', title: '読書感想文(デモ)', dueDate: { year: 2026, month: 12, day: 12 }, submission: { fetch: 'failed' } },
+];
+handle('classroomDemoSync', null, () => ({ ok: true as const, data: classroom.sync({ fetchPage: () => ({ items: DEMO_CW }) }) }));
+handle('classroomList', null, () => classroom.list());
+handle('classroomDisconnect', null, () => ({ ok: true as const, data: classroom.disconnect() }));
 
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 handle('planToday', null, (): PlanView => {

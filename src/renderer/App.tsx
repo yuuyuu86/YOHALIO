@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Extraction, IntegrationStatus, PlanView, Recipient, TaskRow } from '../shared/api';
+import type { YohalioApi, Extraction, IntegrationStatus, PlanView, Recipient, TaskRow } from '../shared/api';
 
 type Screen = 'Today' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings';
 const SCREENS: Screen[] = ['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory'];
@@ -131,7 +131,24 @@ function Projects({ projects, fail, refresh }: { projects: { id: string; name: s
     <form className="row" onSubmit={async (e) => { e.preventDefault(); const r = await api().createProject({ name }); if (!r.ok) return fail(r.error.message); setName(''); void refresh(); }}>
       <input aria-label="プロジェクト名" placeholder="新規プロジェクト" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn primary" type="submit">作成</button></form>
     {projects.length === 0 && <div className="banner">プロジェクトはまだありません。</div>}
+    <ClassroomDemo refresh={refresh} />
     {projects.map((p) => <div className="row" key={p.id}><div className="grow"><div className="t">{p.name}</div><div className="meta">完了 {p.completed} / {p.total} 件(完了件数の比率)</div></div></div>)}
+  </>);
+}
+
+function ClassroomDemo({ refresh }: { refresh: () => Promise<void> }) {
+  const [items, setItems] = useState<Awaited<ReturnType<YohalioApi['classroomList']>>>([]);
+  const load = async () => setItems(await api().classroomList());
+  useEffect(() => { void load(); }, []);
+  const SUB: Record<string, string> = { unknown: '提出状態: 不明(取得できていません)', NEW: '提出状態: 未着手(Classroom)', TURNED_IN: '提出状態: 提出済み(Classroom)', RETURNED: '提出状態: 返却済み(Classroom)', CREATED: '提出状態: 作成済み', RECLAIMED_BY_STUDENT: '提出状態: 取り消し済み' };
+  return (<>
+    <h2>学校の課題 <Demo /></h2>
+    <div className="meta">Google Classroom は未接続です。以下は合成データのデモで、提出・取消・採点はできません(読み取りのみの設計)。</div>
+    <div style={{ margin: '8px 0' }}>
+      <button className="btn" onClick={async () => { await api().classroomDemoSync(); await load(); void refresh(); }}>デモデータを同期</button>{' '}
+      <button className="btn" onClick={async () => { await api().classroomDisconnect(); await load(); void refresh(); }}>接続解除(派生データ削除)</button></div>
+    {items.map((i) => <div className="row" key={i.courseworkId}><div className="grow"><div className="t">{i.title}</div>
+      <div className="meta">期限: {i.dueAt ? new Date(i.dueAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : i.dueDate ? `${i.dueDate} (時刻は要確認)` : '未定'} ・ {SUB[i.submissionState]}</div></div></div>)}
   </>);
 }
 

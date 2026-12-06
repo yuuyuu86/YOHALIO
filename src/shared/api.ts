@@ -26,5 +26,8 @@ export interface YohalioApi {
   undo(): Promise<Result<{ label: string }>>;
   search(i: { q: string }): Promise<{ kind: 'task' | 'source'; id: string; text: string }[]>;
   backup(): Promise<Result<{ path: string }>>;
+  classroomDemoSync(): Promise<Result<{ status: 'ok' | 'partial'; processed: number }>>;
+  classroomList(): Promise<{ courseId: string; courseworkId: string; taskId: string | null; title: string; dueAt: number | null; dueDate: string | null; submissionState: string }[]>;
+  classroomDisconnect(): Promise<Result<{ removed: number }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect'] as const;

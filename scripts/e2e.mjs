@@ -46,6 +46,10 @@ try {
   await ev(`(()=>{const i=document.querySelector('input[aria-label="プロジェクト名"]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'学校の課題');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await click('作成'); await sleep(500);
   check('project created with ratio label', (await ev('document.body.innerText')).includes('完了 0 / 0 件'));
+  await click('デモデータを同期'); await sleep(600);
+  const cw = await ev('document.body.innerText');
+  check('classroom demo: Tokyo due shown, failed submission is unknown', cw.includes('2026/12/7 12:00') && cw.includes('不明(取得できていません)'));
+  await shot('06_classroom_demo');
   await click('Today'); await sleep(300);
   await ev(`(()=>{const i=document.querySelector('input[aria-label="タスクを追加"]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'手動タスク');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await click('追加'); await sleep(500);
