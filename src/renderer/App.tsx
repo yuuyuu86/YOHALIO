@@ -27,6 +27,8 @@ export function App() {
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
   const fail = (m: string) => setError(m);
+  const toMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+  const workMin = plan.placed.reduce((a, p) => a + toMin(p.end) - toMin(p.start), 0);
   const candidates = tasks.filter((t) => t.status === 'detected');
   const active = tasks.filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed');
 
@@ -42,6 +44,9 @@ export function App() {
             <span>{s}</span>{s === 'Inbox' && candidates.length > 0 && <span className="badge">{candidates.length}</span>}
           </button>
         ))}
+        <div className="meta" style={{ margin: '24px 12px 4px', borderTop: '1px solid var(--border)', paddingTop: 16 }}>PROJECTS</div>
+        {projects.slice(0, 6).map((p) => <button key={p.id} className="nav" onClick={() => setScreen('Projects')}><span>{p.name}</span><span className="badge">{p.completed}/{p.total}</span></button>)}
+        <button className="nav" onClick={() => setScreen('Projects')}>+ 新規プロジェクト</button>
         <div className="spacer" />
         <button className="nav" aria-current={screen === 'Settings' ? 'page' : undefined} onClick={() => setScreen('Settings')}>Settings</button>
       </nav>
@@ -64,6 +69,10 @@ export function App() {
         {plan.placed.length === 0 && <p className="meta">受諾したタスクがありません。</p>}
         {plan.placed.map((p) => <div key={p.taskId} className="block"><div className="t">{p.title}</div><div className="meta">{p.start} – {p.end}</div></div>)}
         {plan.unplaced.map((u) => <div key={u.taskId} className="block p"><div className="t">未配置: {u.title}</div><div className="meta">{u.reason}</div></div>)}
+        <div className="banner" aria-label="今日の作業量">
+          <div className="t">今日の作業量</div>
+          <div style={{ height: 8, background: 'var(--hover)', borderRadius: 4, margin: '8px 0' }}><div style={{ height: 8, width: `${Math.min(100, (workMin / 240) * 100)}%`, background: 'var(--text)', borderRadius: 4 }} /></div>
+          <div className="meta">{workMin}分 / 上限240分(計画案)</div></div>
         <div className="block p"><div className="t">休憩</div><div className="meta">12:00 – 13:00 (保護時間・動かしません)</div></div>
       </aside>
     </div>

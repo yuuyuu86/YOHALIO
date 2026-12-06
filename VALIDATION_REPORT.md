@@ -22,6 +22,11 @@
 | Runner | PASS(unit) | 冪等enqueue、lease回復、再試行、unknown_external_result、停止/再開、日次予算。UIからの停止/再開は未実装 |
 | Memory | PASS(unit+e2e) | 手入力のみ。推定は根拠必須・確認待ち。自動記憶・意味検索は未実装 |
 
+## 追記 2026-12-06 (配布・G1調査)
+- 未署名 `npm run pack`: 成功、起動確認(8秒、クラッシュなし)。署名・公証は NOT_RUN(署名IDの確認待ち)。アイコンは `assets/brand/YOHALIO.icns` 指定。Dockでの表示は実機未確認。
+- G1: 公式ページ(4件)を読んだ結果、対象は「OSS・ローカル」。非OSSとした場合の適格性が不明なためBLOCKED(実接続なし)。詳細は docs/15。
+- UI: サイドバーのプロジェクト一覧と作業量バーを追加(e2e 14/14 PASS)。
+
 ## 実行結果
 - `vitest`: 52 tests PASS(5ファイル)。`tsc --noEmit`: エラーなし。
 - `npm run e2e`: 14 checks PASS(Phase1 CRUD/Undo、Classroomデモ、Memory含む)。
