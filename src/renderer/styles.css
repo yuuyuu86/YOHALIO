@@ -490,3 +490,10 @@ html.notch-root, html.notch-root body, html.notch-root #root { background: trans
 .cn-handle.folded { opacity: 0; pointer-events: none; transition: opacity .04s linear .23s; }
 .cn-handle.folded .h-rest { transform: rotate(var(--arc)) scale(1.6); transition: transform .2s ease-in; }
 @media (prefers-reduced-motion: reduce) { .cn-handle > *, .cn-handle { transition: none !important; } }
+
+/* menus inside lists must not be clipped by the list's rounded box */
+.list { overflow: visible; }
+.list > .row:first-child, .list > div:first-child > .row:first-child { border-top-left-radius: 10px; border-top-right-radius: 10px; }
+.list > .row:last-child, .list > div:last-child > .row:last-child { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }
+.row { position: relative; }
+.row:has(.menu), .row:has([aria-expanded="true"]) { z-index: 25; }
