@@ -29,5 +29,8 @@ export interface YohalioApi {
   classroomDemoSync(): Promise<Result<{ status: 'ok' | 'partial'; processed: number }>>;
   classroomList(): Promise<{ courseId: string; courseworkId: string; taskId: string | null; title: string; dueAt: number | null; dueDate: string | null; submissionState: string }[]>;
   classroomDisconnect(): Promise<Result<{ removed: number }>>;
+  memories(): Promise<{ id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null }[]>;
+  addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
+  setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'memories', 'addMemory', 'setMemoryStatus'] as const;

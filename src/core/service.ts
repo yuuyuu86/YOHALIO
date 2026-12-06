@@ -223,4 +223,30 @@ export class Service {
     try { this.db.prepare('VACUUM INTO ?').run(path); } catch (e) { return err('INTERNAL', String(e)); }
     this.audit('backup', 'db', 'ok', 'vacuum into'); return ok({ path });
   }
+
+  // ---- Phase 3: Memory (user-controlled, evidence-backed, deletable) ----
+  addMemory(input: { content: string; category: string; scope: 'personal' | 'project' | 'task' | 'session'; origin: 'user' | 'source' | 'observation' | 'inference'; evidenceNote?: string; expiresAt?: number }): Result<{ id: string; status: string }> {
+    const c = input.content.trim();
+    if (!c || c.length > 500) return err('VALIDATION', '記憶は1〜500文字です');
+    // Anything not explicitly stated by the user waits for confirmation and must carry evidence.
+    const needsConfirm = input.origin !== 'user';
+    if (needsConfirm && !input.evidenceNote) return err('VALIDATION', '推定による記憶には根拠が必要です');
+    const mid = id('mem');
+    this.db.prepare("INSERT INTO memories(id,workspace_id,category,content,scope,origin_type,confidence,status,expires_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)")
+      .run(mid, WS, input.category, c, input.scope, input.origin, needsConfirm ? 'tentative' : 'confirmed', needsConfirm ? 'pending' : 'active', input.expiresAt ?? null, now());
+    if (input.evidenceNote) this.db.prepare('INSERT INTO memory_evidence(id,memory_id,evidence_note) VALUES(?,?,?)').run(id('mev'), mid, input.evidenceNote);
+    this.audit('add_memory', mid, 'ok', input.origin);
+    return ok({ id: mid, status: needsConfirm ? 'pending' : 'active' });
+  }
+  setMemoryStatus(memoryId: string, status: 'active' | 'disabled' | 'deleted'): Result<{ status: string }> {
+    if (status === 'deleted') { this.db.prepare('DELETE FROM memory_evidence WHERE memory_id=?').run(memoryId); const r = this.db.prepare("UPDATE memories SET status='deleted', content='', updated_at=? WHERE id=?").run(now(), memoryId); if (!r.changes) return err('NOT_FOUND', '記憶がありません'); }
+    else if (!this.db.prepare('UPDATE memories SET status=?, updated_at=? WHERE id=?').run(status, now(), memoryId).changes) return err('NOT_FOUND', '記憶がありません');
+    this.audit('memory_status', memoryId, 'ok', status);
+    return ok({ status });
+  }
+  /** Only active, unexpired memories are ever offered to an AI call. */
+  usableMemories(scope?: string): { id: string; content: string; origin: string }[] {
+    return this.db.prepare("SELECT id, content, origin_type AS origin FROM memories WHERE status='active' AND (expires_at IS NULL OR expires_at>?) AND (? IS NULL OR scope=?) ORDER BY updated_at DESC").all(now(), scope ?? null, scope ?? null) as never;
+  }
+  listMemories() { return this.db.prepare("SELECT m.id, m.content, m.category, m.scope, m.origin_type AS origin, m.status, (SELECT evidence_note FROM memory_evidence e WHERE e.memory_id=m.id LIMIT 1) AS evidence FROM memories m WHERE m.status<>'deleted' ORDER BY m.updated_at DESC").all() as { id: string; content: string; category: string; scope: string; origin: string; status: string; evidence: string | null }[]; }
 }

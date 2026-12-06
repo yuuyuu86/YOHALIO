@@ -58,6 +58,13 @@ try {
   check('delete then undo restores', !(await ev('document.body.innerText')).includes('手動タスク 60') );
   await click('元に戻す'); await sleep(500);
   check('undo restored task', (await ev('document.body.innerText')).includes('手動タスク'));
+  await click('Memory'); await sleep(300);
+  await ev(`(()=>{const i=document.querySelector('input[aria-label="記憶を追加"]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'夜は作業しない');i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await click('追加'); await sleep(400);
+  check('memory added as user-origin', (await ev('document.body.innerText')).includes('あなたが入力'));
+  await click('無効にする'); await sleep(300);
+  check('memory can be disabled', (await ev('document.body.innerText')).includes('無効'));
+  await shot('07_memory');
   await click('Settings'); await sleep(400);
   check('integrations show gates not passed', (await ev('document.body.innerText')).includes('停止中(ゲート未合格)'));
   await shot('05_settings');

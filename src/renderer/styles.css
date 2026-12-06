@@ -18,3 +18,4 @@ h1{font-size:26px;font-weight:600;margin:0 0 4px}h2{font-size:18px;font-weight:6
 textarea,input,select{border:1px solid var(--border);background:var(--bg);border-radius:6px;padding:8px 12px;width:100%}
 .block{border-left:3px solid var(--info);background:var(--surface);border-radius:6px;padding:8px 12px;margin-bottom:8px}.block.p{border-color:var(--success)}
 pre{background:var(--surface);border-radius:8px;padding:12px;white-space:pre-wrap;font-size:13px}.err{color:var(--danger);margin:8px 0}.form{display:grid;gap:8px;max-width:640px}
+.btn{white-space:nowrap;flex:none}.row input{flex:1}

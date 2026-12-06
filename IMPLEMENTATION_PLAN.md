@@ -9,8 +9,11 @@ Electron 45.6.1(Node 24系、`node:sqlite` 利用)、electron-vite 6.0.0、Vite 
 ## 完了(P0a 縦切り)
 合成依頼 → ルール抽出(MockExtractor) → 出典付きタスク候補 → 受諾(ユーザー操作のみ) → 保護時間を守る計画 → モックExecutor成果物 → 承認ゲート → 監査ログ。
 
+## 完了(モック/ローカル範囲)
+Phase 1: Projects、手動CRUD、依存、検索、Undo、バックアップ。Phase 2: Classroom/Calendarのモック同期ロジックとfixtures試験、GasAPI接続ゲート(未確認は停止)。Phase 3: Manager出力検証、Runner(lease/再試行/予算/停止)、Memory。
+
 ## 次の作業(未着手)
-1. Phase 1 Core: Projects/Memory 画面、手動CRUD、依存、バックアップ、マイグレーション管理、右ペインのカレンダー表現を参考画像に近づける。
+1. UI: 参考画像への寄せ込み(Up nextカード、作業量バー、サービスロゴ)、タスク編集UI、Runner停止/再開UI、マイグレーション管理、Phase 4(Gmail、GitHub/Notion、意味検索、同期)は設計のみで未着手。
 2. G1/G2: ChatGPT公式認証・Codex app-server(本人操作が必要。実接続は停止中)。
 3. G9/G10: GasAPI / Classroom(規約・本人・管理者許可の確認後。それまで fixtures のみ)。
 4. G4: Google Calendar / Notion Calendar 共通元。G3: Slack。

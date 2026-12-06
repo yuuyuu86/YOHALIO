@@ -54,7 +54,7 @@ export function App() {
         {screen === 'Projects' && <Projects projects={projects} fail={fail} refresh={refresh} />}
         {screen === 'Calendar' && <CalendarScreen plan={plan} />}
         {screen === 'AI Agents' && <Agents runs={runs} fail={fail} />}
-        {screen === 'Memory' && <Empty title="Memory" text="記憶機能は Phase 3 で実装予定です。現在は未実装で、何も保存していません。" />}
+        {screen === 'Memory' && <MemoryScreen fail={fail} />}
         {screen === 'Settings' && <Settings />}
       </main>
       <aside className="right" aria-label="今日の計画">
@@ -149,6 +149,25 @@ function ClassroomDemo({ refresh }: { refresh: () => Promise<void> }) {
       <button className="btn" onClick={async () => { await api().classroomDisconnect(); await load(); void refresh(); }}>接続解除(派生データ削除)</button></div>
     {items.map((i) => <div className="row" key={i.courseworkId}><div className="grow"><div className="t">{i.title}</div>
       <div className="meta">期限: {i.dueAt ? new Date(i.dueAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : i.dueDate ? `${i.dueDate} (時刻は要確認)` : '未定'} ・ {SUB[i.submissionState]}</div></div></div>)}
+  </>);
+}
+
+function MemoryScreen({ fail }: { fail: (m: string) => void }) {
+  const [list, setList] = useState<Awaited<ReturnType<YohalioApi['memories']>>>([]);
+  const [text, setText] = useState('');
+  const load = async () => setList(await api().memories());
+  useEffect(() => { void load(); }, []);
+  const set = async (id: string, status: 'active' | 'disabled' | 'deleted') => { const r = await api().setMemoryStatus({ id, status }); if (!r.ok) fail(r.error.message); void load(); };
+  const ST: Record<string, string> = { active: '使用中', disabled: '無効', pending: '確認待ち' };
+  return (<><h1>Memory</h1><div className="meta">あなたが許可した内容だけがAIに渡されます。無効・削除・確認待ちの記憶は渡されません。</div>
+    <form className="row" onSubmit={async (e) => { e.preventDefault(); const r = await api().addMemory({ content: text }); if (!r.ok) return fail(r.error.message); setText(''); void load(); }}>
+      <input aria-label="記憶を追加" placeholder="例: 夜は作業を入れない" value={text} onChange={(e) => setText(e.target.value)} /><button className="btn primary" type="submit">追加</button></form>
+    {list.length === 0 && <div className="banner">記憶はまだありません。自動の記憶はまだ実装していません(手入力のみ)。</div>}
+    {list.map((m) => <div className="row" key={m.id}><div className="grow"><div className="t">{m.content}</div><div className="meta">{m.origin === 'user' ? 'あなたが入力' : `推定(根拠: ${m.evidence ?? 'なし'})`} ・ {ST[m.status]}</div></div>
+      {m.status === 'pending' && <button className="btn" onClick={() => set(m.id, 'active')}>承認</button>}
+      {m.status === 'active' && <button className="btn" onClick={() => set(m.id, 'disabled')}>無効にする</button>}
+      {m.status === 'disabled' && <button className="btn" onClick={() => set(m.id, 'active')}>有効にする</button>}
+      <button className="btn" onClick={() => set(m.id, 'deleted')} aria-label={`${m.content} を削除`}>削除</button></div>)}
   </>);
 }
 

@@ -52,6 +52,10 @@ handle('classroomDemoSync', null, () => ({ ok: true as const, data: classroom.sy
 handle('classroomList', null, () => classroom.list());
 handle('classroomDisconnect', null, () => ({ ok: true as const, data: classroom.disconnect() }));
 
+handle('memories', null, () => svc.listMemories());
+handle('addMemory', z.object({ content: z.string().max(500) }), (a) => svc.addMemory({ content: a.content, category: 'general', scope: 'personal', origin: 'user' }));
+handle('setMemoryStatus', z.object({ id: idS, status: z.enum(['active', 'disabled', 'deleted']) }), (a) => svc.setMemoryStatus(a.id, a.status));
+
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 handle('planToday', null, (): PlanView => {
   const tasks = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed');
