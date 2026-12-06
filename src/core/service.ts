@@ -15,8 +15,8 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: { code: stri
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
-export interface TaskRow { id: string; title: string; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null }
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,
+export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null }
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text
   FROM tasks t LEFT JOIN projects p ON p.id=t.project_id`;

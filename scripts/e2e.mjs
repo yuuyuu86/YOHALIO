@@ -173,7 +173,7 @@ try {
   check('at 900px sidebar is icon-only and nothing overflows horizontally', await ev(`!!document.querySelector('nav.side.collapsed') && document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth + 1`));
   await shot('10_900px');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false }); await sleep(300);
-  // Notch window: separate page target
+  // Side notch window: separate page target
   {
     const nt = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page' && t.url.includes('#notch'));
     check('notch window exists', !!nt);
@@ -182,23 +182,32 @@ try {
       let nid = 1000; const np = new Map(); nws.onmessage = (m) => { const d = JSON.parse(m.data); np.get(d.id)?.(d); };
       const nsend = (method, params = {}) => new Promise((res) => { const i = ++nid; np.set(i, res); nws.send(JSON.stringify({ id: i, method, params })); });
       const nev = async (e) => (await nsend('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
-      await sleep(3500);
-      check('notch shows the current/next task', (await nev(`document.querySelector('.notch-title .nt')?.textContent ?? ''`)).length > 0);
-      await nev(`document.querySelector('.notch').dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))`);
-      await nev(`(()=>{const el=document.querySelector('.notch');const k=Object.keys(el).find(k=>k.startsWith('__reactProps'));el[k].onMouseEnter();})()`); await sleep(700);
-      check('hover expands the notch with today\'s tasks', await nev(`!!document.querySelector('.notch.open .np-row')`));
       const nshot = async (name) => writeFileSync(`docs/screenshots/${name}.png`, Buffer.from((await nsend('Page.captureScreenshot')).result.data, 'base64'));
+      const react = (sel, fn) => nev(`(()=>{const el=document.querySelector(${JSON.stringify(sel)});const k=Object.keys(el).find(k=>k.startsWith('__reactProps'));el[k].${fn}();})()`);
+      await sleep(3000);
+      check('notch sits on the right edge with 4 ring cells', await nev(`!!document.querySelector('.cn.edge-right') && document.querySelectorAll('.cn-cell').length===4`));
+      check('rings carry labels (load %, counts)', (await nev(`[...document.querySelectorAll('.cn-label')].map(e=>e.textContent).join(',')`)).includes('%'));
+      await react('.cn-cell:nth-child(2) .cn-cell-btn', 'onMouseEnter'); await sleep(400);
+      check('hovering a ring shows its speech-bubble card', await nev(`!!document.querySelector('.cn-card[aria-label="今日のタスク"] .cn-tail')`));
       await nshot('11_notch_tasks');
-      await nev(`[...document.querySelectorAll('.np-tabs button')].find(b=>b.textContent.startsWith('質問する')).click()`); await sleep(300);
-      await nev(`[...document.querySelectorAll('.np-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
-      check('asking "next" gets an answer from local data', (await nev(`document.querySelector('.np-msg.yo .bubble')?.textContent ?? ''`)).length > 4);
+      await react('.cn-orb', 'onClick'); await sleep(400);
+      check('the orb opens the ask card', await nev(`!!document.querySelector('.cn-card.ask')`));
+      await nev(`[...document.querySelectorAll('.cn-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
+      check('asking "next" answers from local data', (await nev(`document.querySelector('.cn-msg.yo .bubble')?.textContent ?? ''`)).length > 4);
       await nev(`(()=>{const i=document.querySelector('input[aria-label="YOHALIOに質問"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'牛乳を買うを追加して');i.dispatchEvent(new Event('input',{bubbles:true}));i.closest('form').requestSubmit();})()`); await sleep(600);
       check('add request proposes, does not create by itself', (await nev(`document.body.innerText`)).includes('「牛乳を買う」をタスクにしますか'));
-      await nev(`[...document.querySelectorAll('.np-acts button')].find(b=>b.textContent==='タスクに追加').click()`); await sleep(600);
+      await nev(`[...document.querySelectorAll('.cn-acts button')].find(b=>b.textContent==='タスクに追加').click()`); await sleep(600);
       check('confirmed add creates the task', (await ev(`window.yohalio.tasks().then(t=>t.some(x=>x.title==='牛乳を買う'))`)) === true);
       await nshot('12_notch_ask');
+      const y0 = await nev('window.screenY'); await nev(`window.yohalio.notchMoveBy({delta:-80})`); await sleep(300);
+      check('notch slides along its edge', (await nev('window.screenY')) < y0);
+      await nev(`window.yohalio.setNotchPrefs({recenter:true})`); await sleep(200);
       const bad = await nev(`window.yohalio.ask({q:'x'.repeat(600)})`);
       check('ask input is length-limited', bad && bad.ok === false);
+      // peek: a finishing agent job opens the AI card for a few seconds
+      await ev(`window.yohalio.jobStart()`); await sleep(9000);
+      check('peek opens the AI card when a job finishes', await nev(`!!document.querySelector('.cn-card[aria-label="AI Agents"]')`));
+      await nshot('13_notch_peek');
       nws.close();
     }
   }

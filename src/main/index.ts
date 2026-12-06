@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync } from 'node:fs';
@@ -146,33 +146,82 @@ handle('ask', z.object({ q: z.string().max(500) }), (a) => {
   });
 });
 
-// ---- Notch (always-on-top mini window at the top edge of the screen) ----
-const NOTCH = { collapsed: { w: 320, h: 38 }, expanded: { w: 460, h: 600 } };
-/** Heuristic: a menu bar taller than 30pt means a camera-housing notch (MacBook 2021+). Content is then laid out around the hardware notch. */
-const hasHardwareNotch = () => { const d = screen.getPrimaryDisplay(); return d.workArea.y - d.bounds.y >= 32; };
-const collapsedWidth = () => (hasHardwareNotch() ? 560 : NOTCH.collapsed.w);
-let notchExpanded = false;
-const notchEnabled = () => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key='notch_enabled'").get() as { v: string } | undefined; return r ? JSON.parse(r.v) !== false : true; };
+// ---- Notch: a black side notch welded to a screen edge (after vinzdg/codenotch's interaction model; code written from scratch) ----
+type Edge = 'right' | 'left' | 'top' | 'bottom';
+interface NotchPrefs { enabled: boolean; edge: Edge; offset: number; alwaysShow: boolean; scale: 'small' | 'medium' | 'large'; peek: boolean; sound: boolean }
+const DEFAULT_PREFS: NotchPrefs = { enabled: true, edge: 'right', offset: 0.5, alwaysShow: true, scale: 'medium', peek: true, sound: false };
+const PANEL = { across: 440, along: 640 }; // window = notch + room for the bubble; transparent and click-through outside the notch
+const readPrefs = (): NotchPrefs => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key='notch_prefs'").get() as { v: string } | undefined; try { return { ...DEFAULT_PREFS, ...(r ? JSON.parse(r.v) : {}) }; } catch { return DEFAULT_PREFS; } };
+const writePrefs = (p: NotchPrefs) => db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default','notch_prefs',?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(JSON.stringify(p));
+let prefs = readPrefs();
+let hiddenUntil = 0;
+const notchEvent = (e: Record<string, unknown>) => notchWindow?.webContents.send('yohalio:event', e);
 function placeNotch() {
   if (!notchWindow) return;
-  const b = screen.getPrimaryDisplay().bounds;
-  const size = notchExpanded ? { w: Math.max(NOTCH.expanded.w, collapsedWidth()), h: NOTCH.expanded.h } : { w: collapsedWidth(), h: NOTCH.collapsed.h };
-  notchWindow.setBounds({ x: Math.round(b.x + (b.width - size.w) / 2), y: b.y, width: size.w, height: size.h });
+  const b = screen.getPrimaryDisplay().bounds; // physical edge: showing/hiding the Dock does not move it
+  const vertical = prefs.edge === 'right' || prefs.edge === 'left';
+  const w = vertical ? PANEL.across : PANEL.along, h = vertical ? PANEL.along : PANEL.across;
+  const off = Math.min(1, Math.max(0, prefs.offset));
+  const x = prefs.edge === 'right' ? b.x + b.width - w : prefs.edge === 'left' ? b.x : Math.round(b.x + off * (b.width - w));
+  const y = prefs.edge === 'bottom' ? b.y + b.height - h : prefs.edge === 'top' ? b.y : Math.round(b.y + off * (b.height - h));
+  notchWindow.setBounds({ x, y, width: w, height: h });
 }
-handle('notchExpand', z.object({ expanded: z.boolean() }), (a) => { notchExpanded = a.expanded; placeNotch(); if (!a.expanded && notchWindow?.isFocused()) notchWindow.blur(); return { ok: true as const, data: { expanded: notchExpanded } }; });
-handle('openMain', z.object({ screen: z.enum(['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']).optional() }), (a) => {
-  if (!mainWindow) createWindow();
-  const w = mainWindow!; if (w.isMinimized()) w.restore(); w.show(); w.focus();
-  if (a.screen) { const send = () => w.webContents.send('yohalio:event', { type: 'navigate', screen: a.screen }); if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send(); }
+function setPrefs(p: Partial<NotchPrefs>) {
+  prefs = { ...prefs, ...p }; writePrefs(prefs);
+  if (!prefs.enabled) { notchWindow?.destroy(); notchWindow = null; return; }
+  if (!notchWindow) createNotch(); else { placeNotch(); notchEvent({ type: 'prefs', prefs }); }
+}
+handle('notchPrefs', null, () => ({ ...prefs, shortcut: NOTCH_SHORTCUT, shortcutRegistered: globalShortcut.isRegistered(NOTCH_SHORTCUT) }));
+handle('setNotchPrefs', z.object({ enabled: z.boolean().optional(), edge: z.enum(['right', 'left', 'top', 'bottom']).optional(), alwaysShow: z.boolean().optional(), scale: z.enum(['small', 'medium', 'large']).optional(), peek: z.boolean().optional(), sound: z.boolean().optional(), recenter: z.boolean().optional() }),
+  (a) => { const { recenter, ...rest } = a; setPrefs({ ...rest, ...(recenter ? { offset: 0.5 } : {}) }); return { ok: true as const, data: prefs }; });
+// Click-through: the renderer reports whether the pointer is over the notch body/bubble. Outside, clicks reach the app underneath.
+handle('notchHit', z.object({ hit: z.boolean() }), (a) => { notchWindow?.setIgnoreMouseEvents(!a.hit, { forward: true }); if (a.hit && !notchWindow?.isFocused()) notchWindow?.focusOnWebView(); return { ok: true as const, data: { ok: true as const } }; });
+// ⌥-drag slides the notch along its edge; each edge keeps its own place.
+handle('notchMoveBy', z.object({ delta: z.number().finite().min(-5000).max(5000) }), (a) => {
+  const b = screen.getPrimaryDisplay().bounds; const vertical = prefs.edge === 'right' || prefs.edge === 'left';
+  const span = vertical ? b.height - PANEL.along : b.width - PANEL.along;
+  prefs = { ...prefs, offset: Math.min(1, Math.max(0, prefs.offset + (span > 0 ? a.delta / span : 0))) }; placeNotch();
+  return { ok: true as const, data: { offset: prefs.offset } };
+});
+handle('notchMoveEnd', null, () => { writePrefs(prefs); return { ok: true as const, data: { ok: true as const } }; });
+handle('notchMenu', z.object({ pinned: z.boolean() }), (a) => {
+  const radio = (label: string, edge: Edge) => ({ label, type: 'radio' as const, checked: prefs.edge === edge, click: () => setPrefs({ edge }) });
+  const size = (label: string, scale: NotchPrefs['scale']) => ({ label, type: 'radio' as const, checked: prefs.scale === scale, click: () => setPrefs({ scale }) });
+  Menu.buildFromTemplate([
+    { label: '開いたままにする', type: 'checkbox', checked: a.pinned, enabled: !prefs.alwaysShow, click: () => notchEvent({ type: 'pin', pinned: !a.pinned }) },
+    { label: 'YOHALIOを開く', click: () => openMainWindow() },
+    { type: 'separator' },
+    { label: '位置', submenu: [radio('右端', 'right'), radio('左端', 'left'), radio('上端', 'top'), radio('下端', 'bottom'), { type: 'separator' }, { label: '中央に戻す', click: () => setPrefs({ offset: 0.5 }) }] },
+    { label: 'サイズ', submenu: [size('小', 'small'), size('中', 'medium'), size('大', 'large')] },
+    { label: '常に表示(オフで端に近づいたときだけ)', type: 'checkbox', checked: prefs.alwaysShow, click: () => setPrefs({ alwaysShow: !prefs.alwaysShow }) },
+    { label: '作業が終わったら知らせる', type: 'checkbox', checked: prefs.peek, click: () => setPrefs({ peek: !prefs.peek }) },
+    { label: '知らせるときに音を鳴らす', type: 'checkbox', checked: prefs.sound, enabled: prefs.peek, click: () => setPrefs({ sound: !prefs.sound }) },
+    { type: 'separator' },
+    { label: '1時間隠す', click: () => { hiddenUntil = Date.now() + 3_600_000; notchWindow?.hide(); setTimeout(() => { if (Date.now() >= hiddenUntil) notchWindow?.showInactive(); }, 3_600_000).unref(); } },
+    { label: 'YOHALIOを終了', click: () => app.quit() },
+  ]).popup({ window: notchWindow ?? undefined });
   return { ok: true as const, data: { ok: true as const } };
 });
-handle('notchSettings', null, () => ({ hardwareNotch: hasHardwareNotch(), enabled: notchEnabled(), shortcut: NOTCH_SHORTCUT, shortcutRegistered: globalShortcut.isRegistered(NOTCH_SHORTCUT) }));
-handle('setNotchEnabled', z.object({ enabled: z.boolean() }), (a) => {
-  db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default','notch_enabled',?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(JSON.stringify(a.enabled));
-  if (a.enabled) createNotch(); else { notchWindow?.destroy(); notchWindow = null; }
-  return { ok: true as const, data: { enabled: a.enabled } };
-});
+function openMainWindow(screenName?: string) {
+  if (!mainWindow) createWindow();
+  const w = mainWindow!; if (w.isMinimized()) w.restore(); w.show(); w.focus();
+  if (screenName) { const send = () => w.webContents.send('yohalio:event', { type: 'navigate', screen: screenName }); if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send(); }
+}
+handle('openMain', z.object({ screen: z.enum(['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']).optional() }), (a) => { openMainWindow(a.screen); return { ok: true as const, data: { ok: true as const } }; });
 const NOTCH_SHORTCUT = 'CommandOrControl+Alt+Y';
+// Peek: when an agent job finishes or a new artifact waits for review, the notch opens itself for 5 s.
+let seen: { done: Set<string>; review: Set<string> } | null = null;
+setInterval(() => {
+  try {
+    const done = new Set(runner.list().filter((j) => j.status === 'completed').map((j) => j.id));
+    const review = new Set(svc.listRuns().filter((r) => r.status === 'review').map((r) => r.id));
+    if (seen && prefs.peek) {
+      const finished = [...done].some((id) => !seen!.done.has(id)); const waiting = [...review].some((id) => !seen!.review.has(id));
+      if (finished || waiting) { notchEvent({ type: 'peek', reason: waiting ? 'review' : 'done' }); if (prefs.sound) shell.beep(); }
+    }
+    seen = { done, review }; // the first reading only records state: nothing is announced at launch
+  } catch { /* keep polling */ }
+}, 2000).unref();
 function hardenWebContents(win: BrowserWindow) {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -185,22 +234,21 @@ function loadRenderer(win: BrowserWindow, hash?: string) {
   else void win.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined);
 }
 function createNotch() {
-  if (notchWindow || !notchEnabled()) return;
+  if (notchWindow || !prefs.enabled) return;
   const win = new BrowserWindow({
-    width: NOTCH.collapsed.w, height: NOTCH.collapsed.h, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
-    fullscreenable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, show: false, roundedCorners: false,
+    width: PANEL.across, height: PANEL.along, frame: false, transparent: true, backgroundColor: '#00000000', resizable: false, movable: false, minimizable: false, maximizable: false,
+    fullscreenable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, show: false, roundedCorners: false, type: 'panel',
     webPreferences: { preload: join(__dirname, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
   });
-  notchWindow = win; notchExpanded = false;
-  win.setAlwaysOnTop(true, 'screen-saver');
+  notchWindow = win;
+  win.setAlwaysOnTop(true, 'status');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.setIgnoreMouseEvents(true, { forward: true });
   hardenWebContents(win);
   win.once('ready-to-show', () => { placeNotch(); win.showInactive(); });
-  win.on('blur', () => { if (notchExpanded) win.webContents.send('yohalio:event', { type: 'blur' }); });
   win.on('closed', () => { if (notchWindow === win) notchWindow = null; });
   loadRenderer(win, 'notch');
 }
-
 handle('integrations', null, (): IntegrationStatus[] => [
   { id: 'mock', name: 'Mock Provider', gate: '-', state: 'mock', note: 'デモ。合成データのみ。実際の連携ではありません' },
   { id: 'chatgpt', name: 'ChatGPT 認証 / Codex app-server', gate: 'G1/G2', state: 'blocked', note: '未検証(NOT_RUN)。公式認証と利用条件の確認が必要。本人の操作待ち' },
@@ -229,7 +277,7 @@ void app.whenReady().then(() => {
   createWindow();
   createNotch();
   // Global shortcut toggles the notch panel from anywhere. If another app owns it, registration just fails (shown in Settings).
-  globalShortcut.register(NOTCH_SHORTCUT, () => { if (!notchWindow) createNotch(); notchWindow?.webContents.send('yohalio:event', { type: 'toggle' }); });
+  globalShortcut.register(NOTCH_SHORTCUT, () => { if (!notchWindow) createNotch(); notchWindow?.showInactive(); notchEvent({ type: 'toggle' }); });
   screen.on('display-metrics-changed', placeNotch); screen.on('display-added', placeNotch); screen.on('display-removed', placeNotch);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
