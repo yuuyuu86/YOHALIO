@@ -520,3 +520,11 @@ code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--h
 @keyframes ghost-pulse { from { opacity: .75; } to { opacity: .45; } }
 .tile.provider.img { background: transparent; padding: 0; overflow: hidden; }
 .tile.provider.img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* Inbox multi-select */
+.bulkbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 4px 4px 8px; }
+.bulkbar .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary); cursor: pointer; }
+.bulk-actions { display: flex; gap: 8px; animation: fade-in .15s ease; }
+.rowcheck, .bulkbar input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--text); cursor: pointer; flex: none; }
+.row.selected { background: var(--hover); }
+@keyframes fade-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }

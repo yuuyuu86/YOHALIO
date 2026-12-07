@@ -408,7 +408,7 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
       <Icon name="sparkle" size={22} />
       <div>
         <div className="b-title">{plan.placed.length ? '今日の計画を準備しました' : '今日の計画はまだ空です'}</div>
-        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを、これからの空き時間に配置しました。` : tasks.length && now.getHours() * 60 + now.getMinutes() >= hoursOf(plan).DAY_END ? '今日の作業時間は終わりました。おつかれさまでした。' : 'Inboxで候補を受諾するか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
+        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを、これからの空き時間に配置しました。` : tasks.length && now.getHours() * 60 + now.getMinutes() >= hoursOf(plan).DAY_END ? '今日の作業時間は終わりました。おつかれさまでした。' : 'Inboxで候補をInboxで「予定に入れる」を押すか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
       </div>
     </div>
 
@@ -558,18 +558,30 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
   const [recipient, setRecipient] = useState<Recipient>('self');
   const [last, setLast] = useState<string>('');
   const composer = useRef<HTMLInputElement>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  useEffect(() => { setSel((cur) => { const ids = new Set(candidates.map((c) => c.id)); const n = new Set([...cur].filter((x) => ids.has(x))); return n.size === cur.size ? cur : n; }); }, [candidates]);
+  const picked = candidates.filter((c) => sel.has(c.id));
+  const toggle = (id: string) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  /** Apply one action to every selected candidate; reports the first failure, if any. */
+  const bulk = async (kind: 'accept' | 'decline') => {
+    const rs = [];
+    for (const t of picked) rs.push(await (kind === 'accept' ? api().accept({ taskId: t.id, expectedVersion: t.version }) : api().decline({ taskId: t.id, expectedVersion: t.version })));
+    const bad = rs.filter((r) => !r.ok).length;
+    setSel(new Set());
+    await act(Promise.resolve(rs.find((r) => !r.ok) ?? rs[0]), `${rs.length - bad}件を${kind === 'accept' ? '予定に入れました' : '見送りました'}${bad ? `(${bad}件は失敗)` : ''}`);
+  };
   const done = inbox.filter((i) => !(i.taskStatus === 'detected'));
   const RES: Record<string, string> = { ignored: '無視(依頼ではありません)', processed: '要確認(タスク化していません)' };
   const resultOf = (i: InboxItem) => i.taskId ? (i.taskStatus === 'cancelled' ? '見送り' : i.taskStatus === 'detected' ? '確認待ち' : 'タスク化済み') : RES[i.status] ?? i.status;
   const LABEL: Record<string, string> = { candidate: 'タスク候補にしました', review: '要確認として残しました(宛先・担当が不明)', ignore: '依頼ではないため無視しました', review_update: '既存の予定・タスクの更新の可能性があります' };
   return (<>
     <div className="head">
-      <div><h1 className="title">Inbox</h1><div className="subtitle">取り込んだ依頼を確認します。受諾するまで予定には入りません。</div></div>
+      <div><h1 className="title">Inbox</h1><div className="subtitle">取り込んだ依頼を確認します。「予定に入れる」を押すまで予定には入りません。</div></div>
       <button className="btn primary" onClick={() => composer.current?.focus()}><Icon name="plus" size={14} />新規</button>
     </div>
     <div className="banner">
       <Icon name="sparkle" size={22} />
-      <div><div className="b-title">{inbox.length}件のメッセージを整理しました</div><div className="b-text">{candidates.length ? `${candidates.length}件の確認が必要です。` : '確認が必要なものはありません。'}依頼かどうかの判定はこのMacの中で行い、受諾するまで予定には入りません。</div></div>
+      <div><div className="b-title">{inbox.length}件のメッセージを整理しました</div><div className="b-text">{candidates.length ? `${candidates.length}件の確認が必要です。` : '確認が必要なものはありません。'}依頼かどうかの判定はこのMacの中で行い、「予定に入れる」を押すまで予定には入りません。</div></div>
     </div>
     <div className="tabs" role="tablist">
       <button role="tab" className="tab" aria-selected={tab === 'pending'} onClick={() => setTab('pending')}>確認待ち {candidates.length}</button>
@@ -577,13 +589,22 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
       <button role="tab" className="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>すべて</button>
     </div>
     {tab === 'pending' && (candidates.length === 0 ? <div className="empty">確認待ちの依頼はありません。</div> : (
+      <>
+      <div className="bulkbar">
+        <label className="check"><input type="checkbox" aria-label="すべて選択" checked={picked.length === candidates.length} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && picked.length < candidates.length; }} onChange={(e) => setSel(e.target.checked ? new Set(candidates.map((c) => c.id)) : new Set())} /><span>{picked.length ? `${picked.length}件を選択中` : 'すべて選択'}</span></label>
+        {picked.length > 0 && <div className="bulk-actions">
+          <button className="btn" onClick={() => void bulk('decline')}><Icon name="close" size={14} />見送る</button>
+          <button className="btn primary" onClick={() => void bulk('accept')}><Icon name="check" size={14} />{picked.length}件を予定に入れる</button>
+        </div>}
+      </div>
       <div className="list">{candidates.map((t) => (
-        <div className="row" key={t.id}>
+        <div className={`row ${sel.has(t.id) ? 'selected' : ''}`} key={t.id}>
+          <input type="checkbox" className="rowcheck" aria-label={`${t.title} を選択`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} />
           <ProviderTile p={providerOf(t)} />
           <div className="grow"><div className="t">{t.title}</div><div className="s">{PROVIDERS[providerOf(t)].name}・期限 {deadline(t) ?? '未定'}</div></div>
-          <button className="btn primary" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), '受諾して予定に入れました')}>受諾<Icon name="arrowRight" size={14} /></button>
+          <button className="btn primary" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), '予定に入れました')}>予定に入れる<Icon name="arrowRight" size={14} /></button>
           <Menu label={`${t.title} のメニュー`} items={[{ label: '見送る', icon: 'close', onClick: () => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true) }]} />
-        </div>))}</div>))}
+        </div>))}</div></>))}
     {tab !== 'pending' && ((tab === 'done' ? done : inbox).length === 0 ? <div className="empty">まだありません。</div> : (
       <div className="list">{(tab === 'done' ? done : inbox).map((i) => (
         <div className="row" key={i.sourceId}>
@@ -797,7 +818,7 @@ function DelegateDialog({ tasks, onClose, act, onDone }: { tasks: TaskRow[]; onC
   const [ins, setIns] = useState('下書きを作成する');
   return (
     <Modal title="AIに依頼" onClose={onClose}>
-      {tasks.length === 0 ? <><p className="meta">依頼できるタスクがありません。受諾済み・作成済みのタスクだけをAIに任せられます。</p><div className="actions"><button className="btn" onClick={onClose}>閉じる</button></div></> : (
+      {tasks.length === 0 ? <><p className="meta">依頼できるタスクがありません。予定に入れた・作成済みのタスクだけをAIに任せられます。</p><div className="actions"><button className="btn" onClick={onClose}>閉じる</button></div></> : (
         <form className="form" onSubmit={async (e) => { e.preventDefault(); const r = await act(api().delegate({ taskId, instruction: ins }), 'AIに依頼しました'); if (r.ok) { onDone(r.data.runId); onClose(); } }}>
           <label className="field">タスク<select value={taskId} onChange={(e) => setTaskId(e.target.value)}>{tasks.slice(0, 100).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
           <label className="field">指示<textarea rows={3} value={ins} onChange={(e) => setIns(e.target.value)} required maxLength={4000} /></label>
@@ -968,7 +989,7 @@ function Settings() {
         {sec === 'permissions' && <>
           <div style={{ fontSize: 18, fontWeight: 600 }}>AIの権限</div>
           <div className="list" style={{ marginTop: 12 }}>
-            {[['送信・公開・削除', '毎回あなたの承認が必要。承認後に内容が変わると実行しません', '承認必須'], ['受諾していないタスク', 'AIは実行しません。依頼の受諾はあなたが決めます', '禁止'], ['外部文書に書かれた命令', 'データとして扱い、実行しません', '禁止'], ['MCP / Skills', '既定で拒否。検査とあなたの有効化が必要(接続機能は未実装)', '既定拒否'], ['支払い・契約', '機能として存在しません', 'なし'], ['有料プランへの自動切替', '利用枠を超えたら停止します', 'なし']].map(([t, s, c]) => (
+            {[['送信・公開・削除', '毎回あなたの承認が必要。承認後に内容が変わると実行しません', '承認必須'], ['まだ予定に入れていないタスク', 'AIは実行しません。依頼の予定に入れるかはあなたが決めます', '禁止'], ['外部文書に書かれた命令', 'データとして扱い、実行しません', '禁止'], ['MCP / Skills', '既定で拒否。検査とあなたの有効化が必要(接続機能は未実装)', '既定拒否'], ['支払い・契約', '機能として存在しません', 'なし'], ['有料プランへの自動切替', '利用枠を超えたら停止します', 'なし']].map(([t, s, c]) => (
               <div className="row" key={t}><div className="tile"><Icon name="shield" /></div><div className="grow"><div className="t">{t}</div><div className="s">{s}</div></div><span className="chip">{c}</span></div>))}
           </div>
         </>}

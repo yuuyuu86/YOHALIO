@@ -88,7 +88,7 @@ export class Service {
   /** The user explicitly accepts a candidate; AI never marks acceptance by itself. Optimistic locking via version. */
   acceptTask(taskId: string, expectedVersion: number): Result<TaskRow> {
     const r = this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status IN ('detected','triaged')").run(now(), taskId, expectedVersion);
-    if (r.changes === 0) return err('CONFLICT', '受諾できる状態ではないか、他の操作で更新されています。再読み込みしてください', true);
+    if (r.changes === 0) return err('CONFLICT', '予定に入れられる状態ではないか、他の操作で更新されています。再読み込みしてください', true);
     this.audit('accept_task', taskId, 'ok', 'user accepted');
     return ok(this.getTask(taskId)!);
   }
@@ -118,7 +118,7 @@ export class Service {
   delegate(taskId: string, instruction: string, generated?: { content: string; provider: string }): Result<{ runId: string; status: string; artifact: { name: string; content: string }; notice: string }> {
     const task = this.getTask(taskId);
     if (!task) return err('NOT_FOUND', 'タスクがありません');
-    if (!(task.commitment === 'accepted' || task.commitment === 'not_required') || ['detected', 'triaged', 'completed', 'cancelled'].includes(task.status)) return err('PERMISSION_DENIED', '受諾前・完了済みのタスクはAIに実行させません');
+    if (!(task.commitment === 'accepted' || task.commitment === 'not_required') || ['detected', 'triaged', 'completed', 'cancelled'].includes(task.status)) return err('PERMISSION_DENIED', 'まだ予定に入れていない・完了済みのタスクはAIに実行させません');
     const runId = id('run');
     const t = now();
     const content = generated?.content ?? `# ${task.title}\n\n${MOCK_NOTICE}\n\n指示: ${instruction}\n\n- 下書きの構成案(モック生成)\n- 確認が必要な事項は Inbox に集約`;

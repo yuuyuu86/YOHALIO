@@ -49,8 +49,14 @@ try {
   await ev(`document.querySelector('.list .row button[aria-label$="のメニュー"]').click()`); await sleep(300);
   check('row menu is not clipped by the list', await ev(`(()=>{const m=document.querySelector('.menu');if(!m)return false;const r=m.getBoundingClientRect();const el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!el && m.contains(el)})()`));
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(200);
-  await click('受諾'); await sleep(600);
-  check('accepted candidate leaves the pending tab', !(await text()).includes('受諾は未確定'));
+  await click('予定に入れる'); await sleep(600);
+  check('accepted candidate leaves the pending tab', !(await text()).includes('明日までに比較資料を作ってください'));
+  for (const m of ['金曜までに議事録をまとめてください。', '来週までに見積もりを作ってください。']) { await type('input[aria-label="依頼の本文"]', m); await submit('input[aria-label="依頼の本文"]'); await sleep(500); }
+  await click('確認待ち'); await sleep(300);
+  await clickLabel('すべて選択'); await sleep(200);
+  check('select all marks every candidate', (await text()).includes('2件を選択中'));
+  await click('2件を予定に入れる'); await sleep(800);
+  check('bulk add empties the pending tab', (await text()).includes('確認待ちの依頼はありません'));
 
   // Projects
   await nav('Projects');

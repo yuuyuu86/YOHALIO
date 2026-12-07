@@ -207,7 +207,7 @@ export function Notch() {
     </>);
     if (id === 'inbox') return (<>
       <div className="cn-h"><Icon name="inbox" size={16} />確認待ち<span className="muted cn-hr">{candidates.length}件</span></div>
-      {candidates.length === 0 ? <div className="cn-sub">確認待ちの依頼はありません。</div> : <div className="cn-list">{candidates.slice(0, 5).map((t) => <div key={t.id} className="cn-task"><span className="cn-dot" /><div className="cn-tt"><div>{t.title}</div><small>受諾するまで予定には入りません</small></div></div>)}</div>}
+      {candidates.length === 0 ? <div className="cn-sub">確認待ちの依頼はありません。</div> : <div className="cn-list">{candidates.slice(0, 5).map((t) => <div key={t.id} className="cn-task"><span className="cn-dot" /><div className="cn-tt"><div>{t.title}</div><small>「予定に入れる」を押すまで予定には入りません</small></div></div>)}</div>}
       <button className="cn-link" onClick={() => api().openMain({ screen: 'Inbox' })}>Inboxで確認<Icon name="arrowRight" size={13} /></button>
     </>);
     if (id === 'ai') return (<>
