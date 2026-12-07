@@ -38,7 +38,7 @@
 | SEC-02 | エクスポート・削除・バックアップ/復元 | P0 | 派生データ・復元後のポリシー確認 |
 
 ## 状態
-Task.status: detected, triaged, ready, in_progress, blocked, waiting, paused, review, completed, cancelled, archived, failed。commitment: proposed, accepted, declined, not_required。execution_type: human, agent, hybrid。未承諾の依頼を実行/外部約束しない。TaskとAgentRunの状態は独立。
+Task.status: detected, triaged, ready, in_progress, blocked, waiting, paused, review, completed, cancelled, archived, failed。commitment: proposed, accepted(=タスクに追加済み), declined, not_required。today_on: ユーザーが「今日やる」を選んだ日付(YYYY-MM-DD、ローカル)。今日の計画には today_on=今日 か作業中のタスクだけを入れる。execution_type: human, agent, hybrid。未承諾の依頼を実行/外部約束しない。TaskとAgentRunの状態は独立。
 
 ## 非機能（目標）
 起動2秒、画面遷移100ms、ローカル検索100ms、DB更新50ms程度をApple Silicon実機で計測。ネット/AI時間は別計測。JA/EN、明暗テーマ、キーボード操作、読み上げ・フォーカス、減速アニメーション。オフラインでCRUD・検索・ローカル計画、同期状態の明示。実測前は達成済み表示禁止。

@@ -54,11 +54,14 @@ GasAPIを条件付きのGoogle Workspaceプロバイダーとして追加。Gmai
 A案の角丸スクエアとY字のネガティブスペースを採用。既存のGasAPI・Classroom・Notion Calendar・全機能仕様は維持。`docs/17_BRAND_GUIDELINES.md` と `assets/brand/README.md` を参照。全9画面のヘッダーを変更。`references/ui/gallery.html` で参照可能。ブランド素材は採用画像を元に再作図した実装用初版で、生成画像の光沢は取り除いた。
 
 
+## v1.3 — タスクに追加 → 今日やる
+Inboxの依頼は「タスクに追加」(複数選択でまとめて可)してもカレンダーには入らない。Todayの「あとでやる」で「今日やる」を押したタスクだけが今日の空き時間に配置され、Googleカレンダーへの書き込みがオンならそこにも入る。カレンダーはGoogleカレンダーと同じくドラッグで追加・移動・長さ変更ができる。詳細は `docs/03_UI_UX_DESIGN.md`。
+
 ## ビルドと署名(実装メモ)
 - 未署名ビルド: `npm run pack`(`release/mac-arm64/YOHALIO.app`)。起動確認済み。署名・公証は未実施。
 - 署名・公証: 利用者のApple Developer IDで行う。認証情報はリポジトリに置かず環境変数で渡す。
   `CSC_NAME="Developer ID Application: <自分の名前> (<TeamID>)"`、公証は `APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID` を設定し、`electron-builder.yml` の `notarize` を有効化して `npm run dist`。
-- ライセンス: コードはMIT(`LICENSE`)。名前・ロゴ等のブランド素材は対象外(`assets/brand/NOTICE.md`)。Gmail・Googleカレンダー・Google ClassroomのアイコンはGoogle LLCの商標で、MITの対象外(`assets/providers/SOURCES.md`)。依存は `THIRD_PARTY_LICENSES.md`。リポジトリは現在**非公開**。公開は別途の承認後。
+- ライセンス: コードはMIT(`LICENSE`)。名前・ロゴ等のブランド素材は対象外(`assets/brand/NOTICE.md`)。Gmail・Googleカレンダー・Google ClassroomのアイコンはGoogle LLCの商標で、MITの対象外(`assets/providers/SOURCES.md`)。依存は `THIRD_PARTY_LICENSES.md`。リポジトリは公開(GitHub)。
 
 
 ## 自分のMacで使う

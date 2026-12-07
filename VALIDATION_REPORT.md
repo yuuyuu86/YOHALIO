@@ -7,7 +7,7 @@
 | G3 Slack | NOT_RUN | - | 未接続 |
 | G4 Calendar/Notion Calendar | NOT_RUN | - | 未接続 |
 | G5 未承認副作用の拒否 | PASS(mock) | mock | 単体: 承認なし/改変/再利用/保留中を拒否。e2e: 未承認送信を拒否。外部不正指示はfixture c12で無視。許可外パス・隔離は未実施 |
-| G6 AIなし基本機能 | PARTIAL | - | 取込・予定入り・完了・計画はAI/ネット不要で動作。CRUD全般・検索は未実装 |
+| G6 AIなし基本機能 | PARTIAL | - | 取込・タスクへの追加・完了・計画はAI/ネット不要で動作。CRUD全般・検索は未実装 |
 | G7 利用枠・費用・性能 | NOT_RUN | - | 未測定。追加費用は発生していない(外部呼び出しなし) |
 | G8 縦切り体験 | PASS(mock) | mock | e2e 7/7。実接続なし |
 | G9/G10 GasAPI/Classroom | NOT_RUN | - | 未接続。fixtures未テスト(google_workspace_cases.json) |
@@ -15,7 +15,7 @@
 ## 更新 (Phase 1〜3 のモック/ローカル範囲)
 | 項目 | 判定 | 備考 |
 |---|---|---|
-| G5 | PASS(mock) | 承認ゲートに加え、Manager出力の厳格検証(余分なフィールド/未許可ツール/根拠なしの予定入り・確定を拒否または降格)を単体テスト |
+| G5 | PASS(mock) | 承認ゲートに加え、Manager出力の厳格検証(余分なフィールド/未許可ツール/根拠なしのタスクへの追加・確定を拒否または降格)を単体テスト |
 | G6 | PASS(local) | プロジェクト/タスクCRUD、依存(循環拒否)、検索、Undo、バックアップはAI/ネットなしで動作 |
 | G9 / G10 | NOT_RUN(real) | GasAPIへの実接続なし。fixtures GW01〜GW10 のロジックは mock で単体テスト PASS(実アクセスは未検証) |
 | G4 | NOT_RUN(real) | カレンダー同期のロジック(重複なし・繰返し・終日・削除)は mock で単体テスト PASS。実Google/Notion Calendarは未接続 |
