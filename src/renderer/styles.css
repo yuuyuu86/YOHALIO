@@ -568,3 +568,5 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .hist-toggle { display: block; margin: 12px 0 0 4px; font-size: 13px; color: var(--secondary); }
 .detail-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 .source-quote { border-left: 2px solid var(--border); padding: 4px 10px; white-space: pre-wrap; max-height: 120px; overflow: auto; }
+[data-task][draggable="true"] { -webkit-user-drag: element; }
+.drop-over { outline: 2px dashed var(--info); outline-offset: 2px; border-radius: 10px; background: var(--info-bg); }

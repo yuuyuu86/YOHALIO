@@ -35,6 +35,7 @@ try {
   await theme('light');
   await sleep(1500);
 
+  await ev(`localStorage.setItem('yohalio.dev','1')`); await ev('location.reload()'); await sleep(1500); // developer view: demo flows are exercised below
   check('preload exposes only typed api (no require/process)', await ev(`typeof window.yohalio.tasks==='function' && typeof window.require==='undefined' && typeof window.process==='undefined'`));
   check('no generic invoke on the bridge', await ev(`!('invoke' in window.yohalio) && !('send' in window.yohalio)`));
 
@@ -150,6 +151,9 @@ try {
   await nav('Tasks');
   check('Tasks tab lists tasks with subtasks from 下調べ', await ev(`document.querySelectorAll('main .row.plain').length>0 && !!document.querySelector('main .subtasks .row.sub')`));
   await shot('08_tasks');
+  const tid = await ev(`(()=>{const r=[...document.querySelectorAll('main .row.plain[data-task]')].find(r=>r.querySelector('.btn.sm')?.textContent.includes('今日やる'));if(!r)return null;r.querySelector('.opener').focus();return r.getAttribute('data-task')})()`);
+  await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'t',bubbles:true}))`); await sleep(600);
+  check('T key puts the focused task on 今日やる', !!tid && (await ev(`window.yohalio.tasks().then(ts=>ts.find(t=>t.id===${JSON.stringify('__ID__')})?.today_on)`.replace('__ID__', tid ?? ''))) === new Date().toLocaleDateString('sv'));
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}))`); await sleep(300);
   check('? opens shortcut help', (await text()).includes('キーボードショートカット'));
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(300);

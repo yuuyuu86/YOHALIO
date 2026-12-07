@@ -347,6 +347,7 @@ handle('notchMenu', z.object({ pinned: z.boolean() }), (a) => {
   Menu.buildFromTemplate([
     { label: '開いたままにする', type: 'checkbox', checked: a.pinned, enabled: !prefs.alwaysShow, click: () => notchEvent({ type: 'pin', pinned: !a.pinned }) },
     { label: 'YOHALIOを開く', click: () => openMainWindow() },
+    { label: '今すぐ同期', enabled: !!readGasCred(), click: () => { void syncAll(); } },
     { type: 'separator' },
     { label: '位置', submenu: [radio('右端', 'right'), radio('左端', 'left'), radio('上端', 'top'), radio('下端', 'bottom'), { type: 'separator' }, { label: '中央に戻す', click: () => setPrefs({ offset: 0.5 }) }] },
     { label: 'サイズ', submenu: [size('小', 'small'), size('中', 'medium'), size('大', 'large')] },

@@ -56,7 +56,9 @@ function dueInfo(t: TaskRow): { text: string; tone: '' | 'bad' | 'warn' } | null
   return { text: `${d.getMonth() + 1}/${d.getDate()}まで${est}`, tone: '' };
 }
 const isActive = (t: TaskRow) => (t.commitment === 'accepted' || t.commitment === 'not_required') && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status);
-const Demo = () => <span className="demo" title="合成データ・モック処理です。外部サービスには接続していません">デモ</span>;
+/** Developer view: demo data, mock jobs and the mock send flow. Hidden for everyday use (Settings › 一般). */
+const isDev = () => localStorage.getItem('yohalio.dev') === '1';
+const Demo = () => !isDev() ? null : <span className="demo" title="合成データ・モック処理です。外部サービスには接続していません">デモ</span>;
 
 function useClickOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -173,10 +175,16 @@ export function App() {
         if (e.key.toLowerCase() === 'z' && !e.shiftKey && !typing) { e.preventDefault(); void act(api().undo(), '元に戻しました'); return; }
       }
       if (e.key === '?' && !typing) { e.preventDefault(); setHelp(true); }
+      if ((e.key === 't' || e.key === 'T') && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const el = document.querySelector('[data-task]:hover') ?? (document.activeElement instanceof Element ? document.activeElement.closest('[data-task]') : null);
+        const t = el && tasks.find((x) => x.id === el.getAttribute('data-task'));
+        if (t && isActive(t)) { e.preventDefault(); void taskActions.today(t, !isToday(t)); }
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
+  useEffect(() => { const f = (e: Event) => { const d = (e as CustomEvent<{ id: string; on: boolean }>).detail; const t = tasks.find((x) => x.id === d.id); if (t && isActive(t) && isToday(t) !== d.on) void taskActions.today(t, d.on); }; window.addEventListener('yohalio-today', f); return () => window.removeEventListener('yohalio-today', f); });
   useEffect(() => window.yohalioEvents.on((e) => { if (e.type === 'synced') void refresh(); if (e.type === 'navigate' && (NAV.some((n) => n.s === e.screen) || e.screen === 'Settings')) { go(e.screen as Screen); void refresh(); } }), [refresh]);
   useEffect(() => { const f = () => void refresh(); window.addEventListener('focus', f); return () => window.removeEventListener('focus', f); }, [refresh]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
@@ -225,7 +233,7 @@ export function App() {
         {collapsed ? <button className="nav" title="検索(⌘K)" aria-label="検索" onClick={() => { setSideW(220); setTimeout(() => document.querySelector<HTMLInputElement>('.search input')?.focus(), 60); }}><Icon name="search" /></button>
           : <Search onOpen={(kind) => go(kind === 'task' ? 'Today' : 'Inbox')} />}
         {NAV.map(({ s, icon }, i) => (
-          <button key={s} className="nav" title={`${s}(⌘${i + 1})`} aria-label={collapsed ? s : undefined} aria-current={screen === s ? 'page' : undefined} onClick={() => go(s)}>
+          <button key={s} className="nav" title={`${s}(⌘${i + 1})`} aria-label={collapsed ? s : undefined} aria-current={screen === s ? 'page' : undefined} onClick={() => go(s)} {...(s === 'Today' ? dropToday : {})}>
             <Icon name={icon} /><span className="lbl">{s}</span>{s === 'Inbox' && candidates.length > 0 && <span className="count" aria-label={`${candidates.length}件の確認待ち`}>{candidates.length}</span>}
           </button>))}
         <div className="side-label"><span className="lbl">PROJECTS</span></div>
@@ -260,11 +268,11 @@ export function App() {
       </aside>}
       {rightAsDrawer && drawer && hasRight && <div className="drawer-scrim" onClick={() => setDrawer(false)} />}
 
-      {evEdit && <EventEditor edit={evEdit} caps={caps} onClose={() => setEvEdit(null)} onDone={(msg) => { setEvEdit(null); setToast({ msg }); void refresh(); }} />}
+      {evEdit && <EventEditor edit={evEdit} caps={caps} onClose={() => setEvEdit(null)} onDone={(msg, undo) => { setEvEdit(null); setToast({ msg, onUndo: undo ? () => void undo().then(async (r) => { const x = r as Result<unknown>; if (!x.ok) setError(x.error.message); else { await refresh(); setToast({ msg: '予定を元に戻しました' }); } }) : undefined }); void refresh(); }} />}
       {editing && <TaskEditor task={tasks.find((x) => x.id === editing.id) ?? editing} projects={projects} onClose={() => setEditing(null)} act={act} a={taskActions} />}
       {help && <Modal title="キーボードショートカット" onClose={() => setHelp(false)}>
         <dl className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
-          {[['⌘1 〜 ⌘7', '画面を切り替え'], ['⌘,', 'Settings'], ['⌘N', 'タスクを追加'], ['⌘K', '検索'], ['⌘Z', '元に戻す'], ['ダブルクリック', 'タスク名を変更'], ['Esc', '閉じる'], ['?', 'この一覧']].flatMap(([k, v]) => [<dt key={`k${k}`}><kbd className="kbd">{k}</kbd></dt>, <dd key={`v${k}`}>{v}</dd>])}
+          {[['⌘1 〜 ⌘7', '画面を切り替え'], ['⌘,', 'Settings'], ['⌘N', 'タスクを追加'], ['⌘K', '検索'], ['⌘Z', '元に戻す'], ['ダブルクリック', 'タスク名を変更'], ['Esc', '閉じる'], ['T', 'カーソルを乗せたタスクを今日やる/外す'], ['ドラッグ', 'タスクを Today へ'], ['?', 'この一覧']].flatMap(([k, v]) => [<dt key={`k${k}`}><kbd className="kbd">{k}</kbd></dt>, <dd key={`v${k}`}>{v}</dd>])}
         </dl>
         <div className="actions"><button className="btn primary" onClick={() => setHelp(false)}>閉じる</button></div>
       </Modal>}
@@ -276,6 +284,11 @@ export function App() {
 type Act = <T>(p: Promise<Result<T>>, okMsg?: string, undo?: boolean) => Promise<Result<T>>;
 type TaskActs = { complete: (t: TaskRow) => unknown; remove: (t: TaskRow) => unknown; edit: (t: TaskRow) => void; delegate: (t: TaskRow) => unknown; today: (t: TaskRow, on: boolean) => unknown; prep: (t: TaskRow) => unknown };
 const todayKey = () => ymd(Date.now());
+/** Rows can be dragged onto 「今日やる」 (the Today list or the Today item in the sidebar), or put there with the T key. */
+const DRAG = 'text/yohalio-task';
+const dragProps = (t: TaskRow) => ({ 'data-task': t.id, draggable: t.status !== 'completed', onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData(DRAG, t.id); e.dataTransfer.effectAllowed = 'move'; } });
+const dropToday = { onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes(DRAG)) { e.preventDefault(); e.currentTarget.classList.add('drop-over'); } }, onDragLeave: (e: React.DragEvent) => e.currentTarget.classList.remove('drop-over'),
+  onDrop: (e: React.DragEvent) => { e.currentTarget.classList.remove('drop-over'); const id = e.dataTransfer.getData(DRAG); if (id) { e.preventDefault(); window.dispatchEvent(new CustomEvent('yohalio-today', { detail: { id, on: true } })); } } };
 const isToday = (t: TaskRow) => t.today_on === todayKey() || t.status === 'in_progress';
 
 function Search({ onOpen }: { onOpen: (kind: 'task' | 'source') => void }) {
@@ -307,7 +320,7 @@ const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHou
 const at = (date: string, time: string) => { const [y, m, d] = date.split('-').map(Number); const [h, mi] = time.split(':').map(Number); return new Date(y, m - 1, d, h, mi).getTime(); };
 
 /** Edit / add / delete a Google Calendar event. Writes go straight to Google via the user's GasAPI. */
-function EventEditor({ edit, caps, onClose, onDone }: { edit: EventEdit; caps: EditCaps; onClose: () => void; onDone: (msg: string) => void }) {
+function EventEditor({ edit, caps, onClose, onDone }: { edit: EventEdit; caps: EditCaps; onClose: () => void; onDone: (msg: string, undo?: () => Promise<unknown>) => void }) {
   const [f, setF] = useState<{ title: string; date: string; start: string; end: string } | null>(edit.mode === 'new' ? { title: '', date: ymd(edit.startAt), start: hhmm(edit.startAt), end: hhmm(edit.endAt ?? edit.startAt + 3_600_000) } : null);
   const [info, setInfo] = useState<{ attendees: number; recurring: boolean } | null>(null);
   const [notify, setNotify] = useState(true);
@@ -336,7 +349,10 @@ function EventEditor({ edit, caps, onClose, onDone }: { edit: EventEdit; caps: E
   const remove = async () => {
     if (edit.mode !== 'edit') return;
     setBusy(true); const r = await api().calEventDelete({ eventId: edit.eventId, notify: !!info?.attendees && notify }); setBusy(false);
-    if (r.ok) onDone('Googleカレンダーから予定を削除しました'); else setErr(r.error.message);
+    if (!r.ok) { setErr(r.error.message); return; }
+    // Undo puts the event back as a new event (same title and time; Google gives it a new id). Only offered when nobody else was invited.
+    const back = f && !info?.attendees ? { title: f.title, startAt: at(f.date, f.start), endAt: at(f.date, f.end) } : null;
+    onDone('Googleカレンダーから予定を削除しました', back ? () => api().calEventCreate(back) : undefined);
   };
   return (
     <Modal title={edit.mode === 'new' ? '予定を追加' : '予定を編集'} onClose={onClose}>
@@ -353,7 +369,7 @@ function EventEditor({ edit, caps, onClose, onDone }: { edit: EventEdit; caps: E
           <div className="meta">保存すると、すぐにGoogleカレンダーへ反映されます(Notion Calendarにも表示されます)。</div>
           {err && <div className="err" role="alert">{err}</div>}
           <div className="actions" style={{ justifyContent: 'space-between' }}>
-            <div>{edit.mode === 'edit' && caps?.delete && (confirmDel
+            <div>{edit.mode === 'edit' && caps?.delete && (!info?.attendees ? <button type="button" className="btn danger" disabled={busy} onClick={() => void remove()}><Icon name="trash" size={14} />削除</button> : confirmDel
               ? <><button type="button" className="btn danger" disabled={busy} onClick={() => void remove()}>本当に削除</button> <button type="button" className="btn" onClick={() => setConfirmDel(false)}>やめる</button></>
               : <button type="button" className="btn danger" onClick={() => setConfirmDel(true)}><Icon name="trash" size={14} />削除</button>)}</div>
             <div style={{ display: 'flex', gap: 8 }}><button type="button" className="btn" onClick={onClose}>キャンセル</button><button type="submit" className="btn primary" disabled={busy}>{busy ? '保存中…' : '保存'}</button></div>
@@ -407,7 +423,7 @@ function Subtasks({ parent, kids, parentToday, a, completing, complete }: { pare
     {parent.prep_status === 'running' && <div className="prep"><span className="spin" />下調べ中… メール・カレンダー・関連タスクを確認しています</div>}
     {parent.prep_status === 'failed' && <div className="prep bad">下調べできませんでした{parent.prep_note ? `(${parent.prep_note})` : ''} <button className="link" onClick={() => a.prep(parent)}>もう一度</button></div>}
     {kids.map((k) => (
-      <div className={`row plain sub ${completing.has(k.id) ? 'completing' : ''}`} key={k.id}>
+      <div className={`row plain sub ${completing.has(k.id) ? 'completing' : ''}`} key={k.id} {...dragProps(k)}>
         <button className="check" aria-label={`${k.title} を完了`} onClick={() => complete(k)}><Icon name="check" size={12} /></button>
         <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(k)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(k); }}><div className="t">{k.title}</div>
           {k.due_at && <div className="s"><span className={`due ${k.due_at < Date.now() ? 'bad' : k.due_at - Date.now() < 86_400_000 ? 'warn' : ''}`}>{dueShort(k.due_at)}</span></div>}</div>
@@ -453,11 +469,12 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
       </div>
     </div>
 
+    <div className="today-drop" {...dropToday}>
     <div className="section">今日やる<span className="aside">{tasks.length}件・{dur(total)}</span></div>
     {tasks.length === 0 ? <div className="empty">今日やるタスクはまだありません。<div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12 }}>{later.length > 0 && <button className="btn" onClick={() => go('Tasks')}><Icon name="check" size={14} />Tasksから選ぶ</button>}<button className="btn primary" onClick={() => document.getElementById('add-task')?.focus()}><Icon name="plus" size={14} />タスクを追加</button></div></div> : (
       <div>
         {tasks.slice(0, 50).map((t) => { const first = next && (next.id === t.id || next.parent_id === t.id); return (<Fragment key={t.id}>
-          <div className={`row plain ${first ? 'next' : ''} ${completing.has(t.id) ? 'completing' : ''}`}>
+          <div className={`row plain ${first ? 'next' : ''} ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
             <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
             <div className="grow opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}>
               <div className="t">{t.title}</div>
@@ -471,10 +488,11 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
           </Fragment>); })}
         {tasks.length > 50 && <p className="meta" style={{ padding: '10px 0' }}>ほか {tasks.length - 50} 件</p>}
       </div>)}
+    </div>
     {later.length > 0 && (() => {
       const soon = later.filter((t) => dueInfo(t)).sort((x, y) => (x.due_at ?? Date.parse(x.due_date ?? '9999')) - (y.due_at ?? Date.parse(y.due_date ?? '9999'))).slice(0, 3);
       return (<div className="later-fold">
-        {soon.map((t) => (<div className="row plain sub" key={t.id}>
+        {soon.map((t) => (<div className="row plain sub" key={t.id} {...dragProps(t)}>
           <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t">{t.title}</div><div className="s"><span className={`due ${dueInfo(t)!.tone}`}>{dueInfo(t)!.text}</span></div></div>
           <button className="btn sm" onClick={() => a.today(t, true)}><Icon name="plus" size={13} />今日やる</button>
         </div>))}
@@ -482,8 +500,8 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
       </div>);
     })()}
 
-    <div className="section"><Icon name="sparkle" size={16} />AIが担当している作業 <Demo /></div>
-    {aiItems.length === 0 ? <div className="empty">AIが担当中の作業はありません。</div> : (
+    {aiItems.length > 0 && <div className="section"><Icon name="sparkle" size={16} />AIが担当している作業 <Demo /></div>}
+    {aiItems.length === 0 ? null : (
       <div className="list">{aiItems.map((x) => x.k === 'job' ? (
         <div className="row clickable" key={x.j.id} onClick={() => openRun('job', x.j.id)}>
           {x.j.status === 'paused' ? <span className="dot" /> : <span className="spin" />}
@@ -525,7 +543,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
   const work = plan.placed.reduce((s, p) => s + toMin(p.end) - toMin(p.start), 0);
   const free = DAY_END - DAY_START - (hasBreak ? PROTECTED.end - PROTECTED.start : 0) - work;
   return (<>
-    <div className="rp-head"><h2 className="title" style={{ fontSize: 24 }}>Calendar</h2>{caps?.create && <button className="btn" onClick={() => onEdit({ mode: 'new', startAt: nextSlot() })}><Icon name="plus" size={14} />予定</button>}</div>
+    <div className="rp-head"><h2 className="title" style={{ fontSize: 24 }}>Calendar</h2></div>
     <div className="subtitle">{dayLabel(now)}</div>
     <div className={`timeline ${caps?.create ? 'creatable' : ''}`} style={{ height: (hours.length - 1) * 48 }} {...cal.colProps(0)}>
       {hours.map((h) => <div className="hour" key={h} style={h === hours[hours.length - 1] ? { height: 0 } : undefined}><span>{h}:00</span></div>)}
@@ -601,7 +619,7 @@ function TasksScreen({ tasks, projects, a }: { tasks: TaskRow[]; projects: Proje
       <div>{shown.slice(0, 300).map((t) => {
         const open = kidsOf(t.id, false), done = kidsOf(t.id, true);
         return (<Fragment key={t.id}>
-          <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`}>
+          <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
             <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => complete(t)}><Icon name="check" size={13} /></button>
             <div className="grow opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t">{t.title}</div>
               <div className="s">{[t.project_name ?? '個人', (open.length + done.length) ? `サブタスク ${done.length}/${open.length + done.length}` : null, t.status === 'in_progress' ? '作業中' : null].filter(Boolean).join('・')}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div></div>
@@ -737,7 +755,7 @@ function Projects({ projects, tasks, act, a, refresh }: { projects: Project[]; t
           </div>
           {open === p.id && <div style={{ padding: '0 14px 12px 66px', background: 'var(--surface)' }}>
             {ptasks.map((t) => (
-              <div className="row plain" key={t.id} style={{ background: 'transparent', minHeight: 44 }}>
+              <div className="row plain" key={t.id} style={{ background: 'transparent', minHeight: 44 }} {...dragProps(t)}>
                 <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed' || t.status === 'detected'} onClick={() => a.complete(t)}><Icon name="check" size={13} /></button>
                 <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t" style={{ fontWeight: 500 }}>{t.title}</div></div>
                 <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : ''}</span>
@@ -750,7 +768,7 @@ function Projects({ projects, tasks, act, a, refresh }: { projects: Project[]; t
           </div>}
         </div>);
       })}</div>)}
-    <ClassroomDemo refresh={refresh} />
+    {isDev() && <ClassroomDemo refresh={refresh} />}
     {creating && <Modal title="新規プロジェクト" onClose={() => setCreating(false)}>
       <form className="form" onSubmit={async (e) => { e.preventDefault(); const r = await act(api().createProject({ name }), 'プロジェクトを作成しました'); if (r.ok) { setName(''); setCreating(false); } }}>
         <label className="field">プロジェクト名<input aria-label="プロジェクト名" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoFocus /></label>
@@ -864,7 +882,7 @@ function Agents({ runs, jobs, tasks, selected, setSelected, act, refresh }: { ru
     <div className="tabs" role="tablist">
       {([['all', `すべて (${jobs.length + runs.length})`], ['running', `実行中 (${running.length})`], ['review', `確認待ち (${review.length})`], ['done', `完了済み (${doneJobs.length + doneRuns.length})`]] as const).map(([k, l]) => <button key={k} role="tab" className="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
     </div>
-    {show('running') && <><div className="section">実行中<span className="pill">{running.length}</span><span className="aside"><button className="btn" onClick={async () => { const r = await act(api().jobStart()); if (r.ok) setSelected({ kind: 'job', id: r.data.id }); }}>デモ作業を開始</button></span></div>
+    {show('running') && <><div className="section">実行中<span className="pill">{running.length}</span>{isDev() && <span className="aside"><button className="btn" onClick={async () => { const r = await act(api().jobStart()); if (r.ok) setSelected({ kind: 'job', id: r.data.id }); }}>デモ作業を開始</button></span>}</div>
       {running.length === 0 ? <div className="empty">実行中の作業はありません。</div> : <div className="list">{running.map((j) => (
         <div key={j.id} className={`row clickable ${selected?.id === j.id ? 'selected' : ''}`} onClick={() => setSelected({ kind: 'job', id: j.id })}>
           <div className="tile"><Icon name="search" /></div>
@@ -923,8 +941,8 @@ function AgentDetail({ sel, runs, jobs, act }: { sel: { kind: 'run' | 'job'; id:
         return <div key={s} className={`row ${state === 'run' ? 'selected' : ''}`}>{state === 'done' ? <span className="check done"><Icon name="check" size={13} /></span> : state === 'run' ? <span className="spin" /> : <span className="dot" />}<div className="grow"><div className="t" style={{ fontWeight: 500 }}>{i + 1}. {s}</div></div></div>;
       })}</div>
       <div style={{ display: 'flex', gap: 8, marginTop: 20 }}>
-        {(j.status === 'running' || j.status === 'queued') && <button className="btn" onClick={() => act(api().jobControl({ id: j.id, op: 'pause' }), '一時停止しました')}><Icon name="pause" size={14} />一時停止</button>}
-        {j.status === 'paused' && <button className="btn" onClick={() => act(api().jobControl({ id: j.id, op: 'resume' }), '再開しました')}><Icon name="play" size={14} />再開</button>}
+        {isDev() && (j.status === 'running' || j.status === 'queued') && <button className="btn" onClick={() => act(api().jobControl({ id: j.id, op: 'pause' }), '一時停止しました')}><Icon name="pause" size={14} />一時停止</button>}
+        {isDev() && j.status === 'paused' && <button className="btn" onClick={() => act(api().jobControl({ id: j.id, op: 'resume' }), '再開しました')}><Icon name="play" size={14} />再開</button>}
         {['running', 'queued', 'paused'].includes(j.status) && <button className="btn danger" onClick={() => act(api().jobControl({ id: j.id, op: 'cancel' }), '停止しました')}><Icon name="stop" size={14} />実行を停止</button>}
       </div>
     </>);
@@ -942,6 +960,7 @@ function AgentDetail({ sel, runs, jobs, act }: { sel: { kind: 'run' | 'job'; id:
     {r.status === 'review' && <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
       <button className="btn primary" onClick={() => act(api().reviewRun({ runId: r.id, decision: 'accept' }), '成果物を承認しました')}><Icon name="check" size={14} />成果物を承認</button>
       <button className="btn" onClick={() => act(api().reviewRun({ runId: r.id, decision: 'reject' }), '差し戻しました')}>差し戻す</button></div>}
+    {isDev() && <>
     <div className="section">送信(承認が必要)</div>
     {!appr && <button className="btn" disabled={!content} onClick={async () => { const a = await act(api().requestSend({ runId: r.id, to, body })); if (a.ok) setAppr({ ...a.data, status: 'pending' }); }}>送信の承認を依頼</button>}
     {appr && <div className="card pad">
@@ -954,6 +973,7 @@ function AgentDetail({ sel, runs, jobs, act }: { sel: { kind: 'run' | 'job'; id:
       {appr.status === 'sent' && <span className="chip ok">モック送信を記録しました。実際には送信していません。</span>}
       {appr.status === 'rejected' && <span className="chip">却下しました</span>}
     </div>}
+    </>}
   </>);
 }
 
@@ -1021,7 +1041,7 @@ function Portal({ target, children }: { target: HTMLElement; children: ReactNode
 
 /* ---------------- Settings ---------------- */
 function Settings() {
-  const [sec, setSec] = useState<'integrations' | 'permissions' | 'privacy' | 'general'>('integrations');
+  const [sec, setSec] = useState<'integrations' | 'permissions' | 'privacy' | 'general' | 'notch'>('integrations');
   const [items, setItems] = useState<IntegrationStatus[]>([]);
   const [audit, setAudit] = useState<R<'audit'>>([]);
   const [filter, setFilter] = useState('');
@@ -1039,7 +1059,7 @@ function Settings() {
     <div className="head"><div><h1 className="title">Settings</h1></div></div>
     <div className="settings">
       <div className="subnav" role="tablist" aria-label="設定の項目">
-        {([['general', 'gear', '一般'], ['integrations', 'link', '連携'], ['permissions', 'shield', 'AIの権限'], ['privacy', 'database', 'プライバシーとデータ']] as const).map(([k, ic, l]) => <button key={k} role="tab" aria-selected={sec === k} className="nav" aria-current={sec === k ? 'page' : undefined} onClick={() => setSec(k)}><Icon name={ic} size={16} />{l}</button>)}
+        {([['general', 'gear', '一般'], ['integrations', 'link', '連携'], ['permissions', 'sparkle', 'AI'], ['notch', 'today', 'ノッチ'], ['privacy', 'database', 'プライバシーとデータ']] as const).map(([k, ic, l]) => <button key={k} role="tab" aria-selected={sec === k} className="nav" aria-current={sec === k ? 'page' : undefined} onClick={() => setSec(k)}><Icon name={ic} size={16} />{l}</button>)}
       </div>
       <div style={{ paddingBottom: 32 }}>
         {sec === 'integrations' && <>
@@ -1057,12 +1077,13 @@ function Settings() {
 
               </div>))}</div></div>);
           })}
-          <AiSetting onChange={() => void api().integrations().then(setItems)} />
           <GasSetting onChange={() => void api().integrations().then(setItems)} />
           <GasCredential />
         </>}
         {sec === 'permissions' && <>
-          <div style={{ fontSize: 18, fontWeight: 600 }}>AIの権限</div>
+          <div style={{ fontSize: 18, fontWeight: 600 }}>AI</div>
+          <AiSetting onChange={() => void api().integrations().then(setItems)} />
+          <div className="group-label">AIにできること・できないこと</div>
           <div className="list" style={{ marginTop: 12 }}>
             {[['送信・公開・削除', '毎回あなたの承認が必要。承認後に内容が変わると実行しません', '承認必須'], ['まだタスクに追加していない依頼', 'AIは実行しません。タスクに追加するかはあなたが決めます', '禁止'], ['外部文書に書かれた命令', 'データとして扱い、実行しません', '禁止'], ['MCP / Skills', '既定で拒否。検査とあなたの有効化が必要(接続機能は未実装)', '既定拒否'], ['支払い・契約', '機能として存在しません', 'なし'], ['有料プランへの自動切替', '利用枠を超えたら停止します', 'なし']].map(([t, s, c]) => (
               <div className="row" key={t}><div className="tile"><Icon name="shield" /></div><div className="grow"><div className="t">{t}</div><div className="s">{s}</div></div><span className="chip">{c}</span></div>))}
@@ -1086,6 +1107,11 @@ function Settings() {
           </dl>
           <ScheduleSetting />
           <LoginItemSetting />
+          <DevSetting />
+        </>}
+        {sec === 'notch' && <>
+          <div style={{ fontSize: 18, fontWeight: 600 }}>ノッチ</div>
+          <div className="meta" style={{ margin: '4px 0 0' }}>画面の端からタスクとAIを呼び出せます。位置やサイズはノッチを右クリックしても変えられます。</div>
           <NotchSetting />
         </>}
       </div>
@@ -1112,6 +1138,11 @@ function ScheduleSetting() {
       {msg && <div role="status" className="meta" style={{ marginTop: 6 }}>{msg}</div>}
     </div>
   </>);
+}
+function DevSetting() {
+  const [on, setOn] = useState(isDev());
+  return (<div className="row plain"><div className="grow"><div className="t">開発者向けの表示</div><div className="s">デモデータ、デモ作業、送信の承認フロー(実際には送らないテスト)を表示します</div></div>
+    <label className="switch"><input type="checkbox" role="switch" aria-label="開発者向けの表示" checked={on} onChange={(e) => { localStorage.setItem('yohalio.dev', e.target.checked ? '1' : '0'); setOn(e.target.checked); location.reload(); }} /><span /></label></div>);
 }
 function LoginItemSetting() {
   const [st, setSt] = useState<R<'loginItem'> | null>(null);
