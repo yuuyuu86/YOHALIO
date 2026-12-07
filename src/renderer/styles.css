@@ -548,3 +548,23 @@ code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--h
 button.link { background: none; border: 0; padding: 0; color: var(--info); cursor: pointer; font: inherit; text-decoration: underline; }
 .tasks-filter { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .tasks-filter .tabs { margin-bottom: 0; }
+
+/* Today: first doable row stands out; rows open the detail */
+.row.plain.next { background: var(--hover); border-radius: 10px; padding-left: 10px; padding-right: 6px; border-bottom-color: transparent; }
+.row.plain.next .t { font-weight: 700; font-size: 15px; }
+.grow.opener { cursor: pointer; }
+.grow.opener:hover .t { text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.later-fold { margin: 6px 0 4px; padding: 8px 0 0; border-top: 1px dashed var(--border); }
+.later-fold > .link { font-size: 13px; color: var(--secondary); margin: 6px 0 0 2px; }
+
+/* Inbox: actions and checkboxes appear on hover / while selecting */
+.inbox-list .pick { position: relative; display: grid; place-items: center; flex: none; }
+.inbox-list .pick .rowcheck { position: absolute; inset: 0; margin: auto; opacity: 0; z-index: 1; }
+.inbox-list .row:hover .pick .rowcheck, .inbox-list.selecting .pick .rowcheck, .inbox-list .pick .rowcheck:focus-visible { opacity: 1; }
+.inbox-list .row:hover .pick .tile, .inbox-list.selecting .pick .tile { opacity: 0; }
+.inbox-list .row-acts { display: flex; gap: 6px; opacity: 0; transition: opacity .12s; }
+.inbox-list .row:hover .row-acts, .inbox-list .row:focus-within .row-acts { opacity: 1; }
+@media (hover: none) { .inbox-list .row-acts { opacity: 1; } }
+.hist-toggle { display: block; margin: 12px 0 0 4px; font-size: 13px; color: var(--secondary); }
+.detail-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.source-quote { border-left: 2px solid var(--border); padding: 4px 10px; white-space: pre-wrap; max-height: 120px; overflow: auto; }

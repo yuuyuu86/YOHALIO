@@ -20,6 +20,7 @@ const clickLabel = (label) => ev(`(()=>{const b=document.querySelector('[aria-la
 const type = (selector, value) => ev(`(()=>{const i=document.querySelector(${JSON.stringify(selector)});const p=i.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(i,${JSON.stringify(value)});i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
 const submit = (selector) => ev(`document.querySelector(${JSON.stringify(selector)}).closest('form').requestSubmit()`);
 const text = () => ev('document.body.innerText');
+const openTask = (title) => ev(`(()=>{const o=[...document.querySelectorAll('main .opener')].find(e=>e.querySelector('.t')?.textContent===${JSON.stringify(title)});if(o){o.click();return true}return false})()`);
 const until = async (expr, ms = 5000) => { for (let t = 0; t < ms; t += 250) { if (await ev(expr)) return true; await sleep(250); } return false; };
 const nav = async (s) => { await ev(`[...document.querySelectorAll('nav.side .nav')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(s)})).click()`); await sleep(350); };
 let failed = 0; const check = (n, c) => { console.log(c ? 'PASS' : 'FAIL', n); if (!c) failed++; };
@@ -44,15 +45,13 @@ try {
   check('candidate appears in Inbox', (await text()).includes('明日までに比較資料を作ってください'));
   await type('input[aria-label="依頼の本文"]', '資料ありがとう！'); await submit('input[aria-label="依頼の本文"]'); await sleep(500);
   check('thanks message is not turned into a task', (await text()).includes('依頼ではないため無視しました'));
-  await click('確認待ち'); await sleep(300);
   await shot('02_inbox');
-  await ev(`document.querySelector('.list .row button[aria-label$="のメニュー"]').click()`); await sleep(300);
-  check('row menu is not clipped by the list', await ev(`(()=>{const m=document.querySelector('.menu');if(!m)return false;const r=m.getBoundingClientRect();const el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!el && m.contains(el)})()`));
-  await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(200);
+  check('row actions are in the row (shown on hover), no extra menu', await ev(`!!document.querySelector('.inbox-list .row .row-acts') && !document.querySelector('.inbox-list .row button[aria-label$="のメニュー"]')`));
   await click('タスクに追加'); await sleep(600);
-  check('accepted candidate leaves the pending tab', !(await text()).includes('明日までに比較資料を作ってください'));
+  check('accepted candidate leaves the pending list', !(await ev(`[...document.querySelectorAll('.inbox-list .row')].some(r=>r.textContent.includes('明日までに比較資料を作ってください'))`)));
   for (const m of ['金曜までに議事録をまとめてください。', '来週までに見積もりを作ってください。']) { await type('input[aria-label="依頼の本文"]', m); await submit('input[aria-label="依頼の本文"]'); await sleep(500); }
-  await click('確認待ち'); await sleep(300);
+  await ev(`document.querySelector('.inbox-list .rowcheck').click()`); await sleep(200);
+  check('bulk bar appears only after picking one', (await text()).includes('1件を選択中'));
   await clickLabel('すべて選択'); await sleep(200);
   check('select all marks every candidate', (await text()).includes('2件を選択中'));
   await click('2件をタスクに追加'); await sleep(800);
@@ -78,15 +77,16 @@ try {
   await type('input[aria-label="タスクを追加"]', '手動タスク'); await submit('input[aria-label="タスクを追加"]'); await sleep(500);
   check('manual task added', (await text()).includes('手動タスク'));
   check('plan does not place work in the past', await ev(`(()=>{const n=new Date();const m=n.getHours()*60+n.getMinutes();return [...document.querySelectorAll('.timeline .tblock:not(.fixed):not(.protected) small')].every(s=>{const [h,mm]=s.textContent.split(' – ')[0].split(':').map(Number);return h*60+mm>=m-15})})()`));
-  await click('作業を開始'); await sleep(500);
+  check('first row of 今日やる is highlighted (no separate UP NEXT card)', await ev(`!!document.querySelector('main .row.plain.next') && !document.body.innerText.includes('UP NEXT')`));
+  await click('開始'); await sleep(500);
   check('start marks task in progress', (await text()).includes('作業中'));
   await clickLabel('手動タスク のメニュー'); await sleep(200); await click('削除'); await sleep(500);
   check('delete shows undo toast', (await text()).includes('元に戻す'));
   await click('元に戻す', 'document.querySelector(".toast")'); await sleep(600);
   check('undo restored task', (await text()).includes('手動タスク'));
-  await clickLabel('手動タスク のメニュー'); await sleep(200); await click('編集'); await sleep(300);
+  await openTask('手動タスク'); await sleep(300);
   await type('.modal input[type=date]', '2026-12-20'); await submit('.modal input[type=date]'); await sleep(500);
-  await clickLabel('手動タスク のメニュー'); await sleep(200); await click('編集'); await sleep(300);
+  await openTask('手動タスク'); await sleep(300);
   await ev(`(()=>{const sel=[...document.querySelectorAll('.modal select')][0];const o=[...sel.options].find(o=>o.text==='学校の課題');sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await submit('.modal select'); await sleep(600);
   check('task moved to another project via editor', await ev(`[...document.querySelectorAll('.row.plain')].some(r=>r.textContent.includes('手動タスク')&&r.querySelector('.s').textContent.startsWith('学校の課題'))`));
@@ -95,11 +95,12 @@ try {
   await shot('01_today');
 
   // AI Agents: delegate, review, approval-gated send, demo job pause/resume
+  await nav('Tasks');
   await ev(`[...document.querySelectorAll('.row.plain')].find(r=>r.textContent.includes('チームへの進捗共有')).querySelector('.check').click()`); await sleep(150);
   check('completing row animates before removal', await ev(`!!document.querySelector('.row.completing')`));
   await sleep(1400);
   check('completed task leaves the list', !(await ev(`[...document.querySelectorAll('.row.plain')].some(r=>r.textContent.includes('チームへの進捗共有'))`)));
-  await clickLabel('手動タスク のメニュー'); await sleep(200); await click('AIに下書きを依頼'); await sleep(800);
+  await openTask('手動タスク'); await sleep(300); await click('AIに下書きを依頼', 'document.querySelector(".modal")'); await sleep(800);
   check('delegation opens artifact in AI Agents', (await text()).includes('成果物') && (await text()).includes('デモ: モック処理です'));
   const blocked = await ev(`window.yohalio.executeSend({to:'a@example.test',body:'x'})`);
   check('un-approved send is denied', blocked.ok === false && blocked.error.code === 'APPROVAL_REQUIRED');
@@ -153,9 +154,9 @@ try {
   check('? opens shortcut help', (await text()).includes('キーボードショートカット'));
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(300);
   await nav('Today');
-  await ev(`(()=>{const t=[...document.querySelectorAll('.row.plain .t')].find(e=>e.textContent==='手動タスク');t.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))})()`); await sleep(200);
-  await ev(`(()=>{const i=document.querySelector('input[aria-label="手動タスク の名前"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'名前変更済み');i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))})()`); await sleep(600);
-  check('double-click rename works', (await text()).includes('名前変更済み'));
+  await openTask('手動タスク'); await sleep(300);
+  await type('.modal input[maxlength="200"]', '名前変更済み'); await submit('.modal input[maxlength="200"]'); await sleep(500);
+  check('rename from the task detail works', (await text()).includes('名前変更済み'));
   // accessibility audit on every screen
   const a11y = [];
   for (const sc of ['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']) {

@@ -261,7 +261,7 @@ export function App() {
       {rightAsDrawer && drawer && hasRight && <div className="drawer-scrim" onClick={() => setDrawer(false)} />}
 
       {evEdit && <EventEditor edit={evEdit} caps={caps} onClose={() => setEvEdit(null)} onDone={(msg) => { setEvEdit(null); setToast({ msg }); void refresh(); }} />}
-      {editing && <TaskEditor task={editing} projects={projects} onClose={() => setEditing(null)} act={act} />}
+      {editing && <TaskEditor task={tasks.find((x) => x.id === editing.id) ?? editing} projects={projects} onClose={() => setEditing(null)} act={act} a={taskActions} />}
       {help && <Modal title="キーボードショートカット" onClose={() => setHelp(false)}>
         <dl className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
           {[['⌘1 〜 ⌘7', '画面を切り替え'], ['⌘,', 'Settings'], ['⌘N', 'タスクを追加'], ['⌘K', '検索'], ['⌘Z', '元に戻す'], ['ダブルクリック', 'タスク名を変更'], ['Esc', '閉じる'], ['?', 'この一覧']].flatMap(([k, v]) => [<dt key={`k${k}`}><kbd className="kbd">{k}</kbd></dt>, <dd key={`v${k}`}>{v}</dd>])}
@@ -363,10 +363,10 @@ function EventEditor({ edit, caps, onClose, onDone }: { edit: EventEdit; caps: E
   );
 }
 
-function TaskEditor({ task, projects, onClose, act }: { task: TaskRow; projects: Project[]; onClose: () => void; act: Act }) {
+function TaskEditor({ task, projects, onClose, act, a }: { task: TaskRow; projects: Project[]; onClose: () => void; act: Act; a: TaskActs }) {
   const [f, setF] = useState({ title: task.title, min: String(task.estimated_minutes ?? ''), due: task.due_date ?? '', project: task.project_id ?? '' });
   return (
-    <Modal title="タスクを編集" onClose={onClose}>
+    <Modal title="タスクの詳細" onClose={onClose}>
       <form className="form" onSubmit={async (e) => {
         e.preventDefault();
         let version = task.version;
@@ -381,7 +381,18 @@ function TaskEditor({ task, projects, onClose, act }: { task: TaskRow; projects:
         <label className="field">プロジェクト<select value={f.project} onChange={(e) => setF({ ...f, project: e.target.value })}><option value="">なし</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label className="field">所要時間(分)<input type="number" min={1} max={1440} value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} /></label>
         <label className="field">期限<input type="date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /><span className="meta">あなたが指定した期限は「確定」として扱います</span></label>
-        <div className="actions"><button type="button" className="btn" onClick={onClose}>キャンセル</button><button type="submit" className="btn primary">保存</button></div>
+        {task.source_text && !task.source_text.startsWith(task.title) && <div className="meta source-quote">{task.source_text.slice(0, 400)}</div>}
+        {task.status !== 'completed' && <div className="detail-acts">
+          {isActive(task) && (isToday(task)
+            ? <button type="button" className="btn sm" onClick={() => a.today(task, false)}><Icon name="undo" size={13} />今日から外す</button>
+            : <button type="button" className="btn sm" onClick={() => a.today(task, true)}><Icon name="plus" size={13} />今日やる</button>)}
+          {!task.parent_id && <button type="button" className="btn sm" onClick={() => { a.prep(task); onClose(); }}><Icon name="sparkle" size={13} />下調べしてサブタスクに分ける</button>}
+          <button type="button" className="btn sm" onClick={() => { a.delegate(task); onClose(); }}><Icon name="sparkle" size={13} />AIに下書きを依頼</button>
+        </div>}
+        <div className="actions" style={{ justifyContent: 'space-between' }}>
+          <button type="button" className="btn danger" onClick={() => { a.remove(task); onClose(); }}><Icon name="trash" size={14} />削除</button>
+          <div style={{ display: 'flex', gap: 8 }}><button type="button" className="btn" onClick={onClose}>閉じる</button><button type="submit" className="btn primary">保存</button></div>
+        </div>
       </form>
     </Modal>
   );
@@ -398,11 +409,11 @@ function Subtasks({ parent, kids, parentToday, a, completing, complete }: { pare
     {kids.map((k) => (
       <div className={`row plain sub ${completing.has(k.id) ? 'completing' : ''}`} key={k.id}>
         <button className="check" aria-label={`${k.title} を完了`} onClick={() => complete(k)}><Icon name="check" size={12} /></button>
-        <div className="grow"><div className="t">{k.title}</div>
+        <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(k)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(k); }}><div className="t">{k.title}</div>
           {k.due_at && <div className="s"><span className={`due ${k.due_at < Date.now() ? 'bad' : k.due_at - Date.now() < 86_400_000 ? 'warn' : ''}`}>{dueShort(k.due_at)}</span></div>}</div>
         <span className="meta">{k.estimated_minutes ? `${k.estimated_minutes}分` : ''}</span>
         {!parentToday && (isToday(k) ? <button className="btn ghost sm" onClick={() => a.today(k, false)} title="今日から外す">今日</button> : <button className="btn sm" onClick={() => a.today(k, true)}>今日やる</button>)}
-        <Menu label={`${k.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(k) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(k) }]} />
+        <Menu label={`${k.title} のメニュー`} items={[{ label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(k) }]} />
       </div>))}
     {parent.prep_status === 'done' && parent.prep_note && <div className="prep meta"><Icon name="sparkle" size={13} />{parent.prep_note}</div>}
   </div>);
@@ -416,10 +427,8 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
   const later = top.filter((t) => !inToday(t));
   /** What can actually be worked on today: a broken-down task's subtasks, otherwise the task itself. */
   const doable = tasks.flatMap((t) => { const k = kidsOf(t.id); return k.length ? (isToday(t) ? k : k.filter(isToday)) : [t]; });
-  const [skip, setSkip] = useState(0);
   const [text, setText] = useState('');
   const [completing, setCompleting] = useState<Set<string>>(new Set());
-  const [renaming, setRenaming] = useState<string | null>(null);
   const completeAnimated = (t: TaskRow) => {
     if (completing.has(t.id)) return;
     setCompleting((c) => new Set(c).add(t.id));
@@ -427,7 +436,7 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
     setTimeout(async () => { await a.complete(t); setCompleting((c) => { const n = new Set(c); n.delete(t.id); return n; }); }, delay);
   };
   const order = [...doable].sort((x, y) => Number(y.status === 'in_progress') - Number(x.status === 'in_progress') || (y.priority ?? 50) - (x.priority ?? 50));
-  const next = order.length ? order[skip % order.length] : undefined;
+  const next = order[0];
   const total = doable.reduce((s, t) => s + (t.estimated_minutes ?? 0), 0);
   const aiItems = [...jobs.filter((j) => ['running', 'queued', 'paused'].includes(j.status)).map((j) => ({ k: 'job' as const, j })), ...runs.filter((r) => r.status === 'review').map((r) => ({ k: 'run' as const, r }))];
   const now = new Date();
@@ -440,67 +449,38 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
       <Icon name="sparkle" size={22} />
       <div>
         <div className="b-title">{plan.placed.length ? '今日の計画を準備しました' : '今日の計画はまだ空です'}</div>
-        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを、これからの空き時間に配置しました。` : tasks.length && now.getHours() * 60 + now.getMinutes() >= hoursOf(plan).DAY_END ? '今日の作業時間は終わりました。おつかれさまでした。' : '下の「あとでやる」から「今日やる」を選ぶか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
+        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを、これからの空き時間に配置しました。` : tasks.length && now.getHours() * 60 + now.getMinutes() >= hoursOf(plan).DAY_END ? '今日の作業時間は終わりました。おつかれさまでした。' : '期限の近いものから「今日やる」を選ぶか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
       </div>
     </div>
 
-    <div className="label-caps">UP NEXT</div>
-    {next ? (
-      <div className="card pad" style={{ display: 'flex', gap: 16 }}>
-        <div className="tile lg" style={{ color: next.project_color ?? undefined }} aria-hidden="true"><Icon name={next.project_name ? 'folder' : 'doc'} size={26} /></div>
-        <div className="grow" style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {next.project_name && <span className="chip">{next.project_name}</span>}
-            {next.status === 'in_progress' && <span className="chip info"><span className="bullet" />作業中</span>}
-            <span className="meta" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="clock" size={15} />{next.estimated_minutes ? `${next.estimated_minutes}分` : '所要時間未設定'}</span>
-          </div>
-          <div style={{ fontSize: 18, fontWeight: 700, margin: '6px 0 4px' }}>{next.title}</div>
-          <div className="meta">{[next.description ?? (next.source_text && !next.source_text.startsWith(next.title) ? next.source_text : null), deadline(next) ? `期限: ${deadline(next)}` : '期限は未設定です'].filter(Boolean).join('・')}</div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 14, alignItems: 'center' }}>
-            {next.status !== 'in_progress'
-              ? <button className="btn primary" onClick={() => act(api().startTask({ taskId: next.id, expectedVersion: next.version }), '作業を開始しました')}><Icon name="play" size={14} />作業を開始</button>
-              : <button className="btn primary" onClick={() => a.complete(next)}><Icon name="check" size={14} />完了にする</button>}
-            <button className="btn" onClick={() => setSkip(skip + 1)} disabled={order.length < 2}>別のタスク</button>
-            <Menu label={`${next.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(next) }, { label: 'AIに下書きを依頼', icon: 'sparkle', onClick: () => a.delegate(next) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(next) }]} />
-          </div>
-        </div>
-      </div>
-    ) : <div className="empty">いま取り組むタスクはありません。<div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12 }}><button className="btn" onClick={() => go('Inbox')}><Icon name="inbox" size={14} />Inboxを確認</button><button className="btn primary" onClick={() => document.getElementById('add-task')?.focus()}><Icon name="plus" size={14} />タスクを追加</button></div></div>}
-
     <div className="section">今日やる<span className="aside">{tasks.length}件・{dur(total)}</span></div>
-    {tasks.length === 0 ? <div className="empty">今日やるタスクはまだありません。下の「あとでやる」から選ぶか、入力欄から追加できます。</div> : (
+    {tasks.length === 0 ? <div className="empty">今日やるタスクはまだありません。<div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12 }}>{later.length > 0 && <button className="btn" onClick={() => go('Tasks')}><Icon name="check" size={14} />Tasksから選ぶ</button>}<button className="btn primary" onClick={() => document.getElementById('add-task')?.focus()}><Icon name="plus" size={14} />タスクを追加</button></div></div> : (
       <div>
-        {tasks.slice(0, 50).map((t) => (<Fragment key={t.id}>
-          <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} key={t.id}>
+        {tasks.slice(0, 50).map((t) => { const first = next && (next.id === t.id || next.parent_id === t.id); return (<Fragment key={t.id}>
+          <div className={`row plain ${first ? 'next' : ''} ${completing.has(t.id) ? 'completing' : ''}`}>
             <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
-            <div className="grow">
-              {renaming === t.id
-                ? <input className="text" autoFocus aria-label={`${t.title} の名前`} defaultValue={t.title} onKeyDown={async (e) => { if (e.key === 'Escape') setRenaming(null); if (e.key === 'Enter') { const v = e.currentTarget.value.trim(); setRenaming(null); if (v && v !== t.title) await act(api().updateTask({ taskId: t.id, expectedVersion: t.version, title: v }), '名前を変更しました'); } }} onBlur={() => setRenaming(null)} />
-                : <div className="t" onDoubleClick={() => setRenaming(t.id)} title="ダブルクリックで名前を変更">{t.title}</div>}
+            <div className="grow opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}>
+              <div className="t">{t.title}</div>
               <div className="s">{[t.project_name, t.status === 'in_progress' && '作業中'].filter(Boolean).join('・') || '個人'}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div>
             </div>
-            <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : '—'}</span>
-            <Menu label={`${t.title} のメニュー`} items={[{ label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '下調べしてサブタスクに分ける', icon: 'sparkle', onClick: () => a.prep(t) }, { label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: 'AIに下書きを依頼', icon: 'sparkle', onClick: () => a.delegate(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+            <span className="meta">{t.estimated_minutes && !kidsOf(t.id).length ? `${t.estimated_minutes}分` : ''}</span>
+            {first && next && next.id === t.id && t.status !== 'in_progress' && <button className="btn primary sm" onClick={() => act(api().startTask({ taskId: t.id, expectedVersion: t.version }), '作業を開始しました')}><Icon name="play" size={13} />開始</button>}
+            <Menu label={`${t.title} のメニュー`} items={[{ label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
           </div>
           <Subtasks parent={t} kids={kidsOf(t.id)} parentToday={isToday(t)} a={a} completing={completing} complete={completeAnimated} />
-          </Fragment>))}
-        {tasks.length > 50 && <p className="meta" style={{ padding: '10px 0' }}>ほか {tasks.length - 50} 件(表示は上位50件。検索で探せます)</p>}
+          </Fragment>); })}
+        {tasks.length > 50 && <p className="meta" style={{ padding: '10px 0' }}>ほか {tasks.length - 50} 件</p>}
       </div>)}
-
-    <div className="section">あとでやる<span className="aside">{later.length}件</span></div>
-    {later.length === 0 ? <div className="empty">ほかのタスクはありません。Inboxで「タスクに追加」したものがここに並びます。</div> : (
-      <div>{later.slice(0, 50).map((t) => (<Fragment key={t.id}>
-        <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} key={t.id}>
-          <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
-          <div className="grow"><div className="t">{t.title}</div>
-            <div className="s">{t.project_name ?? '個人'}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div></div>
-          <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : '—'}</span>
-          <button className="btn" onClick={() => a.today(t, true)}><Icon name="plus" size={14} />今日やる</button>
-          <Menu label={`${t.title} のメニュー`} items={[{ label: '下調べしてサブタスクに分ける', icon: 'sparkle', onClick: () => a.prep(t) }, { label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
-        </div>
-        <Subtasks parent={t} kids={kidsOf(t.id)} parentToday={false} a={a} completing={completing} complete={completeAnimated} />
-        </Fragment>))}
-        {later.length > 50 && <p className="meta" style={{ padding: '10px 0' }}>ほか {later.length - 50} 件</p>}</div>)}
+    {later.length > 0 && (() => {
+      const soon = later.filter((t) => dueInfo(t)).sort((x, y) => (x.due_at ?? Date.parse(x.due_date ?? '9999')) - (y.due_at ?? Date.parse(y.due_date ?? '9999'))).slice(0, 3);
+      return (<div className="later-fold">
+        {soon.map((t) => (<div className="row plain sub" key={t.id}>
+          <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t">{t.title}</div><div className="s"><span className={`due ${dueInfo(t)!.tone}`}>{dueInfo(t)!.text}</span></div></div>
+          <button className="btn sm" onClick={() => a.today(t, true)}><Icon name="plus" size={13} />今日やる</button>
+        </div>))}
+        <button className="link" onClick={() => go('Tasks')}>{soon.length ? 'ほかの' : ''}あとでやる {later.length - soon.length}件を Tasks で見る</button>
+      </div>);
+    })()}
 
     <div className="section"><Icon name="sparkle" size={16} />AIが担当している作業 <Demo /></div>
     {aiItems.length === 0 ? <div className="empty">AIが担当中の作業はありません。</div> : (
@@ -623,11 +603,11 @@ function TasksScreen({ tasks, projects, a }: { tasks: TaskRow[]; projects: Proje
         return (<Fragment key={t.id}>
           <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`}>
             <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => complete(t)}><Icon name="check" size={13} /></button>
-            <div className="grow"><div className="t">{t.title}</div>
+            <div className="grow opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t">{t.title}</div>
               <div className="s">{[t.project_name ?? '個人', (open.length + done.length) ? `サブタスク ${done.length}/${open.length + done.length}` : null, t.status === 'in_progress' ? '作業中' : null].filter(Boolean).join('・')}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div></div>
             <span className="meta">{t.estimated_minutes && !open.length ? `${t.estimated_minutes}分` : ''}</span>
             {t.status !== 'completed' && (isToday(t) ? <button className="btn ghost sm" onClick={() => a.today(t, false)} title="今日から外す">今日</button> : <button className="btn sm" onClick={() => a.today(t, true)}>今日やる</button>)}
-            <Menu label={`${t.title} のメニュー`} items={[{ label: '下調べしてサブタスクに分ける', icon: 'sparkle', onClick: () => a.prep(t) }, { label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+            <Menu label={`${t.title} のメニュー`} items={[{ label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
           </div>
           <Subtasks parent={t} kids={view === 'done' ? done : open} parentToday={isToday(t)} a={a} completing={completing} complete={complete} />
         </Fragment>);
@@ -650,7 +630,7 @@ function ProviderTile({ p }: { p: string }) {
   return <div className="tile provider" style={{ color: v.fg, background: v.bg }} title={v.name} aria-label={v.name}><Icon name={v.icon} /></div>;
 }
 function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: TaskRow[]; act: Act }) {
-  const [tab, setTab] = useState<'pending' | 'done' | 'all'>('pending');
+  const [hist, setHist] = useState(false);
   const [text, setText] = useState('');
   const [recipient, setRecipient] = useState<Recipient>('self');
   const [last, setLast] = useState<string>('');
@@ -680,41 +660,38 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
       <Icon name="sparkle" size={22} />
       <div><div className="b-title">{inbox.length}件のメッセージを整理しました</div><div className="b-text">{candidates.length ? `${candidates.length}件の確認が必要です。` : '確認が必要なものはありません。'}依頼かどうかの判定はこのMacの中で行い、タスクに追加しても、Todayで「今日やる」を選ぶまで予定には入りません。</div></div>
     </div>
-    <div className="tabs" role="tablist">
-      <button role="tab" className="tab" aria-selected={tab === 'pending'} onClick={() => setTab('pending')}>確認待ち {candidates.length}</button>
-      <button role="tab" className="tab" aria-selected={tab === 'done'} onClick={() => setTab('done')}>処理済み {done.length}</button>
-      <button role="tab" className="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>すべて</button>
-    </div>
-    {tab === 'pending' && (candidates.length === 0 ? <div className="empty">確認待ちの依頼はありません。</div> : (
+    {candidates.length === 0 ? <div className="empty">確認待ちの依頼はありません。</div> : (
       <>
-      <div className="bulkbar">
-        <label className="selall"><input type="checkbox" aria-label="すべて選択" checked={picked.length === candidates.length} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && picked.length < candidates.length; }} onChange={(e) => setSel(e.target.checked ? new Set(candidates.map((c) => c.id)) : new Set())} /><span>{picked.length ? `${picked.length}件を選択中` : 'すべて選択'}</span></label>
-        {picked.length > 0 && <div className="bulk-actions">
+      {picked.length > 0 && <div className="bulkbar">
+        <label className="selall"><input type="checkbox" aria-label="すべて選択" checked={picked.length === candidates.length} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && picked.length < candidates.length; }} onChange={(e) => setSel(e.target.checked ? new Set(candidates.map((c) => c.id)) : new Set())} /><span>{picked.length}件を選択中</span></label>
+        <div className="bulk-actions">
           <button className="btn" onClick={() => void bulk('decline')}><Icon name="close" size={14} />見送る</button>
           <button className="btn primary" onClick={() => void bulk('accept')}><Icon name="check" size={14} />{picked.length}件をタスクに追加</button>
-        </div>}
-      </div>
-      <div className="list">{candidates.map((t) => (
+        </div>
+      </div>}
+      <div className={`list inbox-list ${picked.length ? 'selecting' : ''}`}>{candidates.map((t) => (
         <div className={`row ${sel.has(t.id) ? 'selected' : ''}`} key={t.id}>
-          <input type="checkbox" className="rowcheck" aria-label={`${t.title} を選択`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} />
-          <ProviderTile p={providerOf(t)} />
+          <span className="pick"><input type="checkbox" className="rowcheck" aria-label={`${t.title} を選択`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /><ProviderTile p={providerOf(t)} /></span>
           <div className="grow"><div className="t">{t.title}</div><div className="s">{PROVIDERS[providerOf(t)].name}・期限 {deadline(t) ?? '未定'}</div></div>
-          <button className="btn primary" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは Today で選べます')}>タスクに追加<Icon name="arrowRight" size={14} /></button>
-          <Menu label={`${t.title} のメニュー`} items={[{ label: '見送る', icon: 'close', onClick: () => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true) }]} />
-        </div>))}</div></>))}
-    {tab !== 'pending' && ((tab === 'done' ? done : inbox).length === 0 ? <div className="empty">まだありません。</div> : (
-      <div className="list">{(tab === 'done' ? done : inbox).map((i) => (
+          <div className="row-acts">
+            <button className="btn sm" title="見送る" onClick={() => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true)}><Icon name="close" size={13} />見送る</button>
+            <button className="btn primary sm" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは Today で選べます')}><Icon name="check" size={13} />タスクに追加</button>
+          </div>
+        </div>))}</div></>)}
+    {done.length > 0 && <button className="link hist-toggle" onClick={() => setHist(!hist)}>{hist ? '処理済みを隠す' : `処理済み ${done.length}件を見る`}</button>}
+    {hist && (
+      <div className="list" style={{ marginTop: 8 }}>{done.map((i) => (
         <div className="row" key={i.sourceId}>
           <ProviderTile p={providerOf(i)} />
           <div className="grow"><div className="t">{i.content.split('\n')[0]}</div><div className="s">{PROVIDERS[providerOf(i)].name}・{when(i.syncedAt)}</div></div>
-          <span className={`chip ${resultOf(i) === 'タスク化済み' ? 'ok' : resultOf(i) === '確認待ち' ? 'info' : ''}`}>{resultOf(i)}</span>
-        </div>))}</div>))}
+          <span className={`chip ${resultOf(i) === 'タスク化済み' ? 'ok' : ''}`}>{resultOf(i)}</span>
+        </div>))}</div>)}
 
     <div className="composer">
       <form onSubmit={async (e) => {
         e.preventDefault(); if (!text.trim()) return;
         const r = await act(api().ingest({ externalId: `syn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, text: text.trim(), recipient }));
-        if (r.ok) { setText(''); setLast(LABEL[r.data.extraction.label] ?? ''); setTab(r.data.extraction.label === 'candidate' ? 'pending' : 'done'); }
+        if (r.ok) { setText(''); setLast(LABEL[r.data.extraction.label] ?? ''); if (r.data.extraction.label !== 'candidate') setHist(true); }
       }}>
         <Icon name="sparkle" size={18} />
         <input ref={composer} aria-label="依頼の本文" placeholder="依頼の文章を貼り付けて取り込む" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} />
@@ -762,7 +739,7 @@ function Projects({ projects, tasks, act, a, refresh }: { projects: Project[]; t
             {ptasks.map((t) => (
               <div className="row plain" key={t.id} style={{ background: 'transparent', minHeight: 44 }}>
                 <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed' || t.status === 'detected'} onClick={() => a.complete(t)}><Icon name="check" size={13} /></button>
-                <div className="grow"><div className="t" style={{ fontWeight: 500 }}>{t.title}</div></div>
+                <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t" style={{ fontWeight: 500 }}>{t.title}</div></div>
                 <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : ''}</span>
                 {isActive(t) && (isToday(t) ? <span className="chip info">今日</span> : <button className="btn" onClick={() => a.today(t, true)}>今日やる</button>)}
               </div>))}
