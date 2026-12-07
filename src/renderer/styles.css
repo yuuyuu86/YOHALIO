@@ -523,8 +523,14 @@ code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--h
 
 /* Inbox multi-select */
 .bulkbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 4px 4px 8px; }
-.bulkbar .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary); cursor: pointer; }
+.bulkbar .selall { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary); cursor: pointer; }
 .bulk-actions { display: flex; gap: 8px; animation: fade-in .15s ease; }
 .rowcheck, .bulkbar input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--text); cursor: pointer; flex: none; }
 .row.selected { background: var(--hover); }
 @keyframes fade-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+.bulkbar .selall span { white-space: nowrap; }
+.rowcheck, .bulkbar input[type=checkbox] { appearance: none; -webkit-appearance: none; margin: 0; border: 1.5px solid var(--secondary); border-radius: 4px; background: transparent; display: inline-grid; place-content: center; transition: background .12s, border-color .12s; }
+.rowcheck:checked, .bulkbar input[type=checkbox]:checked, .bulkbar input[type=checkbox]:indeterminate { background: var(--text); border-color: var(--text); }
+.rowcheck:checked::after, .bulkbar input[type=checkbox]:checked::after { content: ''; width: 8px; height: 4px; border: solid var(--bg); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.bulkbar input[type=checkbox]:indeterminate::after { content: ''; width: 8px; height: 2px; background: var(--bg); }
+.rowcheck:focus-visible, .bulkbar input[type=checkbox]:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }

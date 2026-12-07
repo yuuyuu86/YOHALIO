@@ -591,7 +591,7 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
     {tab === 'pending' && (candidates.length === 0 ? <div className="empty">確認待ちの依頼はありません。</div> : (
       <>
       <div className="bulkbar">
-        <label className="check"><input type="checkbox" aria-label="すべて選択" checked={picked.length === candidates.length} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && picked.length < candidates.length; }} onChange={(e) => setSel(e.target.checked ? new Set(candidates.map((c) => c.id)) : new Set())} /><span>{picked.length ? `${picked.length}件を選択中` : 'すべて選択'}</span></label>
+        <label className="selall"><input type="checkbox" aria-label="すべて選択" checked={picked.length === candidates.length} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && picked.length < candidates.length; }} onChange={(e) => setSel(e.target.checked ? new Set(candidates.map((c) => c.id)) : new Set())} /><span>{picked.length ? `${picked.length}件を選択中` : 'すべて選択'}</span></label>
         {picked.length > 0 && <div className="bulk-actions">
           <button className="btn" onClick={() => void bulk('decline')}><Icon name="close" size={14} />見送る</button>
           <button className="btn primary" onClick={() => void bulk('accept')}><Icon name="check" size={14} />{picked.length}件を予定に入れる</button>
