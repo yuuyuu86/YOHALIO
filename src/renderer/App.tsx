@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_SCHEDULE, type IntegrationStatus, type PlanView, type Recipient, type Result, type Schedule, type TaskRow, type YohalioApi } from '../shared/api';
 import { createPortal } from 'react-dom';
+import { useCalDrag } from './calDrag';
 import { Icon } from './icons';
 
 type Screen = 'Today' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings';
@@ -21,7 +22,7 @@ const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 const eventsOn = (plan: PlanView, day: Date) => {
   const d0 = new Date(day); d0.setHours(0, 0, 0, 0); const t0 = d0.getTime();
   return (plan.events ?? []).filter((e) => e.endAt > t0 && e.startAt < t0 + 86_400_000)
-    .map((e) => ({ eventId: e.eventId, title: e.title, start: Math.max(0, Math.round((e.startAt - t0) / 60000)), end: Math.min(1440, Math.round((e.endAt - t0) / 60000)) }));
+    .map((e) => ({ eventId: e.eventId, title: e.title, startAt: e.startAt, endAt: e.endAt, start: Math.max(0, Math.round((e.startAt - t0) / 60000)), end: Math.min(1440, Math.round((e.endAt - t0) / 60000)) }));
 };
 const todayEvents = (plan: PlanView) => eventsOn(plan, new Date());
 /** Working hours come with the plan (Settings › 一般). */
@@ -130,12 +131,19 @@ export function App() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState<{ msg: string; undo?: boolean } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; undo?: boolean; onUndo?: () => void } | null>(null);
   const [boot, setBoot] = useState<'loading' | 'ready' | 'error'>('loading');
   const [selected, setSelected] = useState<{ kind: 'run' | 'job'; id: string } | null>(null);
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const [help, setHelp] = useState(false);
   const [evEdit, setEvEdit] = useState<EventEdit | null>(null);
+  /** Drag-moved / resized event: write to Google, then offer an undo that writes the old time back. */
+  const moveEvent = async (eventId: string, title: string, startAt: number, endAt: number, prevStart: number, prevEnd: number) => {
+    const r = await api().calEventUpdate({ eventId, title, startAt, endAt, notify: false });
+    if (!r.ok) { setError(r.error.message); return; }
+    await refresh();
+    setToast({ msg: `「${title}」を ${hhmm(startAt)}–${hhmm(endAt)} に変更しました`, onUndo: () => void api().calEventUpdate({ eventId, title, startAt: prevStart, endAt: prevEnd, notify: false }).then(async (b) => { if (!b.ok) setError(b.error.message); else { await refresh(); setToast({ msg: '元に戻しました' }); } }) });
+  };
   const [caps, setCaps] = useState<{ create: boolean; patch: boolean; delete: boolean } | null>(null);
   useEffect(() => { const f = () => void api().gasPrefs().then((g) => setCaps(g.prefs.calendar && g.status.caps ? g.status.caps : null)); f(); return window.yohalioEvents.on((e) => { if (e.type === 'synced') f(); }); }, []);
   const [sideW, setSideW] = useStoredNumber('yohalio.sideW', 220);
@@ -181,7 +189,7 @@ export function App() {
   const candidates = tasks.filter((t) => t.status === 'detected');
   const active = tasks.filter(isActive);
   const delegate = async (t: TaskRow) => {
-    const r = await act(api().delegate({ taskId: t.id, instruction: `${t.title} の下書きを作成する` }), 'AIに下書きを依頼しました(モック)');
+    const r = await act(api().delegate({ taskId: t.id, instruction: `${t.title} の下書きを作成する` }), 'AIに下書きを依頼しました');
     if (r.ok) { setSelected({ kind: 'run', id: r.data.runId }); go('AI Agents'); }
   };
   const taskActions = { complete: (t: TaskRow) => act(api().complete({ taskId: t.id, expectedVersion: t.version }), `「${t.title}」を完了しました`, true),
@@ -230,7 +238,7 @@ export function App() {
         {screen === 'Today' && <Today go={go} tasks={active} plan={plan} runs={runs} jobs={jobs} a={taskActions} act={act} openRun={(k, id) => { setSelected({ kind: k, id }); go('AI Agents'); }} />}
         {screen === 'Inbox' && <Inbox inbox={inbox} candidates={candidates} act={act} />}
         {screen === 'Projects' && <Projects projects={projects} tasks={tasks} act={act} a={taskActions} refresh={refresh} />}
-        {screen === 'Calendar' && <CalendarScreen plan={plan} caps={caps} onEdit={setEvEdit} />}
+        {screen === 'Calendar' && <CalendarScreen plan={plan} caps={caps} onEdit={setEvEdit} onMove={moveEvent} />}
         {screen === 'AI Agents' && <Agents runs={runs} jobs={jobs} tasks={active} selected={selected} setSelected={setSelected} act={act} refresh={refresh} />}
         {screen === 'Memory' && <MemoryScreen setError={setError} />}
         {screen === 'Settings' && <Settings />}
@@ -239,7 +247,7 @@ export function App() {
 
       {hasRight && <aside id="right-pane" className={rightCls} aria-label={RIGHT_LABEL[screen]} style={rightAsDrawer ? { width: Math.min(rightW, winW - 80) } : undefined}>
         {!rightAsDrawer && <Resizer side="right" value={rightEff} min={260} max={Math.max(260, Math.min(560, winW - sideEff - 480))} onChange={setRightW} onReset={() => setRightW(340)} label="右パネルの幅" />}
-        {(screen === 'Today' || screen === 'Inbox' || screen === 'Projects') && <DayPane plan={plan} projects={screen === 'Projects' ? projects : undefined} caps={caps} onEdit={setEvEdit} />}
+        {(screen === 'Today' || screen === 'Inbox' || screen === 'Projects') && <DayPane plan={plan} projects={screen === 'Projects' ? projects : undefined} caps={caps} onEdit={setEvEdit} onMove={moveEvent} />}
         {screen === 'Calendar' && <PlanningPane plan={plan} />}
         {screen === 'AI Agents' && <AgentDetail sel={selected} runs={runs} jobs={jobs} act={act} />}
         {screen === 'Memory' && <div id="memory-detail" />}
@@ -254,7 +262,7 @@ export function App() {
         </dl>
         <div className="actions"><button className="btn primary" onClick={() => setHelp(false)}>閉じる</button></div>
       </Modal>}
-      {toast && <div className="toast" role="status">{toast.msg}{toast.undo && <button onClick={async () => { setToast(null); await act(api().undo(), '元に戻しました'); }}>元に戻す</button>}</div>}
+      {toast && <div className="toast" role="status">{toast.msg}{toast.onUndo && <button onClick={() => { const f = toast.onUndo!; setToast(null); f(); }}>元に戻す</button>}{toast.undo && <button onClick={async () => { setToast(null); await act(api().undo(), '元に戻しました'); }}>元に戻す</button>}</div>}
     </div>
   );
 }
@@ -282,7 +290,8 @@ function Search({ onOpen }: { onOpen: (kind: 'task' | 'source') => void }) {
 }
 
 type EditCaps = { create: boolean; patch: boolean; delete: boolean } | null;
-type EventEdit = { mode: 'edit'; eventId: string } | { mode: 'new'; startAt: number };
+type EventEdit = { mode: 'edit'; eventId: string } | { mode: 'new'; startAt: number; endAt?: number };
+type MoveFn = (eventId: string, title: string, startAt: number, endAt: number, prevStart: number, prevEnd: number) => Promise<void>;
 /** Next half hour from now, for a new event. */
 const nextSlot = () => { const d = new Date(); d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0); return d.getTime(); };
 const ymd = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -291,7 +300,7 @@ const at = (date: string, time: string) => { const [y, m, d] = date.split('-').m
 
 /** Edit / add / delete a Google Calendar event. Writes go straight to Google via the user's GasAPI. */
 function EventEditor({ edit, caps, onClose, onDone }: { edit: EventEdit; caps: EditCaps; onClose: () => void; onDone: (msg: string) => void }) {
-  const [f, setF] = useState<{ title: string; date: string; start: string; end: string } | null>(edit.mode === 'new' ? { title: '', date: ymd(edit.startAt), start: hhmm(edit.startAt), end: hhmm(edit.startAt + 3_600_000) } : null);
+  const [f, setF] = useState<{ title: string; date: string; start: string; end: string } | null>(edit.mode === 'new' ? { title: '', date: ymd(edit.startAt), start: hhmm(edit.startAt), end: hhmm(edit.endAt ?? edit.startAt + 3_600_000) } : null);
   const [info, setInfo] = useState<{ attendees: number; recurring: boolean } | null>(null);
   const [notify, setNotify] = useState(true);
   const [err, setErr] = useState('');
@@ -417,7 +426,7 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
               ? <button className="btn primary" onClick={() => act(api().startTask({ taskId: next.id, expectedVersion: next.version }), '作業を開始しました')}><Icon name="play" size={14} />作業を開始</button>
               : <button className="btn primary" onClick={() => a.complete(next)}><Icon name="check" size={14} />完了にする</button>}
             <button className="btn" onClick={() => setSkip(skip + 1)} disabled={order.length < 2}>別のタスク</button>
-            <Menu label={`${next.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(next) }, { label: 'AIに下書きを依頼(モック)', icon: 'sparkle', onClick: () => a.delegate(next) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(next) }]} />
+            <Menu label={`${next.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(next) }, { label: 'AIに下書きを依頼', icon: 'sparkle', onClick: () => a.delegate(next) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(next) }]} />
           </div>
         </div>
       </div>
@@ -436,7 +445,7 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
               <div className="s">{[t.project_name, t.status === 'in_progress' && '作業中'].filter(Boolean).join('・') || '個人'}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div>
             </div>
             <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : '—'}</span>
-            <Menu label={`${t.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: 'AIに下書きを依頼(モック)', icon: 'sparkle', onClick: () => a.delegate(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+            <Menu label={`${t.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: 'AIに下書きを依頼', icon: 'sparkle', onClick: () => a.delegate(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
           </div>))}
         {tasks.length > 50 && <p className="meta" style={{ padding: '10px 0' }}>ほか {tasks.length - 50} 件(表示は上位50件。検索で探せます)</p>}
       </div>)}
@@ -466,7 +475,7 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
 }
 
 /* ---------------- Right pane: day timeline ---------------- */
-function DayPane({ plan, projects, caps, onEdit }: { plan: PlanView; projects?: Project[]; caps: EditCaps; onEdit: (e: EventEdit) => void }) {
+function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; projects?: Project[]; caps: EditCaps; onEdit: (e: EventEdit) => void; onMove: MoveFn }) {
   const { DAY_START, DAY_END, WORK_LIMIT, PROTECTED, hasBreak } = hoursOf(plan);
   const now = new Date();
   const hours = Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => DAY_START / 60 + i);
@@ -474,22 +483,29 @@ function DayPane({ plan, projects, caps, onEdit }: { plan: PlanView; projects?: 
   const blocks = [
     ...(hasBreak ? [{ ...PROTECTED, kind: 'protected', key: 'protected' }] : []),
     ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end), title: p.title, kind: 'work', key: p.taskId })),
-    ...todayEvents(plan).map((e, i) => ({ ...e, kind: 'fixed', key: `ev${i}` })),
   ].filter((b) => b.end > DAY_START && b.start < DAY_END).map((b) => ({ ...b, start: Math.max(b.start, DAY_START), end: Math.min(b.end, DAY_END) }));
   const [nowMin, setNowMin] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
   useEffect(() => { const t = setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 60_000); return () => clearInterval(t); }, []);
+  const days = [now];
+  const cal = useCalDrag({ days, dayStart: DAY_START, dayEnd: DAY_END, pxPerHour: 48, canCreate: !!caps?.create, canPatch: !!caps?.patch,
+    onCreate: (s, e) => onEdit({ mode: 'new', startAt: s, endAt: e }), onOpen: (id) => onEdit({ mode: 'edit', eventId: id }), onChange: onMove });
+  const evs = todayEvents(plan).filter((e) => e.end > DAY_START && e.start < DAY_END && !cal.hidden(e.eventId));
   const work = plan.placed.reduce((s, p) => s + toMin(p.end) - toMin(p.start), 0);
   const free = DAY_END - DAY_START - (hasBreak ? PROTECTED.end - PROTECTED.start : 0) - work;
   return (<>
     <div className="rp-head"><h2 className="title" style={{ fontSize: 24 }}>Calendar</h2>{caps?.create && <button className="btn" onClick={() => onEdit({ mode: 'new', startAt: nextSlot() })}><Icon name="plus" size={14} />予定</button>}</div>
     <div className="subtitle">{dayLabel(now)}</div>
-    <div className="timeline" style={{ height: (hours.length - 1) * 48 }}>
+    <div className={`timeline ${caps?.create ? 'creatable' : ''}`} style={{ height: (hours.length - 1) * 48 }} {...cal.colProps(0)}>
       {hours.map((h) => <div className="hour" key={h} style={h === hours[hours.length - 1] ? { height: 0 } : undefined}><span>{h}:00</span></div>)}
       {blocks.map((b) => (
-        <div key={b.key} className={`tblock ${b.kind} ${b.end - b.start < 45 ? 'short' : ''} ${'eventId' in b && caps?.patch ? 'editable' : ''}`} style={{ top: px(b.start) + 1, height: Math.max(px(b.end) - px(b.start) - 2, 20) }}
-          {...('eventId' in b && caps?.patch ? { role: 'button', tabIndex: 0, title: '予定を編集', onClick: () => onEdit({ mode: 'edit', eventId: (b as { eventId: string }).eventId }), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') onEdit({ mode: 'edit', eventId: (b as { eventId: string }).eventId }); } } : {})}>
+        <div key={b.key} className={`tblock ${b.kind} ${b.end - b.start < 45 ? 'short' : ''}`} style={{ top: px(b.start) + 1, height: Math.max(px(b.end) - px(b.start) - 2, 20) }}>
           <b>{b.title}</b><small>{hm(b.start)} – {hm(b.end)}</small>
         </div>))}
+      {evs.map((e) => { const s = Math.max(e.start, DAY_START), en = Math.min(e.end, DAY_END); return (
+        <div key={e.eventId} className={`tblock fixed ${en - s < 45 ? 'short' : ''} ${caps?.patch ? 'editable' : ''}`} style={{ top: px(s) + 1, height: Math.max(px(en) - px(s) - 2, 20) }} {...cal.eventProps(e, 0)}>
+          <b>{e.title}</b><small>{hm(s)} – {hm(en)}</small>{caps?.patch && <i {...cal.resizeProps(e, 0)} />}
+        </div>); })}
+      <Ghost cal={cal} day={0} px={px} gap={1} />
       {nowMin >= DAY_START && nowMin <= DAY_END && <div className="now-line" style={{ top: px(nowMin) }} aria-label={`現在 ${hm(nowMin)}`}><span>{hm(nowMin)}</span></div>}
     </div>
     {projects ? (
@@ -511,7 +527,27 @@ function DayPane({ plan, projects, caps, onEdit }: { plan: PlanView; projects?: 
   </>);
 }
 
+/** The block under the pointer while creating / moving / resizing, and while the change is being saved. */
+function Ghost({ cal, day, px, gap }: { cal: ReturnType<typeof useCalDrag>; day: number; px: (m: number) => number; gap: number }) {
+  const g = cal.drag && cal.drag.moved && cal.drag.kind === 'create' ? cal.drag : cal.floating;
+  if (!g || g.day !== day) return null;
+  return (<div className={`tblock fixed ghost ${g.kind === 'create' ? 'new' : ''} ${cal.drag ? '' : 'saving'}`} style={{ top: px(g.start) + gap, height: Math.max(px(g.end) - px(g.start) - gap * 2, 18) }}>
+    <b>{g.title || '(新しい予定)'}</b><small>{hm(g.start)} – {hm(g.end)}</small></div>);
+}
+
 /* ---------------- Inbox ---------------- */
+/** Where an item came from. Drawn with YOHALIO's own line icons in each service's color (not their logos). */
+const PROVIDERS: Record<string, { name: string; icon: string; fg: string; bg: string }> = {
+  gmail: { name: 'Gmail', icon: 'mail', fg: '#C5221F', bg: '#FCE8E6' },
+  classroom: { name: 'Classroom', icon: 'school', fg: '#137333', bg: '#E6F4EA' },
+  manual: { name: '手入力', icon: 'edit', fg: 'var(--secondary)', bg: 'var(--hover)' },
+};
+const providerOf = (x: { created_by?: string; provider?: string | null; integrationId?: string }) =>
+  x.created_by === 'classroom_sync' ? 'classroom' : (x.provider ?? x.integrationId) === 'int_gmail_gas' ? 'gmail' : 'manual';
+function ProviderTile({ p }: { p: string }) {
+  const v = PROVIDERS[p] ?? PROVIDERS.manual;
+  return <div className="tile provider" style={{ color: v.fg, background: v.bg }} title={v.name} aria-label={v.name}><Icon name={v.icon} /></div>;
+}
 function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: TaskRow[]; act: Act }) {
   const [tab, setTab] = useState<'pending' | 'done' | 'all'>('pending');
   const [text, setText] = useState('');
@@ -529,7 +565,7 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
     </div>
     <div className="banner">
       <Icon name="sparkle" size={22} />
-      <div><div className="b-title">{inbox.length}件の依頼を整理しました <Demo /></div><div className="b-text">{candidates.length}件の確認が必要です。抽出はルールベースのモックで、外部サービスには接続していません。</div></div>
+      <div><div className="b-title">{inbox.length}件のメッセージを整理しました</div><div className="b-text">{candidates.length ? `${candidates.length}件の確認が必要です。` : '確認が必要なものはありません。'}依頼かどうかの判定はこのMacの中で行い、受諾するまで予定には入りません。</div></div>
     </div>
     <div className="tabs" role="tablist">
       <button role="tab" className="tab" aria-selected={tab === 'pending'} onClick={() => setTab('pending')}>確認待ち {candidates.length}</button>
@@ -539,16 +575,16 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
     {tab === 'pending' && (candidates.length === 0 ? <div className="empty">確認待ちの依頼はありません。</div> : (
       <div className="list">{candidates.map((t) => (
         <div className="row" key={t.id}>
-          <div className="tile"><Icon name={t.created_by === 'classroom_sync' ? 'school' : 'message'} /></div>
-          <div className="grow"><div className="t">{t.title}</div><div className="s">{t.created_by === 'classroom_sync' ? 'Classroom(デモ)' : '合成メッセージ・自分宛て'}・期限 {deadline(t) ?? '未定'}・受諾は未確定</div></div>
+          <ProviderTile p={providerOf(t)} />
+          <div className="grow"><div className="t">{t.title}</div><div className="s">{PROVIDERS[providerOf(t)].name}・期限 {deadline(t) ?? '未定'}</div></div>
           <button className="btn primary" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), '受諾して予定に入れました')}>受諾<Icon name="arrowRight" size={14} /></button>
           <Menu label={`${t.title} のメニュー`} items={[{ label: '見送る', icon: 'close', onClick: () => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true) }]} />
         </div>))}</div>))}
     {tab !== 'pending' && ((tab === 'done' ? done : inbox).length === 0 ? <div className="empty">まだありません。</div> : (
       <div className="list">{(tab === 'done' ? done : inbox).map((i) => (
         <div className="row" key={i.sourceId}>
-          <div className="tile"><Icon name="message" /></div>
-          <div className="grow"><div className="t">{i.content}</div><div className="s">{when(i.syncedAt)}・合成データ</div></div>
+          <ProviderTile p={providerOf(i)} />
+          <div className="grow"><div className="t">{i.content.split('\n')[0]}</div><div className="s">{PROVIDERS[providerOf(i)].name}・{when(i.syncedAt)}</div></div>
           <span className={`chip ${resultOf(i) === 'タスク化済み' ? 'ok' : resultOf(i) === '確認待ち' ? 'info' : ''}`}>{resultOf(i)}</span>
         </div>))}</div>))}
 
@@ -559,7 +595,7 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
         if (r.ok) { setText(''); setLast(LABEL[r.data.extraction.label] ?? ''); setTab(r.data.extraction.label === 'candidate' ? 'pending' : 'done'); }
       }}>
         <Icon name="sparkle" size={18} />
-        <input ref={composer} aria-label="依頼の本文" placeholder="依頼を貼り付けて取り込む(合成データ)" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} />
+        <input ref={composer} aria-label="依頼の本文" placeholder="依頼の文章を貼り付けて取り込む" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} />
         <select className="text" style={{ width: 110 }} aria-label="宛先" value={recipient} onChange={(e) => setRecipient(e.target.value as Recipient)}><option value="self">自分宛て</option><option value="other">他の人宛て</option><option value="unknown">宛先不明</option></select>
         <button className="btn primary" type="submit">取り込む</button>
       </form>
@@ -628,6 +664,9 @@ function ClassroomDemo({ refresh }: { refresh: () => Promise<void> }) {
   const [items, setItems] = useState<R<'classroomList'>>([]);
   const load = useCallback(async () => setItems(await api().classroomList()), []);
   useEffect(() => { void load(); }, [load]);
+  const [real, setReal] = useState(false);
+  useEffect(() => { void api().gasPrefs().then((g) => setReal(g.configured && g.prefs.classroom)); }, []);
+  if (real) return null; // real Classroom assignments arrive in Inbox via GasAPI
   const SUB: Record<string, [string, string]> = { unknown: ['提出状態: 不明', ''], NEW: ['未提出(Classroom)', 'warn'], CREATED: ['作成済み', ''], TURNED_IN: ['提出済み(Classroom)', 'ok'], RETURNED: ['返却済み(Classroom)', 'info'], RECLAIMED_BY_STUDENT: ['取り消し済み', ''] };
   return (<>
     <div className="section"><Icon name="school" size={16} />学校の課題 <Demo /><span className="aside">
@@ -644,13 +683,16 @@ function ClassroomDemo({ refresh }: { refresh: () => Promise<void> }) {
 }
 
 /* ---------------- Calendar ---------------- */
-function CalendarScreen({ plan, caps, onEdit }: { plan: PlanView; caps: EditCaps; onEdit: (e: EventEdit) => void }) {
+function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: EditCaps; onEdit: (e: EventEdit) => void; onMove: MoveFn }) {
   const { DAY_START, DAY_END, PROTECTED, hasBreak } = hoursOf(plan);
   const today = new Date();
   const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; });
   const hours = Array.from({ length: (DAY_END - DAY_START) / 60 }, (_, i) => DAY_START / 60 + i);
   const px = (m: number) => ((m - DAY_START) / 60) * 52;
+  const cal = useCalDrag({ days, dayStart: DAY_START, dayEnd: DAY_END, pxPerHour: 52, canCreate: !!caps?.create, canPatch: !!caps?.patch,
+    onCreate: (s, e) => onEdit({ mode: 'new', startAt: s, endAt: e }), onOpen: (id) => onEdit({ mode: 'edit', eventId: id }), onChange: onMove });
+  const nowM = today.getHours() * 60 + today.getMinutes();
   return (<>
     <div className="head"><div><h1 className="title">Calendar</h1><div className="subtitle">{days[0].getMonth() + 1}月{days[0].getDate()}日 – {days[6].getMonth() + 1}月{days[6].getDate()}日</div></div><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{caps?.create && <button className="btn primary" onClick={() => onEdit({ mode: 'new', startAt: nextSlot() })}><Icon name="plus" size={14} />予定を追加</button>}<span className="chip">週</span></div></div>
     <div className="week" role="grid" aria-label="今週の予定">
@@ -659,17 +701,22 @@ function CalendarScreen({ plan, caps, onEdit }: { plan: PlanView; caps: EditCaps
       <div className="hours">{hours.map((h) => <div key={h}>{h}:00</div>)}</div>
       {days.map((d) => {
         const isToday = d.toDateString() === today.toDateString();
-        return (<div className="col" key={d.toDateString()}>
-          {hours.map((h) => <div className="slot" key={h} {...(caps?.create ? { onDoubleClick: () => { const x = new Date(d); x.setHours(h, 0, 0, 0); onEdit({ mode: 'new', startAt: x.getTime() }); }, title: 'ダブルクリックで予定を追加' } : {})} />)}
+        const di = days.indexOf(d);
+        return (<div className={`col ${caps?.create ? 'creatable' : ''}`} key={d.toDateString()} {...cal.colProps(di)}>
+          {hours.map((h) => <div className="slot" key={h} />)}
           {hasBreak && <div className="tblock protected" style={{ top: px(PROTECTED.start) + 2, height: px(PROTECTED.end) - px(PROTECTED.start) - 4 }}><b>{PROTECTED.title}</b></div>}
           
-          {eventsOn(plan, d).filter((e) => e.end > DAY_START && e.start < DAY_END).map((e, i) => <div key={`e${i}`} className={`tblock fixed ${caps?.patch ? 'editable' : ''}`} {...(caps?.patch ? { role: 'button', tabIndex: 0, title: '予定を編集', onClick: () => onEdit({ mode: 'edit', eventId: e.eventId }), onKeyDown: (k: React.KeyboardEvent) => { if (k.key === 'Enter') onEdit({ mode: 'edit', eventId: e.eventId }); } } : {})} style={{ top: px(Math.max(e.start, DAY_START)) + 2, height: Math.max(px(Math.min(e.end, DAY_END)) - px(Math.max(e.start, DAY_START)) - 4, 18) }}><b>{e.title}</b></div>)}
+          {eventsOn(plan, d).filter((e) => e.end > DAY_START && e.start < DAY_END && !cal.hidden(e.eventId)).map((e) => { const s = Math.max(e.start, DAY_START), en = Math.min(e.end, DAY_END); return (
+            <div key={e.eventId} className={`tblock fixed ${en - s < 45 ? 'short' : ''} ${caps?.patch ? 'editable' : ''}`} {...cal.eventProps(e, di)} style={{ top: px(s) + 2, height: Math.max(px(en) - px(s) - 4, 18) }}>
+              <b>{e.title}</b>{en - s >= 45 && <small>{hm(s)}–{hm(en)}</small>}{caps?.patch && <i {...cal.resizeProps(e, di)} />}</div>); })}
+          <Ghost cal={cal} day={di} px={px} gap={2} />
+          {isToday && nowM >= DAY_START && nowM <= DAY_END && <div className="now-line" style={{ top: px(nowM) }} aria-hidden="true" />}
           {isToday && plan.placed.map((p) => <div key={p.taskId} className="tblock" style={{ top: px(toMin(p.start)) + 2, height: Math.max(px(toMin(p.end)) - px(toMin(p.start)) - 4, 20) }}><b>{p.title}</b><small>{p.start}–{p.end}</small></div>)}
         </div>);
       })}
     </div>
     <div className="legend"><span><i style={{ background: 'var(--fixed-bg)', border: '1px solid var(--info)' }} />Googleカレンダーの予定</span><span><i style={{ background: 'var(--work-bg)', border: '1px solid var(--text)' }} />作業</span><span><i style={{ background: 'var(--protected-bg)', border: '1px solid var(--success)' }} />保護時間</span></div>
-    <p className="meta" style={{ margin: '12px 0 24px' }}>Googleカレンダーの予定は Settings › 連携 でオンにすると表示され、その時間には作業を入れません。書き込みを許可したキーなら、予定をクリックで編集、空き枠をダブルクリックで追加できます。勤務時間と休憩は Settings › 一般 で変えられます。</p>
+    <p className="meta" style={{ margin: '12px 0 24px' }}>Googleカレンダーの予定は Settings › 連携 でオンにすると表示され、その時間には作業を入れません。書き込みを許可したキーなら、Googleカレンダーと同じように、空き時間をドラッグして追加、予定をドラッグで移動、下端をドラッグで長さを変更、クリックで編集できます(Escで取り消し)。勤務時間と休憩は Settings › 一般 で変えられます。</p>
   </>);
 }
 
@@ -747,10 +794,10 @@ function DelegateDialog({ tasks, onClose, act, onDone }: { tasks: TaskRow[]; onC
   return (
     <Modal title="AIに依頼" onClose={onClose}>
       {tasks.length === 0 ? <><p className="meta">依頼できるタスクがありません。受諾済み・作成済みのタスクだけをAIに任せられます。</p><div className="actions"><button className="btn" onClick={onClose}>閉じる</button></div></> : (
-        <form className="form" onSubmit={async (e) => { e.preventDefault(); const r = await act(api().delegate({ taskId, instruction: ins }), 'AIに依頼しました(モック)'); if (r.ok) { onDone(r.data.runId); onClose(); } }}>
+        <form className="form" onSubmit={async (e) => { e.preventDefault(); const r = await act(api().delegate({ taskId, instruction: ins }), 'AIに依頼しました'); if (r.ok) { onDone(r.data.runId); onClose(); } }}>
           <label className="field">タスク<select value={taskId} onChange={(e) => setTaskId(e.target.value)}>{tasks.slice(0, 100).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
           <label className="field">指示<textarea rows={3} value={ins} onChange={(e) => setIns(e.target.value)} required maxLength={4000} /></label>
-          <p className="meta">現在はモックExecutorです。外部への送信・公開・削除は、あなたの承認なしには行いません。</p>
+          <p className="meta">Settings › AI で Codex をオンにすると Codex が下書きを作ります(オフのときはテスト用の簡易実行)。外部への送信・公開・削除は、あなたの承認なしには行いません。</p>
           <div className="actions"><button type="button" className="btn" onClick={onClose}>キャンセル</button><button type="submit" className="btn primary">依頼する</button></div>
         </form>)}
     </Modal>

@@ -15,7 +15,7 @@ export interface PlanView { placed: { taskId: string; title: string; start: stri
 /** Typed allowlist exposed to the renderer. No generic invoke. */
 export interface YohalioApi {
   tasks(): Promise<TaskRow[]>;
-  inbox(): Promise<{ sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null }[]>;
+  inbox(): Promise<{ sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null; integrationId: string }[]>;
   ingest(i: { externalId: string; text: string; recipient: Recipient }): Promise<Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }>>;
   accept(i: { taskId: string; expectedVersion: number }): Promise<Result<TaskRow>>;
   complete(i: { taskId: string; expectedVersion: number }): Promise<Result<TaskRow>>;

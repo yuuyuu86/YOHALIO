@@ -15,10 +15,11 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: { code: stri
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
-export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null }
+export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null }
 const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,
   p.name AS project_name, p.color AS project_color,
-  (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text
+  (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
+  (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider
   FROM tasks t LEFT JOIN projects p ON p.id=t.project_id`;
 /** Muted, non-purple project colors. */
 export const PROJECT_COLORS = ['#2563EB', '#1F7A4D', '#D97706', '#0E7490', '#B91C1C', '#4B5563'];
@@ -78,8 +79,8 @@ export class Service {
   getTask(taskId: string): TaskRow | undefined {
     return this.db.prepare(`${TASK_SELECT} WHERE t.id=? AND t.deleted_at IS NULL`).get(taskId) as unknown as TaskRow | undefined;
   }
-  inbox(): { sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null }[] {
-    return this.db.prepare(`SELECT s.id AS sourceId, s.content, s.processing_status AS status, s.source_type AS sourceType, s.synced_at AS syncedAt, ts.task_id AS taskId, t.status AS taskStatus
+  inbox(): { sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null; integrationId: string }[] {
+    return this.db.prepare(`SELECT s.id AS sourceId, s.content, s.processing_status AS status, s.source_type AS sourceType, s.integration_id AS integrationId, s.synced_at AS syncedAt, ts.task_id AS taskId, t.status AS taskStatus
       FROM source_items s LEFT JOIN task_sources ts ON ts.source_id=s.id LEFT JOIN tasks t ON t.id=ts.task_id
       WHERE s.integration_id IN ('int_mock','int_gmail_gas') AND s.deleted_at IS NULL ORDER BY s.synced_at DESC, s.rowid DESC LIMIT 200`).all() as never;
   }

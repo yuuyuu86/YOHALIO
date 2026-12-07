@@ -503,3 +503,18 @@ html.notch-root, html.notch-root body, html.notch-root #root { background: trans
 .week .slot { cursor: default; }
 .rp-head .btn { margin-left: auto; }
 code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--hover); border-radius: 4px; padding: 1px 4px; }
+
+/* Google Calendar–style drag */
+.timeline.creatable, .week .col.creatable { cursor: crosshair; touch-action: none; user-select: none; }
+.tblock.editable { cursor: grab; touch-action: none; user-select: none; }
+.tblock.editable:active { cursor: grabbing; }
+.tblock .rs { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.tblock .rs::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 16px; height: 2px; margin-left: -8px; border-radius: 1px; background: var(--info); opacity: 0; transition: opacity .12s; }
+.tblock.editable:hover .rs::after { opacity: .6; }
+.tblock.ghost { z-index: 5; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.16); background: var(--bg); border: 1px solid var(--info); border-left-width: 3px; }
+.tblock.ghost.new { background: var(--fixed-bg); opacity: .9; }
+.tblock.ghost.saving { box-shadow: none; opacity: .7; }
+.week .col .now-line { left: 0; right: 0; }
+.tile.provider { border: 0; }
+@media (prefers-reduced-motion: no-preference) { .tblock.ghost.saving { animation: ghost-pulse 1s ease-in-out infinite alternate; } }
+@keyframes ghost-pulse { from { opacity: .75; } to { opacity: .45; } }
