@@ -9,7 +9,7 @@
 Electron、preload IPC、SQLite migrations、Today/Inbox/Projects/Calendar、手動CRUD、依存、状態、保護時間、バックアップ。全画面ナビと必要な空/エラー状態を実装。外部サービスなしでも利用可能。
 
 ## Phase 2 — Automation
-Slack・Google Calendar、Notion Calendarの共通元（Notion DB日付を含む）。差分・出典・データポリシー・受諾状態・Next Action・計画変更とUndo。利用枠制御、メニューバー/通知。実環境は許可済みのものだけ。
+Slack・Google Calendar、Notion Calendarの共通元（Notion DB日付を含む）。差分・出典・データポリシー・予定に入れたかどうか・Next Action・計画変更とUndo。利用枠制御、メニューバー/通知。実環境は許可済みのものだけ。
 
 ## Phase 3 — Agent / MVP完成
 Manager/Executor、調査/資料、実行履歴、停止、確認、記憶の基本、Settings。安全なツールゲート・成果物レビュー・エラー復旧。P0受け入れテストを完了。

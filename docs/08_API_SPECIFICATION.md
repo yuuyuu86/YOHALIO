@@ -9,9 +9,9 @@ MVPは公開HTTPサーバーを持たず、preloadの明示メソッドからmai
 | tasks.update | id, expectedVersion, patch | task/version、競合409相当 |
 | tasks.complete | id/version | 完了条件検証、event |
 | tasks.delete | id/version | tombstone、関連の確認 |
-| tasks.delegate | id/version, instruction | runId、権限・受諾・予算 |
+| tasks.delegate | id/version, instruction | runId、権限・予定入り・予算 |
 | today.get | date/tz | nextAction、tasks、exceptions、capacity |
-| inbox.list / resolve | filter / id, decision | 受諾・保留・辞退、外部送信と別 |
+| inbox.list / resolve | filter / id, decision | 予定に入れる・保留・見送り、外部送信と別 |
 | projects.list/get/create/update | filter/id/patch | 目的・マイルストーン・件数 |
 | calendar.list | from/to/tz | fixed events + blocks |
 | calendar.propose | range, expectedRevision | planId、差分、未配置、理由 |
