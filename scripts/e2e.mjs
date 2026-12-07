@@ -7,7 +7,10 @@ import electron from 'electron';
 
 const port = 20000 + Math.floor(Math.random() * 20000); // fresh port: a previous run's Electron may still hold the old one
 const userData = mkdtempSync(join(tmpdir(), 'yohalio-e2e-'));
-const proc = spawn(electron, [`--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, '.'], { stdio: 'ignore' });
+// The test windows are usually behind other windows; without these Chromium throttles timers, animations and resize
+// handling there, which made the layout and notch-animation checks flaky.
+const NO_THROTTLE = ['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'];
+const proc = spawn(electron, [`--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, ...NO_THROTTLE, '.'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws, id = 0; const pend = new Map();
 const send = (method, params = {}) => new Promise((res) => { const i = ++id; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
@@ -152,8 +155,8 @@ try {
   check('Tasks tab lists tasks with subtasks from 下調べ', await ev(`document.querySelectorAll('main .row.plain').length>0 && !!document.querySelector('main .subtasks .row.sub')`));
   await shot('08_tasks');
   const tid = await ev(`(()=>{const r=[...document.querySelectorAll('main .row.plain[data-task]')].find(r=>r.querySelector('.btn.sm')?.textContent.includes('今日やる'));if(!r)return null;r.querySelector('.opener').focus();return r.getAttribute('data-task')})()`);
-  await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'t',bubbles:true}))`); await sleep(600);
-  check('T key puts the focused task on 今日やる', !!tid && (await ev(`window.yohalio.tasks().then(ts=>ts.find(t=>t.id===${JSON.stringify('__ID__')})?.today_on)`.replace('__ID__', tid ?? ''))) === new Date().toLocaleDateString('sv'));
+  await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'t',bubbles:true}))`);
+  check('T key puts the focused task on 今日やる', !!tid && await until(`window.yohalio.tasks().then(ts=>ts.find(t=>t.id===${JSON.stringify(tid ?? '')})?.today_on===new Date().toLocaleDateString('sv'))`));
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}))`); await sleep(300);
   check('? opens shortcut help', (await text()).includes('キーボードショートカット'));
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(300);

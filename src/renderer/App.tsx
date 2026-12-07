@@ -176,7 +176,7 @@ export function App() {
       }
       if (e.key === '?' && !typing) { e.preventDefault(); setHelp(true); }
       if ((e.key === 't' || e.key === 'T') && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        const el = document.querySelector('[data-task]:hover') ?? (document.activeElement instanceof Element ? document.activeElement.closest('[data-task]') : null);
+        const el = (document.activeElement instanceof Element ? document.activeElement.closest('[data-task]') : null) ?? document.querySelector('[data-task]:hover'); // keyboard focus first, then the row under the pointer
         const t = el && tasks.find((x) => x.id === el.getAttribute('data-task'));
         if (t && isActive(t)) { e.preventDefault(); void taskActions.today(t, !isToday(t)); }
       }
