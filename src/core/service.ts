@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { localDay } from './db';
 import { extract, type Extraction, type Recipient } from './extract';
 import { schedule, type SchedInput } from './scheduler';
 import { checkApproval, digest, type Approval } from './gate';
@@ -15,15 +16,15 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: { code: stri
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
-export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null }
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,
+export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; today_on: string | null }
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
   (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider
   FROM tasks t LEFT JOIN projects p ON p.id=t.project_id`;
 /** Muted, non-purple project colors. */
 export const PROJECT_COLORS = ['#2563EB', '#1F7A4D', '#D97706', '#0E7490', '#B91C1C', '#4B5563'];
-type UndoAction = { op: 'soft_delete'; taskId: string } | { op: 'restore'; taskId: string } | { op: 'set_state'; taskId: string; status: string; commitment?: string } | { op: 'set_project'; taskId: string; projectId: string | null };
+type UndoAction = { op: 'soft_delete'; taskId: string } | { op: 'restore'; taskId: string } | { op: 'set_state'; taskId: string; status: string; commitment?: string } | { op: 'set_project'; taskId: string; projectId: string | null } | { op: 'set_today'; taskId: string; todayOn: string | null };
 interface UndoEntry { id: string; label: string; action: UndoAction; at: number }
 export interface RunRow { id: string; task_id: string | null; task_title: string | null; status: string; instruction: string | null; result_summary: string | null; created_at: number; finished_at: number | null }
 
@@ -88,7 +89,7 @@ export class Service {
   /** The user explicitly accepts a candidate; AI never marks acceptance by itself. Optimistic locking via version. */
   acceptTask(taskId: string, expectedVersion: number): Result<TaskRow> {
     const r = this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status IN ('detected','triaged')").run(now(), taskId, expectedVersion);
-    if (r.changes === 0) return err('CONFLICT', '予定に入れられる状態ではないか、他の操作で更新されています。再読み込みしてください', true);
+    if (r.changes === 0) return err('CONFLICT', 'タスクに追加できる状態ではないか、他の操作で更新されています。再読み込みしてください', true);
     this.audit('accept_task', taskId, 'ok', 'user accepted');
     return ok(this.getTask(taskId)!);
   }
@@ -118,7 +119,7 @@ export class Service {
   delegate(taskId: string, instruction: string, generated?: { content: string; provider: string }): Result<{ runId: string; status: string; artifact: { name: string; content: string }; notice: string }> {
     const task = this.getTask(taskId);
     if (!task) return err('NOT_FOUND', 'タスクがありません');
-    if (!(task.commitment === 'accepted' || task.commitment === 'not_required') || ['detected', 'triaged', 'completed', 'cancelled'].includes(task.status)) return err('PERMISSION_DENIED', 'まだ予定に入れていない・完了済みのタスクはAIに実行させません');
+    if (!(task.commitment === 'accepted' || task.commitment === 'not_required') || ['detected', 'triaged', 'completed', 'cancelled'].includes(task.status)) return err('PERMISSION_DENIED', 'まだタスクに追加していない・完了済みのタスクはAIに実行させません');
     const runId = id('run');
     const t = now();
     const content = generated?.content ?? `# ${task.title}\n\n${MOCK_NOTICE}\n\n指示: ${instruction}\n\n- 下書きの構成案(モック生成)\n- 確認が必要な事項は Inbox に集約`;
@@ -220,6 +221,7 @@ export class Service {
     if (a.op === 'soft_delete') this.db.prepare('UPDATE tasks SET deleted_at=?, version=version+1 WHERE id=?').run(now(), a.taskId);
     else if (a.op === 'restore') this.db.prepare('UPDATE tasks SET deleted_at=NULL, version=version+1 WHERE id=?').run(a.taskId);
     else if (a.op === 'set_state') this.db.prepare('UPDATE tasks SET status=?, commitment=COALESCE(?,commitment), version=version+1, updated_at=? WHERE id=?').run(a.status, a.commitment ?? null, now(), a.taskId);
+    else if (a.op === 'set_today') this.db.prepare('UPDATE tasks SET today_on=?, version=version+1, updated_at=? WHERE id=?').run(a.todayOn, now(), a.taskId);
     else if (a.op === 'set_project') this.db.prepare('UPDATE tasks SET project_id=?, version=version+1, updated_at=? WHERE id=?').run(a.projectId, now(), a.taskId);
     this.writeUndo(list);
     this.audit('undo', u.id, 'ok', u.label);
@@ -235,6 +237,18 @@ export class Service {
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
     this.pushUndo('プロジェクトの変更', { op: 'set_project', taskId, projectId: cur.project_id });
     this.audit('set_task_project', taskId, 'ok', projectId ? 'moved' : 'cleared');
+    return ok(this.getTask(taskId)!);
+  }
+
+  /** 「今日やる」: put an active task on today's plan, or take it off. Undoable. */
+  setToday(taskId: string, expectedVersion: number, on: boolean): Result<TaskRow> {
+    const cur = this.getTask(taskId);
+    if (!cur) return err('NOT_FOUND', 'タスクがありません');
+    if (on && (!(cur.commitment === 'accepted' || cur.commitment === 'not_required') || ['completed', 'cancelled', 'detected', 'triaged'].includes(cur.status))) return err('VALIDATION', 'このタスクは今日の予定に入れられません');
+    const r = this.db.prepare('UPDATE tasks SET today_on=?, version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL').run(on ? localDay() : null, now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
+    this.pushUndo(on ? '今日やる' : '今日から外す', { op: 'set_today', taskId, todayOn: cur.today_on });
+    this.audit('set_today', taskId, 'ok', on ? 'on' : 'off');
     return ok(this.getTask(taskId)!);
   }
 
@@ -256,14 +270,14 @@ export class Service {
       (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL AND t.status='detected') AS candidates
       FROM projects p WHERE p.status<>'archived' ORDER BY p.created_at, p.rowid`).all() as never;
   }
-  createTask(input: { title: string; projectId?: string; estimatedMinutes?: number }): Result<TaskRow> {
+  createTask(input: { title: string; projectId?: string; estimatedMinutes?: number; today?: boolean }): Result<TaskRow> {
     const title = input.title.trim();
     if (!title || title.length > 200) return err('VALIDATION', 'タイトルは1〜200文字です');
     if (input.estimatedMinutes !== undefined && (!Number.isInteger(input.estimatedMinutes) || input.estimatedMinutes <= 0 || input.estimatedMinutes > 1440)) return err('VALIDATION', '所要時間は1〜1440分の整数です');
     if (input.projectId && !this.db.prepare('SELECT 1 FROM projects WHERE id=?').get(input.projectId)) return err('NOT_FOUND', 'プロジェクトがありません');
     const tid = id('task'); const t = now();
-    this.db.prepare("INSERT INTO tasks(id,workspace_id,project_id,title,status,commitment,execution_type,estimated_minutes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
-      .run(tid, WS, input.projectId ?? null, title, 'ready', 'not_required', 'human', input.estimatedMinutes ?? null, 'user', t, t);
+    this.db.prepare("INSERT INTO tasks(id,workspace_id,project_id,title,status,commitment,execution_type,estimated_minutes,created_by,created_at,updated_at,today_on) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run(tid, WS, input.projectId ?? null, title, 'ready', 'not_required', 'human', input.estimatedMinutes ?? null, 'user', t, t, input.today ? localDay() : null);
     this.pushUndo(`作成: ${title}`, { op: 'soft_delete', taskId: tid });
     this.audit('create_task', tid, 'ok', 'manual');
     return ok(this.getTask(tid)!);

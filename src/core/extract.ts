@@ -34,7 +34,7 @@ export function extract(text: string, recipient: Recipient, now = new Date()): E
   if (UPDATE.test(text)) return mk('review_update', 'unknown', '既存の予定・タスクの更新の可能性');
   if (recipient === 'unknown') return mk('review', 'unknown', '宛先・担当が不明。確認が必要');
   if (REQUEST.test(text) || /引き受け/.test(text)) {
-    return mk('candidate', /引き受け/.test(text) ? 'accepted' : 'proposed', '自分宛ての依頼候補。まだ予定に入れていません');
+    return mk('candidate', /引き受け/.test(text) ? 'accepted' : 'proposed', '自分宛ての依頼候補。まだタスクに追加していません');
   }
   return mk('review', 'unknown', '依頼かどうか判断できない');
 }

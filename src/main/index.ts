@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { validateGasUrl, validateApiKey } from '../core/credentials';
 import { z } from 'zod';
-import { openDb } from '../core/db';
+import { openDb, localDay } from '../core/db';
 import { Service } from '../core/service';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
@@ -53,7 +53,7 @@ function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.i
     }
   });
 }
-const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject']);
+const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject', 'setToday']);
 const text = z.string().trim().min(1).max(4000);
 const idS = z.string().min(1).max(64);
 
@@ -80,7 +80,8 @@ handle('audit', null, () => svc.auditLog());
 
 handle('projects', null, () => svc.listProjects());
 handle('createProject', z.object({ name: z.string().max(100) }), (a) => svc.createProject(a.name));
-handle('createTask', z.object({ title: z.string().max(200), projectId: idS.optional(), estimatedMinutes: z.number().int().min(1).max(1440).optional() }), (a) => svc.createTask(a));
+handle('createTask', z.object({ title: z.string().max(200), projectId: idS.optional(), estimatedMinutes: z.number().int().min(1).max(1440).optional(), today: z.boolean().optional() }), (a) => svc.createTask(a));
+handle('setToday', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), on: z.boolean() }), (a) => svc.setToday(a.taskId, a.expectedVersion, a.on));
 handle('deleteTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.deleteTask(a.taskId, a.expectedVersion));
 handle('undo', null, () => svc.undo());
 handle('search', z.object({ q: z.string().max(200) }), (a) => svc.search(a.q));
@@ -218,7 +219,9 @@ setInterval(() => { void syncAll(); }, 15 * 60_000).unref();
 
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function computePlan(): PlanView {
-  const tasks = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed');
+  // Only tasks the user picked for today (「今日やる」), plus anything already in progress.
+  const tday = localDay();
+  const tasks = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed' && (t.today_on === tday || t.status === 'in_progress'));
   const sc = readSchedule();
   const day0 = new Date(); day0.setHours(0, 0, 0, 0);
   const mon = new Date(day0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));

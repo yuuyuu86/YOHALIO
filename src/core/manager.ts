@@ -38,7 +38,7 @@ export function validateDecision(raw: unknown): Validated {
     // The AI may not mark a request as accepted/confirmed without a source; unknown stays unknown.
     if (d.task.commitment === 'accepted' && (d.certainty !== 'confirmed' || d.sourceIds.length === 0)) { d.task.commitment = 'proposed'; downgrades.push('commitment: accepted -> proposed(根拠不足)'); }
     if (d.task.deadline.certainty === 'confirmed' && d.sourceIds.length === 0) { d.task.deadline.certainty = 'inferred'; downgrades.push('deadline: confirmed -> inferred(出典なし)'); }
-    if (d.task.executionType === 'agent' && d.task.commitment !== 'accepted') downgrades.push('agent実行は予定に入れた後のみ');
+    if (d.task.executionType === 'agent' && d.task.commitment !== 'accepted') downgrades.push('agent実行はタスクに追加した後のみ');
   }
   return { ok: true, decision: d, downgrades, needsApproval: d.requiredTools.filter((t) => SIDE_EFFECT_TOOLS.has(t)) };
 }

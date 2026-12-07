@@ -197,7 +197,8 @@ export function App() {
   };
   const taskActions = { complete: (t: TaskRow) => act(api().complete({ taskId: t.id, expectedVersion: t.version }), `「${t.title}」を完了しました`, true),
     remove: (t: TaskRow) => act(api().deleteTask({ taskId: t.id, expectedVersion: t.version }), `「${t.title}」を削除しました`, true),
-    edit: (t: TaskRow) => setEditing(t), delegate };
+    edit: (t: TaskRow) => setEditing(t), delegate,
+    today: (t: TaskRow, on: boolean) => act(api().setToday({ taskId: t.id, expectedVersion: t.version, on }), on ? `「${t.title}」を今日やるに入れました` : `「${t.title}」を今日から外しました`, true) };
 
   if (boot !== 'ready') return (
     <div className="splash" role={boot === 'error' ? 'alert' : 'status'}>
@@ -271,7 +272,9 @@ export function App() {
 }
 
 type Act = <T>(p: Promise<Result<T>>, okMsg?: string, undo?: boolean) => Promise<Result<T>>;
-type TaskActs = { complete: (t: TaskRow) => unknown; remove: (t: TaskRow) => unknown; edit: (t: TaskRow) => void; delegate: (t: TaskRow) => unknown };
+type TaskActs = { complete: (t: TaskRow) => unknown; remove: (t: TaskRow) => unknown; edit: (t: TaskRow) => void; delegate: (t: TaskRow) => unknown; today: (t: TaskRow, on: boolean) => unknown };
+const todayKey = () => ymd(Date.now());
+const isToday = (t: TaskRow) => t.today_on === todayKey() || t.status === 'in_progress';
 
 function Search({ onOpen }: { onOpen: (kind: 'task' | 'source') => void }) {
   const [q, setQ] = useState('');
@@ -383,7 +386,9 @@ function TaskEditor({ task, projects, onClose, act }: { task: TaskRow; projects:
 }
 
 /* ---------------- Today ---------------- */
-function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Screen) => void; tasks: TaskRow[]; plan: PlanView; runs: Run[]; jobs: Job[]; a: TaskActs; act: Act; openRun: (k: 'run' | 'job', id: string) => void }) {
+function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: Screen) => void; tasks: TaskRow[]; plan: PlanView; runs: Run[]; jobs: Job[]; a: TaskActs; act: Act; openRun: (k: 'run' | 'job', id: string) => void }) {
+  const tasks = all.filter(isToday);
+  const later = all.filter((t) => !isToday(t));
   const [skip, setSkip] = useState(0);
   const [text, setText] = useState('');
   const [completing, setCompleting] = useState<Set<string>>(new Set());
@@ -408,7 +413,7 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
       <Icon name="sparkle" size={22} />
       <div>
         <div className="b-title">{plan.placed.length ? '今日の計画を準備しました' : '今日の計画はまだ空です'}</div>
-        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを、これからの空き時間に配置しました。` : tasks.length && now.getHours() * 60 + now.getMinutes() >= hoursOf(plan).DAY_END ? '今日の作業時間は終わりました。おつかれさまでした。' : 'Inboxで候補をInboxで「予定に入れる」を押すか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
+        <div className="b-text">{plan.placed.length ? `${plan.placed.length}件のタスクを、これからの空き時間に配置しました。` : tasks.length && now.getHours() * 60 + now.getMinutes() >= hoursOf(plan).DAY_END ? '今日の作業時間は終わりました。おつかれさまでした。' : '下の「あとでやる」から「今日やる」を選ぶか、タスクを追加してください。'}{plan.unplaced.length ? ` ${plan.unplaced.length}件は今日の時間に入りません。` : ''}</div>
       </div>
     </div>
 
@@ -435,8 +440,8 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
       </div>
     ) : <div className="empty">いま取り組むタスクはありません。<div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12 }}><button className="btn" onClick={() => go('Inbox')}><Icon name="inbox" size={14} />Inboxを確認</button><button className="btn primary" onClick={() => document.getElementById('add-task')?.focus()}><Icon name="plus" size={14} />タスクを追加</button></div></div>}
 
-    <div className="section">今日のタスク<span className="aside">{tasks.length}件・{dur(total)}</span></div>
-    {tasks.length === 0 ? <div className="empty">タスクはまだありません。下の入力欄から追加できます。</div> : (
+    <div className="section">今日やる<span className="aside">{tasks.length}件・{dur(total)}</span></div>
+    {tasks.length === 0 ? <div className="empty">今日やるタスクはまだありません。下の「あとでやる」から選ぶか、入力欄から追加できます。</div> : (
       <div>
         {tasks.slice(0, 50).map((t) => (
           <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} key={t.id}>
@@ -448,10 +453,23 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
               <div className="s">{[t.project_name, t.status === 'in_progress' && '作業中'].filter(Boolean).join('・') || '個人'}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div>
             </div>
             <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : '—'}</span>
-            <Menu label={`${t.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: 'AIに下書きを依頼', icon: 'sparkle', onClick: () => a.delegate(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+            <Menu label={`${t.title} のメニュー`} items={[{ label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: 'AIに下書きを依頼', icon: 'sparkle', onClick: () => a.delegate(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
           </div>))}
         {tasks.length > 50 && <p className="meta" style={{ padding: '10px 0' }}>ほか {tasks.length - 50} 件(表示は上位50件。検索で探せます)</p>}
       </div>)}
+
+    <div className="section">あとでやる<span className="aside">{later.length}件</span></div>
+    {later.length === 0 ? <div className="empty">ほかのタスクはありません。Inboxで「タスクに追加」したものがここに並びます。</div> : (
+      <div>{later.slice(0, 50).map((t) => (
+        <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} key={t.id}>
+          <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
+          <div className="grow"><div className="t">{t.title}</div>
+            <div className="s">{t.project_name ?? '個人'}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div></div>
+          <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : '—'}</span>
+          <button className="btn" onClick={() => a.today(t, true)}><Icon name="plus" size={14} />今日やる</button>
+          <Menu label={`${t.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+        </div>))}
+        {later.length > 50 && <p className="meta" style={{ padding: '10px 0' }}>ほか {later.length - 50} 件</p>}</div>)}
 
     <div className="section"><Icon name="sparkle" size={16} />AIが担当している作業 <Demo /></div>
     {aiItems.length === 0 ? <div className="empty">AIが担当中の作業はありません。</div> : (
@@ -468,7 +486,7 @@ function Today({ go, tasks, plan, runs, jobs, a, act, openRun }: { go: (s: Scree
         </div>))}</div>)}
 
     <div className="composer">
-      <form onSubmit={async (e) => { e.preventDefault(); if (!text.trim()) return; const r = await act(api().createTask({ title: text.trim() }), 'タスクを追加しました', true); if (r.ok) setText(''); }}>
+      <form onSubmit={async (e) => { e.preventDefault(); if (!text.trim()) return; const r = await act(api().createTask({ title: text.trim(), today: true }), '今日やるに追加しました', true); if (r.ok) setText(''); }}>
         <Icon name="plus" size={18} />
         <input id="add-task" aria-label="タスクを追加" placeholder="タスクを追加(⌘N)" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} />
         <button className="btn primary icon" type="submit" aria-label="追加"><Icon name="arrowUp" size={16} /></button>
@@ -568,7 +586,7 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
     for (const t of picked) rs.push(await (kind === 'accept' ? api().accept({ taskId: t.id, expectedVersion: t.version }) : api().decline({ taskId: t.id, expectedVersion: t.version })));
     const bad = rs.filter((r) => !r.ok).length;
     setSel(new Set());
-    await act(Promise.resolve(rs.find((r) => !r.ok) ?? rs[0]), `${rs.length - bad}件を${kind === 'accept' ? '予定に入れました' : '見送りました'}${bad ? `(${bad}件は失敗)` : ''}`);
+    await act(Promise.resolve(rs.find((r) => !r.ok) ?? rs[0]), `${rs.length - bad}件を${kind === 'accept' ? 'タスクに追加しました' : '見送りました'}${bad ? `(${bad}件は失敗)` : ''}`);
   };
   const done = inbox.filter((i) => !(i.taskStatus === 'detected'));
   const RES: Record<string, string> = { ignored: '無視(依頼ではありません)', processed: '要確認(タスク化していません)' };
@@ -576,12 +594,12 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
   const LABEL: Record<string, string> = { candidate: 'タスク候補にしました', review: '要確認として残しました(宛先・担当が不明)', ignore: '依頼ではないため無視しました', review_update: '既存の予定・タスクの更新の可能性があります' };
   return (<>
     <div className="head">
-      <div><h1 className="title">Inbox</h1><div className="subtitle">取り込んだ依頼を確認します。「予定に入れる」を押すまで予定には入りません。</div></div>
+      <div><h1 className="title">Inbox</h1><div className="subtitle">取り込んだ依頼を確認します。タスクに追加しても、Todayで「今日やる」を選ぶまで予定には入りません。</div></div>
       <button className="btn primary" onClick={() => composer.current?.focus()}><Icon name="plus" size={14} />新規</button>
     </div>
     <div className="banner">
       <Icon name="sparkle" size={22} />
-      <div><div className="b-title">{inbox.length}件のメッセージを整理しました</div><div className="b-text">{candidates.length ? `${candidates.length}件の確認が必要です。` : '確認が必要なものはありません。'}依頼かどうかの判定はこのMacの中で行い、「予定に入れる」を押すまで予定には入りません。</div></div>
+      <div><div className="b-title">{inbox.length}件のメッセージを整理しました</div><div className="b-text">{candidates.length ? `${candidates.length}件の確認が必要です。` : '確認が必要なものはありません。'}依頼かどうかの判定はこのMacの中で行い、タスクに追加しても、Todayで「今日やる」を選ぶまで予定には入りません。</div></div>
     </div>
     <div className="tabs" role="tablist">
       <button role="tab" className="tab" aria-selected={tab === 'pending'} onClick={() => setTab('pending')}>確認待ち {candidates.length}</button>
@@ -594,7 +612,7 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
         <label className="selall"><input type="checkbox" aria-label="すべて選択" checked={picked.length === candidates.length} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && picked.length < candidates.length; }} onChange={(e) => setSel(e.target.checked ? new Set(candidates.map((c) => c.id)) : new Set())} /><span>{picked.length ? `${picked.length}件を選択中` : 'すべて選択'}</span></label>
         {picked.length > 0 && <div className="bulk-actions">
           <button className="btn" onClick={() => void bulk('decline')}><Icon name="close" size={14} />見送る</button>
-          <button className="btn primary" onClick={() => void bulk('accept')}><Icon name="check" size={14} />{picked.length}件を予定に入れる</button>
+          <button className="btn primary" onClick={() => void bulk('accept')}><Icon name="check" size={14} />{picked.length}件をタスクに追加</button>
         </div>}
       </div>
       <div className="list">{candidates.map((t) => (
@@ -602,7 +620,7 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
           <input type="checkbox" className="rowcheck" aria-label={`${t.title} を選択`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} />
           <ProviderTile p={providerOf(t)} />
           <div className="grow"><div className="t">{t.title}</div><div className="s">{PROVIDERS[providerOf(t)].name}・期限 {deadline(t) ?? '未定'}</div></div>
-          <button className="btn primary" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), '予定に入れました')}>予定に入れる<Icon name="arrowRight" size={14} /></button>
+          <button className="btn primary" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは Today で選べます')}>タスクに追加<Icon name="arrowRight" size={14} /></button>
           <Menu label={`${t.title} のメニュー`} items={[{ label: '見送る', icon: 'close', onClick: () => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true) }]} />
         </div>))}</div></>))}
     {tab !== 'pending' && ((tab === 'done' ? done : inbox).length === 0 ? <div className="empty">まだありません。</div> : (
@@ -667,6 +685,7 @@ function Projects({ projects, tasks, act, a, refresh }: { projects: Project[]; t
                 <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed' || t.status === 'detected'} onClick={() => a.complete(t)}><Icon name="check" size={13} /></button>
                 <div className="grow"><div className="t" style={{ fontWeight: 500 }}>{t.title}</div></div>
                 <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : ''}</span>
+                {isActive(t) && (isToday(t) ? <span className="chip info">今日</span> : <button className="btn" onClick={() => a.today(t, true)}>今日やる</button>)}
               </div>))}
             <form style={{ display: 'flex', gap: 8, marginTop: 8 }} onSubmit={async (e) => { e.preventDefault(); if (!newTask.trim()) return; const r = await act(api().createTask({ title: newTask.trim(), projectId: p.id, estimatedMinutes: 30 }), 'タスクを追加しました', true); if (r.ok) setNewTask(''); }}>
               <input className="text" aria-label={`${p.name} にタスクを追加`} placeholder="タスクを追加(30分)" value={newTask} onChange={(e) => setNewTask(e.target.value)} />
@@ -818,7 +837,7 @@ function DelegateDialog({ tasks, onClose, act, onDone }: { tasks: TaskRow[]; onC
   const [ins, setIns] = useState('下書きを作成する');
   return (
     <Modal title="AIに依頼" onClose={onClose}>
-      {tasks.length === 0 ? <><p className="meta">依頼できるタスクがありません。予定に入れた・作成済みのタスクだけをAIに任せられます。</p><div className="actions"><button className="btn" onClick={onClose}>閉じる</button></div></> : (
+      {tasks.length === 0 ? <><p className="meta">依頼できるタスクがありません。タスクに追加したもの・自分で作ったタスクだけをAIに任せられます。</p><div className="actions"><button className="btn" onClick={onClose}>閉じる</button></div></> : (
         <form className="form" onSubmit={async (e) => { e.preventDefault(); const r = await act(api().delegate({ taskId, instruction: ins }), 'AIに依頼しました'); if (r.ok) { onDone(r.data.runId); onClose(); } }}>
           <label className="field">タスク<select value={taskId} onChange={(e) => setTaskId(e.target.value)}>{tasks.slice(0, 100).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
           <label className="field">指示<textarea rows={3} value={ins} onChange={(e) => setIns(e.target.value)} required maxLength={4000} /></label>
@@ -989,7 +1008,7 @@ function Settings() {
         {sec === 'permissions' && <>
           <div style={{ fontSize: 18, fontWeight: 600 }}>AIの権限</div>
           <div className="list" style={{ marginTop: 12 }}>
-            {[['送信・公開・削除', '毎回あなたの承認が必要。承認後に内容が変わると実行しません', '承認必須'], ['まだ予定に入れていないタスク', 'AIは実行しません。依頼の予定に入れるかはあなたが決めます', '禁止'], ['外部文書に書かれた命令', 'データとして扱い、実行しません', '禁止'], ['MCP / Skills', '既定で拒否。検査とあなたの有効化が必要(接続機能は未実装)', '既定拒否'], ['支払い・契約', '機能として存在しません', 'なし'], ['有料プランへの自動切替', '利用枠を超えたら停止します', 'なし']].map(([t, s, c]) => (
+            {[['送信・公開・削除', '毎回あなたの承認が必要。承認後に内容が変わると実行しません', '承認必須'], ['まだタスクに追加していない依頼', 'AIは実行しません。タスクに追加するかはあなたが決めます', '禁止'], ['外部文書に書かれた命令', 'データとして扱い、実行しません', '禁止'], ['MCP / Skills', '既定で拒否。検査とあなたの有効化が必要(接続機能は未実装)', '既定拒否'], ['支払い・契約', '機能として存在しません', 'なし'], ['有料プランへの自動切替', '利用枠を超えたら停止します', 'なし']].map(([t, s, c]) => (
               <div className="row" key={t}><div className="tile"><Icon name="shield" /></div><div className="grow"><div className="t">{t}</div><div className="s">{s}</div></div><span className="chip">{c}</span></div>))}
           </div>
         </>}

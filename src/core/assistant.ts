@@ -60,7 +60,7 @@ export function answer(raw: string, c: AsstContext): AsstAnswer {
   }
   if (has(q, 'inbox', '受信', '候補', '確認待ち', '依頼')) {
     if (!c.candidates.length) return { intent: 'inbox', text: '確認待ちの依頼はありません。' };
-    return { intent: 'inbox', text: `確認待ちの依頼が${c.candidates.length}件あります。「予定に入れる」を押すまで予定には入りません。`, items: c.candidates.slice(0, 5).map((x) => x.title), actions: [{ label: 'Inboxを開く', action: { kind: 'open', screen: 'Inbox' } }] };
+    return { intent: 'inbox', text: `確認待ちの依頼が${c.candidates.length}件あります。タスクに追加しても、Todayで「今日やる」を選ぶまで予定には入りません。`, items: c.candidates.slice(0, 5).map((x) => x.title), actions: [{ label: 'Inboxを開く', action: { kind: 'open', screen: 'Inbox' } }] };
   }
   if (has(q, '成果物', 'エージェント', 'agent', 'ai', 'レビュー', '下書き')) {
     if (!c.reviewRuns.length) return { intent: 'agents', text: '確認待ちの成果物はありません。' };

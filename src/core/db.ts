@@ -10,5 +10,15 @@ export function openDb(path = ':memory:'): DatabaseSync {
     db.exec(initial);
     db.exec(google);
   }
+  // v1.3: a task is placed on today's calendar only when the user picks 「今日やる」 (today_on = local YYYY-MM-DD).
+  const cols = db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[];
+  if (!cols.some((c) => c.name === 'today_on')) {
+    db.exec('ALTER TABLE tasks ADD COLUMN today_on TEXT');
+    // Keep what was already planned: tasks active before this change stay on today.
+    db.prepare("UPDATE tasks SET today_on=? WHERE deleted_at IS NULL AND commitment IN ('accepted','not_required') AND status NOT IN ('completed','cancelled','detected','triaged')").run(localDay());
+  }
   return db;
 }
+
+/** Local calendar date as YYYY-MM-DD. */
+export function localDay(ms = Date.now()): string { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
