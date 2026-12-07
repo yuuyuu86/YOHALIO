@@ -36,7 +36,7 @@ Account, Integrations, AI Models, AI Permissions, MCP & Skills, Scheduling, Noti
 v1.1: Settings > Integrations > Google Workspaceにプロバイダー選択・接続診断・対象サービス/授業/カレンダー選択・データ利用状態・解除を追加。Projects > 学校の課題にClassroom由来の課題一覧（出典・締切・本人提出状態・最終同期）を表示。Today/Inboxは従来のレイアウトでClassroomをソース表示。未取得は「確認できません」、未同期は時刻付き。参考画像08/09を参照。
 
 ## v1.2 ブランド
-9画面共通のヘッダーは `assets/brand/lockup-horizontal-black.svg` を基本とする。ダークはwhite版を用いる。画像の見た目と正式トークンが異なる場合、docs/04・17を優先。起動画面は初期化中だけ表示。
+9画面共通のヘッダーは `assets/brand/wordmark-black.svg`(v2のワードマーク)を基本とする。ダークはwhite版、狭い場所は `symbol-*.svg`(O)。画像の見た目と正式トークンが異なる場合、docs/04・17を優先。起動画面は初期化中だけ表示。
 
 ## タスクに追加 → 今日やる(v1.3)
 Inboxの依頼は、今日やるかどうかがその時点ではわからない。そのため「取り込む」と「今日の予定に入れる」を分ける。

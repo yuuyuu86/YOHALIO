@@ -1,5 +1,16 @@
-# YOHALIO brand assets (A案 / v1.2)
+# YOHALIO brand assets (v2)
 
-マスターはSVG、PNGは利用環境に応じた書き出し。`symbol-*` はシンボルのみ、`wordmark-*` は文字のみ、`lockup-horizontal-*` と `lockup-vertical-*` は組み合わせ。black/whiteは透過反転版。文字ロゴはパス化済み。余白や背景は利用側で設定する。`icon-macos-*` と `icon-ios-*` は1024px、`YOHALIO.icns` はmacOS用の複数サイズを内包する。iOS PNGはRGBで透過なし。`splash-*` はライト/ダーク・デスクトップ/iOSの静的参考素材。`splash.html` はサイズ可変の参考HTMLで、本番コードではない。
+正本: `../../references/brand/YOHALIO-brand-reference-v2.png`。旧Y型シンボル・ロックアップは廃止。
 
-原案は `../../references/brand/approved-concept-A.png`。実装用素材は原案からの再作図であり、元画像のピクセル一致・商標の登録可能性・OSの配布審査合格を保証するものではない。SVG内のワードマークはInterの字形をアウトライン化したもの。フォント本体は同梱しない。採用フォントは公式配布元から入手し、ライセンスを確認する。ルールは `../../docs/17_BRAND_GUIDELINES.md`。
+| ファイル | 内容 |
+|---|---|
+| `symbol-black/white.svg` `.png` | シンボル(O)。PNGは透過 1024px高 |
+| `wordmark-black/white.svg` `.png` | ワードマーク YOHALIO。PNGは透過 200px高 |
+| `icon-macos-dark.svg/png` | macOSアイコン標準版(黒地・白いO)、1024px 透過キャンバス |
+| `icon-macos-light.svg/png` | macOSアイコン反転版(白地・黒いO) |
+| `icon-ios-dark/light.svg/png` | iOS 1024px RGB(不透明、角丸はOS) |
+| `YOHALIO.icns` | macOS用 16〜1024px(標準版)。`build/icon.icns` と同一 |
+| `menubarTemplate.png` `@2x` / `menubar-template.svg` | メニューバー用テンプレート画像 |
+| `splash-desktop/ios-dark/light.svg/png` `splash.html` | 起動画面の参考 |
+
+SVGが編集用マスター。素材は正本のトレース(potrace)から作成し、ワードマークの2つのOはシンボルと同じ輪郭。ルールは `../../docs/17_BRAND_GUIDELINES.md`。

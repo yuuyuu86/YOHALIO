@@ -51,7 +51,7 @@ STEP 12.6の修正版を基準とし、以前のUI画像に含まれる進捗率
 GasAPIを条件付きのGoogle Workspaceプロバイダーとして追加。Gmail、Google Calendar、Google Classroomの読み取りを対象にする。既存の公式MCP/CLI経路を維持し、規約・組織管理設定・同意を満たす場合のみGasAPIを有効にする。ClassroomはMVPの候補（実接続ゲート合格が条件）。詳細は `docs/16_GOOGLE_WORKSPACE_GASAPI.md`、`schemas/002_google_workspace.sql`、`schemas/google-workspace-contract.ts`、`fixtures/google_workspace_cases.json`、`prompts/GASAPI_VALIDATION.md`。UIは `references/ui/07_settings.png` 更新と `08_google_workspace.png` / `09_classroom.png` 追加。旧7画面の基本構造は維持。
 
 ## v1.2 — YOHALIO ブランド確定
-A案の角丸スクエアとY字のネガティブスペースを採用。既存のGasAPI・Classroom・Notion Calendar・全機能仕様は維持。`docs/17_BRAND_GUIDELINES.md` と `assets/brand/README.md` を参照。全9画面のヘッダーを変更。`references/ui/gallery.html` で参照可能。ブランド素材は採用画像を元に再作図した実装用初版で、生成画像の光沢は取り除いた。
+v2(2026-12-08)で、ワードマークのOを正式シンボルとするブランドに更新(正本 `references/brand/YOHALIO-brand-reference-v2.png`、旧Y型は廃止)。既存のGasAPI・Classroom・Notion Calendar・全機能仕様は維持。`docs/17_BRAND_GUIDELINES.md` と `assets/brand/README.md` を参照。全9画面のヘッダーを変更。`references/ui/gallery.html` で参照可能。ブランド素材は採用画像を元に再作図した実装用初版で、生成画像の光沢は取り除いた。
 
 
 ## v1.3 — タスクに追加 → 今日やる

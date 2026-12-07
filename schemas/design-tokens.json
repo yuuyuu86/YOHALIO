@@ -104,6 +104,17 @@
     "logoClearSpaceRatio": 0.5,
     "minSymbolPx": 16,
     "minWordmarkWidthPx": 80,
-    "gradientAllowed": false
+    "gradientAllowed": false,
+    "symbol": "O (the O of the wordmark, with a diagonal cut at the upper right)",
+    "reference": "references/brand/YOHALIO-brand-reference-v2.png",
+    "appIconStandard": {
+      "background": "#111111",
+      "symbol": "#FFFFFF"
+    },
+    "appIconInverted": {
+      "background": "#FFFFFF",
+      "symbol": "#111111"
+    },
+    "appIconSymbolWidthRatio": 0.556
   }
 }

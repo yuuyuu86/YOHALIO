@@ -27,4 +27,4 @@ README → docs/01, 02, 03, 04 → 05〜11 → 12〜17 → prompts/TECHNICAL_VAL
 `docs/16_GOOGLE_WORKSPACE_GASAPI.md` と `prompts/GASAPI_VALIDATION.md` を先に読む。GasAPIをGoogle公式MCP/CLIと同一視しない。禁止・不明・権限拒否時の迂回経路として使わない。本人・管理者の許可とデータ利用条件を確認してから実接続する。SDKはmain/serviceのみ、秘密はKeychain、専用read-onlyキー、明示action許可。Gmail/Calendar差分の対応有無はデプロイ済みバージョンと診断で確認。Classroomは自分の課題・提出状態のみ、提出/取消/採点/名簿取得は禁止。権限不足はunknown/stale、未提出と推定しない。外部原文のAI転送・保存は別ゲート。
 
 ## v1.2 — YOHALIO 必須ルール
-`docs/17_BRAND_GUIDELINES.md` と `assets/brand/README.md` を読む。名称は YOHALIO / ヨハリオ。採用A案の実装用素材を直接使用し、独自にロゴを作り直さない。全9画面の参考画像はレイアウト参照、画像をUIとして貼らない。起動画面の表示は実際の初期化中のみとし、無用な待ち時間を設けない。アプリの署名・OSによるアイコン表示は実機検証。ブランドと機能の受け入れ試験は分離する。
+`docs/17_BRAND_GUIDELINES.md` と `assets/brand/README.md` を読む。名称は YOHALIO / ヨハリオ。ブランド正本は `references/brand/YOHALIO-brand-reference-v2.png`(シンボルはワードマークのO、旧Y型は使用しない)。`assets/brand/` の素材を直接使用し、独自にロゴを作り直さない。全9画面の参考画像はレイアウト参照、画像をUIとして貼らない。起動画面の表示は実際の初期化中のみとし、無用な待ち時間を設けない。アプリの署名・OSによるアイコン表示は実機検証。ブランドと機能の受け入れ試験は分離する。

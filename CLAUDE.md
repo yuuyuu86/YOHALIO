@@ -8,4 +8,4 @@
 
 v1.1の追加仕様・検証は `docs/16_GOOGLE_WORKSPACE_GASAPI.md` と `prompts/GASAPI_VALIDATION.md` を参照。
 
-v1.2は `docs/17_BRAND_GUIDELINES.md` と `assets/brand/` を正式なブランド実装の基準とする。
+ブランドは v2: 正本 `references/brand/YOHALIO-brand-reference-v2.png`、ルール `docs/17_BRAND_GUIDELINES.md`、素材 `assets/brand/`。シンボルはO(旧Y型は使用しない)。

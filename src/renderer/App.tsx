@@ -211,8 +211,8 @@ export function App() {
 
   if (boot !== 'ready') return (
     <div className="splash" role={boot === 'error' ? 'alert' : 'status'}>
-      <img src="./symbol-white.svg" alt="" width={72} height={72} />
-      <div className="splash-name">YOHALIO</div>
+      <img className="splash-sym l" src="./symbol-black.svg" alt="" /><img className="splash-sym d" src="./symbol-white.svg" alt="" />
+      <img className="splash-word l" src="./wordmark-black.svg" alt="YOHALIO" /><img className="splash-word d" src="./wordmark-white.svg" alt="YOHALIO" />
       <div className="splash-tag">{boot === 'loading' ? 'Less management. More life.' : '起動に失敗しました。アプリを再起動してください。データは変更されていません。'}</div>
     </div>);
 
@@ -227,9 +227,9 @@ export function App() {
   return (
     <div className="app" style={{ gridTemplateColumns: cols }}>
       <nav className={`side ${collapsed ? 'collapsed' : ''}`} aria-label="メイン">
-        {collapsed ? <img className="logo-symbol" src="./symbol-black.svg" alt="YOHALIO" /> : <>
-          <img className="logo l" src="./lockup-horizontal-black.svg" alt="YOHALIO" />
-          <img className="logo d" src="./lockup-horizontal-white.svg" alt="YOHALIO" /></>}
+        {collapsed ? <><img className="logo-symbol l" src="./symbol-black.svg" alt="YOHALIO" /><img className="logo-symbol d" src="./symbol-white.svg" alt="YOHALIO" /></> : <>
+          <img className="logo l" src="./wordmark-black.svg" alt="YOHALIO" />
+          <img className="logo d" src="./wordmark-white.svg" alt="YOHALIO" /></>}
         {collapsed ? <button className="nav" title="検索(⌘K)" aria-label="検索" onClick={() => { setSideW(220); setTimeout(() => document.querySelector<HTMLInputElement>('.search input')?.focus(), 60); }}><Icon name="search" /></button>
           : <Search onOpen={(kind) => go(kind === 'task' ? 'Today' : 'Inbox')} />}
         {NAV.map(({ s, icon }, i) => (

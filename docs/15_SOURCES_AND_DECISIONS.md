@@ -47,3 +47,7 @@
 - OAuth: PKCE + loopback、`ext_agent_host_id` を永続化、refresh tokenはローテーション(更新を直列化)、失効は revocation endpoint。資格情報はローカルの保護された保管先のみ(ログ・URL・ブラウザストレージ禁止)。
 - 利用枠: Plusの5時間枠は ChatGPT プランを使う全アプリで共有。追加課金の扱いは記載なし(chatgpt.com/settings/usage で確認・制限)。
 - app-server: `codex app-server --listen stdio://` + `-c model_providers...env_key="ACCESS_TOKEN"`。改行区切りJSON。initialize → initialized → thread/start → turn/start、`thread/resume` で再開。**停止・承認イベント・サンドボックスはそのページに記載なし(別途検証が必要)**。
+
+
+## ブランド v2(2026-12-08)
+ユーザー提供の `references/brand/YOHALIO-brand-reference-v2.png` を正本に採用。旧A案のY型シンボルは廃止し、ワードマークのOをシンボルとする。素材は正本のトレース(potrace、平滑化あり)で作成し、ワードマークのOはシンボルと同一輪郭に統一。アプリアイコンは黒地に白いO(標準)と白地に黒いO(反転)、Oの幅はタイルの0.556倍。

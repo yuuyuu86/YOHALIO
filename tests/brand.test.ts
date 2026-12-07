@@ -21,10 +21,16 @@ describe('Brand tests (B02/B03/B05/B07, automated parts)', () => {
   });
   it('B03/B05 brand PNGs: transparent ones are RGBA, iOS icons are RGB 1024', () => {
     const ct = (f: string) => { const b = readFileSync(`assets/brand/${f}`); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), t: b[25] }; };
-    for (const f of ['symbol-black.png', 'symbol-white.png', 'lockup-horizontal-black.png', 'wordmark-white.png']) expect(ct(f).t).toBe(6);
+    for (const f of ['symbol-black.png', 'symbol-white.png', 'wordmark-black.png', 'wordmark-white.png', 'menubarTemplate.png', 'menubarTemplate@2x.png']) expect(ct(f).t).toBe(6);
     for (const f of ['icon-ios-light.png', 'icon-ios-dark.png']) expect(ct(f)).toEqual({ w: 1024, h: 1024, t: 2 });
   });
+  it('B01 the old Y symbol is gone and the O symbol is shared by the wordmark', () => {
+    for (const f of walk('assets/brand')) expect(f).not.toMatch(/lockup-/);
+    const sym = readFileSync('assets/brand/symbol-black.svg', 'utf8');
+    expect(sym).not.toContain('M16 8 C23 2 31 0 42 0'); // old Y outline
+    expect(readFileSync('assets/brand/YOHALIO.icns')).toEqual(readFileSync('build/icon.icns'));
+  });
   it('B01 app uses only the official lockup/symbol files (byte-identical copies)', () => {
-    for (const f of ['lockup-horizontal-black.svg', 'lockup-horizontal-white.svg', 'symbol-white.svg']) expect(readFileSync(`src/renderer/public/${f}`)).toEqual(readFileSync(`assets/brand/${f}`));
+    for (const f of ['wordmark-black.svg', 'wordmark-white.svg', 'symbol-black.svg', 'symbol-white.svg']) expect(readFileSync(`src/renderer/public/${f}`)).toEqual(readFileSync(`assets/brand/${f}`));
   });
 });
