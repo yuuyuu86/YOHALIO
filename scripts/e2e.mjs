@@ -144,8 +144,11 @@ try {
   check('sync without a key is refused', (await ev(`window.yohalio.gasTest()`)).ok === false);
   await shot('07_settings');
 
-  await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'2',metaKey:true,bubbles:true}))`); await sleep(400);
-  check('⌘2 switches to Inbox', await ev(`document.querySelector('main').getAttribute('aria-label')==='Inbox'`));
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'3',metaKey:true,bubbles:true}))`); await sleep(400);
+  check('⌘3 switches to Inbox', await ev(`document.querySelector('main').getAttribute('aria-label')==='Inbox'`));
+  await nav('Tasks');
+  check('Tasks tab lists tasks with subtasks from 下調べ', await ev(`document.querySelectorAll('main .row.plain').length>0 && !!document.querySelector('main .subtasks .row.sub')`));
+  await shot('08_tasks');
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}))`); await sleep(300);
   check('? opens shortcut help', (await text()).includes('キーボードショートカット'));
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(300);

@@ -17,6 +17,10 @@ export function openDb(path = ':memory:'): DatabaseSync {
     // Keep what was already planned: tasks active before this change stay on today.
     db.prepare("UPDATE tasks SET today_on=? WHERE deleted_at IS NULL AND commitment IN ('accepted','not_required') AND status NOT IN ('completed','cancelled','detected','triaged')").run(localDay());
   }
+  // v1.4: subtasks found by 「下調べ」 (parent_id), and the state/notes of that look-up.
+  for (const [c, ty] of [['parent_id', 'TEXT'], ['prep_status', 'TEXT'], ['prep_note', 'TEXT'], ['sort_order', 'INTEGER']]) {
+    if (!(db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).some((x) => x.name === c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} ${ty}`);
+  }
   return db;
 }
 

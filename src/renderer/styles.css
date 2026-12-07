@@ -534,3 +534,17 @@ code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--h
 .rowcheck:checked::after, .bulkbar input[type=checkbox]:checked::after { content: ''; width: 8px; height: 4px; border: solid var(--bg); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
 .bulkbar input[type=checkbox]:indeterminate::after { content: ''; width: 8px; height: 2px; background: var(--bg); }
 .rowcheck:focus-visible, .bulkbar input[type=checkbox]:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+
+/* 下調べ: subtasks under a task */
+.subtasks { margin: -4px 0 6px 34px; border-left: 2px solid var(--border); padding-left: 10px; }
+.row.plain.sub { min-height: 38px; padding-top: 4px; padding-bottom: 4px; }
+.row.plain.sub .t { font-size: 13px; font-weight: 500; }
+.row.plain.sub .check { width: 18px; height: 18px; }
+.subtasks .prep { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary); padding: 6px 0; }
+.subtasks .prep.bad { color: var(--danger); }
+.subtasks .prep .spin { width: 12px; height: 12px; }
+.btn.sm { height: 26px; padding: 0 10px; font-size: 12px; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--info); }
+button.link { background: none; border: 0; padding: 0; color: var(--info); cursor: pointer; font: inherit; text-decoration: underline; }
+.tasks-filter { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.tasks-filter .tabs { margin-bottom: 0; }

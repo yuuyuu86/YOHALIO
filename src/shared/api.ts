@@ -30,6 +30,7 @@ export interface YohalioApi {
   createProject(i: { name: string }): Promise<Result<{ id: string; name: string }>>;
   createTask(i: { title: string; projectId?: string; estimatedMinutes?: number; today?: boolean }): Promise<Result<TaskRow>>;
   setToday(i: { taskId: string; expectedVersion: number; on: boolean }): Promise<Result<TaskRow>>;
+  prepTask(i: { taskId: string }): Promise<Result<{ queued: true }>>;
   deleteTask(i: { taskId: string; expectedVersion: number }): Promise<Result<{ id: string }>>;
   undo(): Promise<Result<{ label: string }>>;
   search(i: { q: string }): Promise<{ kind: 'task' | 'source'; id: string; text: string }[]>;
@@ -51,7 +52,7 @@ export interface YohalioApi {
   decline(i: { taskId: string; expectedVersion: number }): Promise<Result<TaskRow>>;
   setTaskProject(i: { taskId: string; expectedVersion: number; projectId: string | null }): Promise<Result<TaskRow>>;
   ask(i: { q: string }): Promise<AsstAnswer>;
-  openMain(i: { screen?: 'Today' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings' }): Promise<Result<{ ok: true }>>;
+  openMain(i: { screen?: 'Today' | 'Tasks' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings' }): Promise<Result<{ ok: true }>>;
   notchPrefs(): Promise<NotchPrefs & { shortcut: string; shortcutRegistered: boolean }>;
   setNotchPrefs(i: Partial<Omit<NotchPrefs, 'offset'>> & { recenter?: boolean }): Promise<Result<NotchPrefs>>;
   notchHit(i: { hit: boolean }): Promise<Result<{ ok: true }>>;
@@ -76,4 +77,4 @@ export interface YohalioApi {
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'setToday', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'gasPrefs', 'setGasPrefs', 'gasTest', 'gasSyncNow', 'aiStatus', 'setAiPrefs', 'calCaps', 'calEventGet', 'calEventCreate', 'calEventUpdate', 'calEventDelete', 'memories', 'addMemory', 'setMemoryStatus'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'setToday', 'prepTask', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'gasPrefs', 'setGasPrefs', 'gasTest', 'gasSyncNow', 'aiStatus', 'setAiPrefs', 'calCaps', 'calEventGet', 'calEventCreate', 'calEventUpdate', 'calEventDelete', 'memories', 'addMemory', 'setMemoryStatus'] as const;

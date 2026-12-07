@@ -16,8 +16,8 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: { code: stri
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
-export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; today_on: string | null }
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,
+export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null }
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
   (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider
@@ -75,7 +75,7 @@ export class Service {
   }
 
   listTasks(): TaskRow[] {
-    return this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL ORDER BY t.created_at, t.id`).all() as unknown as TaskRow[];
+    return this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL ORDER BY COALESCE(t.sort_order, 0), t.created_at, t.id`).all() as unknown as TaskRow[];
   }
   getTask(taskId: string): TaskRow | undefined {
     return this.db.prepare(`${TASK_SELECT} WHERE t.id=? AND t.deleted_at IS NULL`).get(taskId) as unknown as TaskRow | undefined;
@@ -238,6 +238,28 @@ export class Service {
     this.pushUndo('プロジェクトの変更', { op: 'set_project', taskId, projectId: cur.project_id });
     this.audit('set_task_project', taskId, 'ok', projectId ? 'moved' : 'cleared');
     return ok(this.getTask(taskId)!);
+  }
+
+  /** Where a task came from (for 下調べ): the first linked source item. */
+  sourceOf(taskId: string): { integrationId: string; externalId: string; content: string } | undefined {
+    return this.db.prepare('SELECT s.integration_id AS integrationId, s.external_id AS externalId, s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=? LIMIT 1').get(taskId) as never;
+  }
+  setPrep(taskId: string, status: 'running' | 'done' | 'failed', note: string | null) {
+    this.db.prepare('UPDATE tasks SET prep_status=?, prep_note=?, updated_at=? WHERE id=?').run(status, note, now(), taskId);
+  }
+  /** Replace the subtasks a previous 下調べ made (those not done yet) with new ones. Subtasks are ordinary tasks with parent_id. */
+  replaceSubtasks(parentId: string, items: { title: string; minutes: number; dueAt: number | null }[]): TaskRow[] {
+    const parent = this.getTask(parentId); if (!parent) return [];
+    const t = now();
+    this.db.exec('BEGIN');
+    try {
+      this.db.prepare("UPDATE tasks SET deleted_at=?, version=version+1 WHERE parent_id=? AND created_by='prep' AND status NOT IN ('completed','in_progress') AND deleted_at IS NULL").run(t, parentId);
+      const ins = this.db.prepare("INSERT INTO tasks(id,workspace_id,project_id,title,status,commitment,execution_type,estimated_minutes,due_at,deadline_certainty,created_by,created_at,updated_at,parent_id,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+      items.forEach((it, i) => ins.run(id('task'), WS, parent.project_id, it.title, 'ready', 'not_required', 'human', it.minutes, it.dueAt, it.dueAt ? 'inferred' : 'unknown', 'prep', t, t, parentId, i + 1));
+      this.db.exec('COMMIT');
+    } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+    this.audit('prep_subtasks', parentId, 'ok', `${items.length} subtasks`);
+    return this.listTasks().filter((x) => x.parent_id === parentId);
   }
 
   /** 「今日やる」: put an active task on today's plan, or take it off. Undoable. */

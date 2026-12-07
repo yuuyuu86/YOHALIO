@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
 import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
+import { runPrep } from './prep-runner';
 import { CalendarMirror } from '../core/calendar';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
@@ -53,14 +54,34 @@ function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.i
     }
   });
 }
-const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject', 'setToday']);
+/* ---- 下調べ: break a new task into dated subtasks, one at a time in the background ---- */
+const prepQueue: string[] = []; let prepRunning = false;
+const notifyAll = () => { for (const w of [mainWindow, notchWindow]) w?.webContents.send('yohalio:event', { type: 'synced' }); };
+function enqueuePrep(taskId: string) {
+  if (!prepQueue.includes(taskId)) prepQueue.push(taskId);
+  svc.setPrep(taskId, 'running', null); notifyAll();
+  if (!prepRunning) void drainPrep();
+}
+async function drainPrep() {
+  prepRunning = true;
+  while (prepQueue.length) {
+    const id = prepQueue.shift()!;
+    const cred = readGasCred(); const gp = gasPrefs();
+    const ai = aiPrefs().codex ? async (p: string) => { for (let i = 0; ; i++) { try { return await codexRun(p, 180_000); } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } } } : null;
+    try { await runPrep(db, svc, id, { cred, prefs: { calendar: gp.calendar, gmail: gp.gmail }, ai }); } catch (e) { console.error('[prep]', e instanceof Error ? e.name : 'error'); }
+    notifyAll(); schedulePush();
+  }
+  prepRunning = false;
+}
+const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject', 'setToday', 'prepTask']);
 const text = z.string().trim().min(1).max(4000);
 const idS = z.string().min(1).max(64);
 
 handle('tasks', null, () => svc.listTasks());
 handle('inbox', null, () => svc.inbox());
 handle('ingest', z.object({ externalId: idS, text, recipient: z.enum(['self', 'other', 'unknown']) }), (a) => svc.ingest(a));
-handle('accept', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.acceptTask(a.taskId, a.expectedVersion));
+handle('accept', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => { const r = svc.acceptTask(a.taskId, a.expectedVersion); if (r.ok) enqueuePrep(a.taskId); return r; });
+handle('prepTask', z.object({ taskId: idS }), (a) => { if (!svc.getTask(a.taskId)) return { ok: false as const, error: { code: 'NOT_FOUND', message: 'タスクがありません', retryable: false } }; enqueuePrep(a.taskId); return { ok: true as const, data: { queued: true } }; });
 handle('complete', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.completeTask(a.taskId, a.expectedVersion));
 handle('delegate', z.object({ taskId: idS, instruction: text }), async (a) => {
   const t = svc.getTask(a.taskId);
@@ -221,7 +242,11 @@ const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${Str
 function computePlan(): PlanView {
   // Only tasks the user picked for today (「今日やる」), plus anything already in progress.
   const tday = localDay();
-  const tasks = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && t.status !== 'completed' && (t.today_on === tday || t.status === 'in_progress'));
+  const all = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status));
+  const openKids = new Map<string, number>(); for (const t of all) if (t.parent_id) openKids.set(t.parent_id, (openKids.get(t.parent_id) ?? 0) + 1);
+  const parentToday = new Set(all.filter((t) => !t.parent_id && t.today_on === tday).map((t) => t.id));
+  // A task broken into subtasks is planned as its subtasks; picking the parent for today brings its open subtasks.
+  const tasks = all.filter((t) => (t.parent_id ? t.today_on === tday || parentToday.has(t.parent_id) || t.status === 'in_progress' : !openKids.has(t.id) && (t.today_on === tday || t.status === 'in_progress')));
   const sc = readSchedule();
   const day0 = new Date(); day0.setHours(0, 0, 0, 0);
   const mon = new Date(day0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
@@ -339,7 +364,7 @@ function openMainWindow(screenName?: string) {
   const w = mainWindow!; if (w.isMinimized()) w.restore(); w.show(); w.focus();
   if (screenName) { const send = () => w.webContents.send('yohalio:event', { type: 'navigate', screen: screenName }); if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send(); }
 }
-handle('openMain', z.object({ screen: z.enum(['Today', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']).optional() }), (a) => { openMainWindow(a.screen); return { ok: true as const, data: { ok: true as const } }; });
+handle('openMain', z.object({ screen: z.enum(['Today', 'Tasks', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']).optional() }), (a) => { openMainWindow(a.screen); return { ok: true as const, data: { ok: true as const } }; });
 const NOTCH_SHORTCUT = 'CommandOrControl+Alt+Y';
 // Peek: when an agent job finishes or a new artifact waits for review, the notch opens itself for 5 s.
 let seen: { done: Set<string>; review: Set<string> } | null = null;

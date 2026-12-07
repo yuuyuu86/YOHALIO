@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_SCHEDULE, type IntegrationStatus, type PlanView, type Recipient, type Result, type Schedule, type TaskRow, type YohalioApi } from '../shared/api';
 import { createPortal } from 'react-dom';
 import { useCalDrag } from './calDrag';
@@ -7,7 +7,7 @@ import gmailIcon from '../../assets/providers/gmail.png';
 import classroomIcon from '../../assets/providers/classroom.png';
 import calendarIcon from '../../assets/providers/calendar.png';
 
-type Screen = 'Today' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings';
+type Screen = 'Today' | 'Tasks' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings';
 type R<K extends keyof YohalioApi> = Awaited<ReturnType<YohalioApi[K]>>;
 type Project = R<'projects'>[number];
 type Run = R<'runs'>[number];
@@ -17,7 +17,7 @@ type InboxItem = R<'inbox'>[number];
 
 const api = () => window.yohalio;
 const NAV: { s: Screen; icon: string }[] = [
-  { s: 'Today', icon: 'today' }, { s: 'Inbox', icon: 'inbox' }, { s: 'Projects', icon: 'folder' },
+  { s: 'Today', icon: 'today' }, { s: 'Tasks', icon: 'check' }, { s: 'Inbox', icon: 'inbox' }, { s: 'Projects', icon: 'folder' },
   { s: 'Calendar', icon: 'calendar' }, { s: 'AI Agents', icon: 'sparkle' }, { s: 'Memory', icon: 'memory' },
 ];
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
@@ -198,6 +198,7 @@ export function App() {
   const taskActions = { complete: (t: TaskRow) => act(api().complete({ taskId: t.id, expectedVersion: t.version }), `「${t.title}」を完了しました`, true),
     remove: (t: TaskRow) => act(api().deleteTask({ taskId: t.id, expectedVersion: t.version }), `「${t.title}」を削除しました`, true),
     edit: (t: TaskRow) => setEditing(t), delegate,
+    prep: (t: TaskRow) => act(api().prepTask({ taskId: t.id }), '下調べを始めました。メール・カレンダー・関連タスクを確認してサブタスクに分けます'),
     today: (t: TaskRow, on: boolean) => act(api().setToday({ taskId: t.id, expectedVersion: t.version, on }), on ? `「${t.title}」を今日やるに入れました` : `「${t.title}」を今日から外しました`, true) };
 
   if (boot !== 'ready') return (
@@ -214,7 +215,7 @@ export function App() {
   const rightEff = Math.min(rightW, Math.max(260, winW - sideEff - 480));
   const cols = hasRight && !rightAsDrawer ? `${sideEff}px minmax(0, 1fr) ${rightEff}px` : `${sideEff}px minmax(0, 1fr)`;
   const rightCls = `right ${rightAsDrawer ? `drawer ${drawer ? 'open' : ''}` : ''}`;
-  const RIGHT_LABEL: Partial<Record<Screen, string>> = { Today: '今日のカレンダー', Inbox: '今日のカレンダー', Projects: '今日のカレンダー', Calendar: 'Planning', 'AI Agents': '詳細', Memory: '記憶の詳細' };
+  const RIGHT_LABEL: Partial<Record<Screen, string>> = { Today: '今日のカレンダー', Tasks: '今日のカレンダー', Inbox: '今日のカレンダー', Projects: '今日のカレンダー', Calendar: 'Planning', 'AI Agents': '詳細', Memory: '記憶の詳細' };
   return (
     <div className="app" style={{ gridTemplateColumns: cols }}>
       <nav className={`side ${collapsed ? 'collapsed' : ''}`} aria-label="メイン">
@@ -240,6 +241,7 @@ export function App() {
         <div className="screen" key={screen} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         {error && <div role="alert" className="err">{error}</div>}
         {screen === 'Today' && <Today go={go} tasks={active} plan={plan} runs={runs} jobs={jobs} a={taskActions} act={act} openRun={(k, id) => { setSelected({ kind: k, id }); go('AI Agents'); }} />}
+        {screen === 'Tasks' && <TasksScreen tasks={tasks} projects={projects} a={taskActions} />}
         {screen === 'Inbox' && <Inbox inbox={inbox} candidates={candidates} act={act} />}
         {screen === 'Projects' && <Projects projects={projects} tasks={tasks} act={act} a={taskActions} refresh={refresh} />}
         {screen === 'Calendar' && <CalendarScreen plan={plan} caps={caps} onEdit={setEvEdit} onMove={moveEvent} />}
@@ -251,7 +253,7 @@ export function App() {
 
       {hasRight && <aside id="right-pane" className={rightCls} aria-label={RIGHT_LABEL[screen]} style={rightAsDrawer ? { width: Math.min(rightW, winW - 80) } : undefined}>
         {!rightAsDrawer && <Resizer side="right" value={rightEff} min={260} max={Math.max(260, Math.min(560, winW - sideEff - 480))} onChange={setRightW} onReset={() => setRightW(340)} label="右パネルの幅" />}
-        {(screen === 'Today' || screen === 'Inbox' || screen === 'Projects') && <DayPane plan={plan} projects={screen === 'Projects' ? projects : undefined} caps={caps} onEdit={setEvEdit} onMove={moveEvent} />}
+        {(screen === 'Today' || screen === 'Tasks' || screen === 'Inbox' || screen === 'Projects') && <DayPane plan={plan} projects={screen === 'Projects' ? projects : undefined} caps={caps} onEdit={setEvEdit} onMove={moveEvent} />}
         {screen === 'Calendar' && <PlanningPane plan={plan} />}
         {screen === 'AI Agents' && <AgentDetail sel={selected} runs={runs} jobs={jobs} act={act} />}
         {screen === 'Memory' && <div id="memory-detail" />}
@@ -262,7 +264,7 @@ export function App() {
       {editing && <TaskEditor task={editing} projects={projects} onClose={() => setEditing(null)} act={act} />}
       {help && <Modal title="キーボードショートカット" onClose={() => setHelp(false)}>
         <dl className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
-          {[['⌘1 〜 ⌘6', '画面を切り替え'], ['⌘,', 'Settings'], ['⌘N', 'タスクを追加'], ['⌘K', '検索'], ['⌘Z', '元に戻す'], ['ダブルクリック', 'タスク名を変更'], ['Esc', '閉じる'], ['?', 'この一覧']].flatMap(([k, v]) => [<dt key={`k${k}`}><kbd className="kbd">{k}</kbd></dt>, <dd key={`v${k}`}>{v}</dd>])}
+          {[['⌘1 〜 ⌘7', '画面を切り替え'], ['⌘,', 'Settings'], ['⌘N', 'タスクを追加'], ['⌘K', '検索'], ['⌘Z', '元に戻す'], ['ダブルクリック', 'タスク名を変更'], ['Esc', '閉じる'], ['?', 'この一覧']].flatMap(([k, v]) => [<dt key={`k${k}`}><kbd className="kbd">{k}</kbd></dt>, <dd key={`v${k}`}>{v}</dd>])}
         </dl>
         <div className="actions"><button className="btn primary" onClick={() => setHelp(false)}>閉じる</button></div>
       </Modal>}
@@ -272,7 +274,7 @@ export function App() {
 }
 
 type Act = <T>(p: Promise<Result<T>>, okMsg?: string, undo?: boolean) => Promise<Result<T>>;
-type TaskActs = { complete: (t: TaskRow) => unknown; remove: (t: TaskRow) => unknown; edit: (t: TaskRow) => void; delegate: (t: TaskRow) => unknown; today: (t: TaskRow, on: boolean) => unknown };
+type TaskActs = { complete: (t: TaskRow) => unknown; remove: (t: TaskRow) => unknown; edit: (t: TaskRow) => void; delegate: (t: TaskRow) => unknown; today: (t: TaskRow, on: boolean) => unknown; prep: (t: TaskRow) => unknown };
 const todayKey = () => ymd(Date.now());
 const isToday = (t: TaskRow) => t.today_on === todayKey() || t.status === 'in_progress';
 
@@ -386,9 +388,34 @@ function TaskEditor({ task, projects, onClose, act }: { task: TaskRow; projects:
 }
 
 /* ---------------- Today ---------------- */
+const dueShort = (ms: number) => { const d = new Date(ms); const t = new Date(); const hm2 = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === t.toDateString() ? `今日 ${hm2}まで` : `${d.getMonth() + 1}/${d.getDate()} ${hm2}まで`; };
+/** Subtasks found by 下調べ, under their task, plus the look-up's state. */
+function Subtasks({ parent, kids, parentToday, a, completing, complete }: { parent: TaskRow; kids: TaskRow[]; parentToday: boolean; a: TaskActs; completing: Set<string>; complete: (t: TaskRow) => void }) {
+  if (!kids.length && !parent.prep_status) return null;
+  return (<div className="subtasks">
+    {parent.prep_status === 'running' && <div className="prep"><span className="spin" />下調べ中… メール・カレンダー・関連タスクを確認しています</div>}
+    {parent.prep_status === 'failed' && <div className="prep bad">下調べできませんでした{parent.prep_note ? `(${parent.prep_note})` : ''} <button className="link" onClick={() => a.prep(parent)}>もう一度</button></div>}
+    {kids.map((k) => (
+      <div className={`row plain sub ${completing.has(k.id) ? 'completing' : ''}`} key={k.id}>
+        <button className="check" aria-label={`${k.title} を完了`} onClick={() => complete(k)}><Icon name="check" size={12} /></button>
+        <div className="grow"><div className="t">{k.title}</div>
+          {k.due_at && <div className="s"><span className={`due ${k.due_at < Date.now() ? 'bad' : k.due_at - Date.now() < 86_400_000 ? 'warn' : ''}`}>{dueShort(k.due_at)}</span></div>}</div>
+        <span className="meta">{k.estimated_minutes ? `${k.estimated_minutes}分` : ''}</span>
+        {!parentToday && (isToday(k) ? <button className="btn ghost sm" onClick={() => a.today(k, false)} title="今日から外す">今日</button> : <button className="btn sm" onClick={() => a.today(k, true)}>今日やる</button>)}
+        <Menu label={`${k.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(k) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(k) }]} />
+      </div>))}
+    {parent.prep_status === 'done' && parent.prep_note && <div className="prep meta"><Icon name="sparkle" size={13} />{parent.prep_note}</div>}
+  </div>);
+}
+
 function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: Screen) => void; tasks: TaskRow[]; plan: PlanView; runs: Run[]; jobs: Job[]; a: TaskActs; act: Act; openRun: (k: 'run' | 'job', id: string) => void }) {
-  const tasks = all.filter(isToday);
-  const later = all.filter((t) => !isToday(t));
+  const kidsOf = (id: string) => all.filter((x) => x.parent_id === id).sort((x, y) => (x.due_at ?? 9e15) - (y.due_at ?? 9e15));
+  const top = all.filter((t) => !t.parent_id || !all.some((p) => p.id === t.parent_id));
+  const inToday = (t: TaskRow) => isToday(t) || kidsOf(t.id).some(isToday);
+  const tasks = top.filter(inToday);
+  const later = top.filter((t) => !inToday(t));
+  /** What can actually be worked on today: a broken-down task's subtasks, otherwise the task itself. */
+  const doable = tasks.flatMap((t) => { const k = kidsOf(t.id); return k.length ? (isToday(t) ? k : k.filter(isToday)) : [t]; });
   const [skip, setSkip] = useState(0);
   const [text, setText] = useState('');
   const [completing, setCompleting] = useState<Set<string>>(new Set());
@@ -399,9 +426,9 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
     const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500;
     setTimeout(async () => { await a.complete(t); setCompleting((c) => { const n = new Set(c); n.delete(t.id); return n; }); }, delay);
   };
-  const order = [...tasks].sort((x, y) => Number(y.status === 'in_progress') - Number(x.status === 'in_progress') || (y.priority ?? 50) - (x.priority ?? 50));
+  const order = [...doable].sort((x, y) => Number(y.status === 'in_progress') - Number(x.status === 'in_progress') || (y.priority ?? 50) - (x.priority ?? 50));
   const next = order.length ? order[skip % order.length] : undefined;
-  const total = tasks.reduce((s, t) => s + (t.estimated_minutes ?? 0), 0);
+  const total = doable.reduce((s, t) => s + (t.estimated_minutes ?? 0), 0);
   const aiItems = [...jobs.filter((j) => ['running', 'queued', 'paused'].includes(j.status)).map((j) => ({ k: 'job' as const, j })), ...runs.filter((r) => r.status === 'review').map((r) => ({ k: 'run' as const, r }))];
   const now = new Date();
   return (<>
@@ -443,7 +470,7 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
     <div className="section">今日やる<span className="aside">{tasks.length}件・{dur(total)}</span></div>
     {tasks.length === 0 ? <div className="empty">今日やるタスクはまだありません。下の「あとでやる」から選ぶか、入力欄から追加できます。</div> : (
       <div>
-        {tasks.slice(0, 50).map((t) => (
+        {tasks.slice(0, 50).map((t) => (<Fragment key={t.id}>
           <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} key={t.id}>
             <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
             <div className="grow">
@@ -453,22 +480,26 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
               <div className="s">{[t.project_name, t.status === 'in_progress' && '作業中'].filter(Boolean).join('・') || '個人'}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div>
             </div>
             <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : '—'}</span>
-            <Menu label={`${t.title} のメニュー`} items={[{ label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: 'AIに下書きを依頼', icon: 'sparkle', onClick: () => a.delegate(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
-          </div>))}
+            <Menu label={`${t.title} のメニュー`} items={[{ label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '下調べしてサブタスクに分ける', icon: 'sparkle', onClick: () => a.prep(t) }, { label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: 'AIに下書きを依頼', icon: 'sparkle', onClick: () => a.delegate(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+          </div>
+          <Subtasks parent={t} kids={kidsOf(t.id)} parentToday={isToday(t)} a={a} completing={completing} complete={completeAnimated} />
+          </Fragment>))}
         {tasks.length > 50 && <p className="meta" style={{ padding: '10px 0' }}>ほか {tasks.length - 50} 件(表示は上位50件。検索で探せます)</p>}
       </div>)}
 
     <div className="section">あとでやる<span className="aside">{later.length}件</span></div>
     {later.length === 0 ? <div className="empty">ほかのタスクはありません。Inboxで「タスクに追加」したものがここに並びます。</div> : (
-      <div>{later.slice(0, 50).map((t) => (
+      <div>{later.slice(0, 50).map((t) => (<Fragment key={t.id}>
         <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} key={t.id}>
           <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
           <div className="grow"><div className="t">{t.title}</div>
             <div className="s">{t.project_name ?? '個人'}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div></div>
           <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : '—'}</span>
           <button className="btn" onClick={() => a.today(t, true)}><Icon name="plus" size={14} />今日やる</button>
-          <Menu label={`${t.title} のメニュー`} items={[{ label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
-        </div>))}
+          <Menu label={`${t.title} のメニュー`} items={[{ label: '下調べしてサブタスクに分ける', icon: 'sparkle', onClick: () => a.prep(t) }, { label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+        </div>
+        <Subtasks parent={t} kids={kidsOf(t.id)} parentToday={false} a={a} completing={completing} complete={completeAnimated} />
+        </Fragment>))}
         {later.length > 50 && <p className="meta" style={{ padding: '10px 0' }}>ほか {later.length - 50} 件</p>}</div>)}
 
     <div className="section"><Icon name="sparkle" size={16} />AIが担当している作業 <Demo /></div>
@@ -554,6 +585,54 @@ function Ghost({ cal, day, px, gap }: { cal: ReturnType<typeof useCalDrag>; day:
   if (!g || g.day !== day) return null;
   return (<div className={`tblock fixed ghost ${g.kind === 'create' ? 'new' : ''} ${cal.drag ? '' : 'saving'}`} style={{ top: px(g.start) + gap, height: Math.max(px(g.end) - px(g.start) - gap * 2, 18) }}>
     <b>{g.title || '(新しい予定)'}</b><small>{hm(g.start)} – {hm(g.end)}</small></div>);
+}
+
+/* ---------------- Tasks (all tasks) ---------------- */
+function TasksScreen({ tasks, projects, a }: { tasks: TaskRow[]; projects: Project[]; a: TaskActs }) {
+  const [view, setView] = useState<'open' | 'today' | 'later' | 'done'>('open');
+  const [proj, setProj] = useState('');
+  const [q, setQ] = useState('');
+  const [completing, setCompleting] = useState<Set<string>>(new Set());
+  const complete = (t: TaskRow) => { setCompleting((c) => new Set(c).add(t.id)); setTimeout(async () => { await a.complete(t); setCompleting((c) => { const n = new Set(c); n.delete(t.id); return n; }); }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400); };
+  const live = tasks.filter((t) => t.status !== 'cancelled' && t.status !== 'detected' && t.status !== 'triaged');
+  const kidsOf = (id: string, done: boolean) => live.filter((x) => x.parent_id === id && (x.status === 'completed') === done).sort((x, y) => (x.due_at ?? 9e15) - (y.due_at ?? 9e15));
+  const top = live.filter((t) => !t.parent_id || !live.some((p) => p.id === t.parent_id));
+  const todayish = (t: TaskRow) => isToday(t) || kidsOf(t.id, false).some(isToday);
+  const ql = q.trim().toLowerCase();
+  const shown = top.filter((t) => (view === 'done' ? t.status === 'completed' : t.status !== 'completed'))
+    .filter((t) => view === 'today' ? todayish(t) : view === 'later' ? !todayish(t) : true)
+    .filter((t) => !proj || (proj === '-' ? !t.project_id : t.project_id === proj))
+    .filter((t) => !ql || t.title.toLowerCase().includes(ql) || kidsOf(t.id, false).some((k) => k.title.toLowerCase().includes(ql)))
+    .sort((x, y) => Number(todayish(y)) - Number(todayish(x)) || ((x.due_at ?? (x.due_date ? Date.parse(x.due_date) : 9e15)) - (y.due_at ?? (y.due_date ? Date.parse(y.due_date) : 9e15))));
+  const open = top.filter((t) => t.status !== 'completed');
+  const count = { open: open.length, today: open.filter(todayish).length, later: open.filter((t) => !todayish(t)).length, done: top.length - open.length };
+  return (<>
+    <div className="head"><div><h1 className="title">Tasks</h1><div className="subtitle">すべてのタスクとサブタスク。「今日やる」を押したものだけが今日のカレンダーに入ります。</div></div></div>
+    <div className="tasks-filter">
+      <div className="tabs" role="tablist">
+        {([['open', 'すべて'], ['today', '今日やる'], ['later', 'あとでやる'], ['done', '完了']] as const).map(([k, l]) => <button key={k} role="tab" className="tab" aria-selected={view === k} onClick={() => setView(k)}>{l} {count[k]}</button>)}
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <select className="text" aria-label="プロジェクトで絞り込む" value={proj} onChange={(e) => setProj(e.target.value)} style={{ width: 170 }}><option value="">全プロジェクト</option><option value="-">プロジェクトなし</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <input className="text" aria-label="タスクを検索" placeholder="検索" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 180 }} />
+      </div>
+    </div>
+    {shown.length === 0 ? <div className="empty">{view === 'done' ? '完了したタスクはまだありません。' : q || proj ? '条件に合うタスクはありません。' : 'タスクはありません。Inboxで「タスクに追加」するか、Todayから追加できます。'}</div> : (
+      <div>{shown.slice(0, 300).map((t) => {
+        const open = kidsOf(t.id, false), done = kidsOf(t.id, true);
+        return (<Fragment key={t.id}>
+          <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`}>
+            <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => complete(t)}><Icon name="check" size={13} /></button>
+            <div className="grow"><div className="t">{t.title}</div>
+              <div className="s">{[t.project_name ?? '個人', (open.length + done.length) ? `サブタスク ${done.length}/${open.length + done.length}` : null, t.status === 'in_progress' ? '作業中' : null].filter(Boolean).join('・')}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div></div>
+            <span className="meta">{t.estimated_minutes && !open.length ? `${t.estimated_minutes}分` : ''}</span>
+            {t.status !== 'completed' && (isToday(t) ? <button className="btn ghost sm" onClick={() => a.today(t, false)} title="今日から外す">今日</button> : <button className="btn sm" onClick={() => a.today(t, true)}>今日やる</button>)}
+            <Menu label={`${t.title} のメニュー`} items={[{ label: '下調べしてサブタスクに分ける', icon: 'sparkle', onClick: () => a.prep(t) }, { label: '編集', icon: 'edit', onClick: () => a.edit(t) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+          </div>
+          <Subtasks parent={t} kids={view === 'done' ? done : open} parentToday={isToday(t)} a={a} completing={completing} complete={complete} />
+        </Fragment>);
+      })}</div>)}
+  </>);
 }
 
 /* ---------------- Inbox ---------------- */
