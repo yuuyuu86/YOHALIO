@@ -518,3 +518,5 @@ code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--h
 .tile.provider { border: 0; }
 @media (prefers-reduced-motion: no-preference) { .tblock.ghost.saving { animation: ghost-pulse 1s ease-in-out infinite alternate; } }
 @keyframes ghost-pulse { from { opacity: .75; } to { opacity: .45; } }
+.tile.provider.img { background: transparent; padding: 0; overflow: hidden; }
+.tile.provider.img img { width: 100%; height: 100%; object-fit: contain; display: block; }

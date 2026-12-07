@@ -3,6 +3,9 @@ import { DEFAULT_SCHEDULE, type IntegrationStatus, type PlanView, type Recipient
 import { createPortal } from 'react-dom';
 import { useCalDrag } from './calDrag';
 import { Icon } from './icons';
+import gmailIcon from '../../assets/providers/gmail.png';
+import classroomIcon from '../../assets/providers/classroom.png';
+import calendarIcon from '../../assets/providers/calendar.png';
 
 type Screen = 'Today' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings';
 type R<K extends keyof YohalioApi> = Awaited<ReturnType<YohalioApi[K]>>;
@@ -536,16 +539,17 @@ function Ghost({ cal, day, px, gap }: { cal: ReturnType<typeof useCalDrag>; day:
 }
 
 /* ---------------- Inbox ---------------- */
-/** Where an item came from. Drawn with YOHALIO's own line icons in each service's color (not their logos). */
-const PROVIDERS: Record<string, { name: string; icon: string; fg: string; bg: string }> = {
-  gmail: { name: 'Gmail', icon: 'mail', fg: '#C5221F', bg: '#FCE8E6' },
-  classroom: { name: 'Classroom', icon: 'school', fg: '#137333', bg: '#E6F4EA' },
+/** Where an item came from: official Google product icons, unaltered (see assets/providers/SOURCES.md). */
+const PROVIDERS: Record<string, { name: string; icon: string; fg: string; bg: string; img?: string }> = {
+  gmail: { name: 'Gmail', icon: 'mail', fg: '#C5221F', bg: '#FCE8E6', img: gmailIcon },
+  classroom: { name: 'Google Classroom', icon: 'school', fg: '#137333', bg: '#E6F4EA', img: classroomIcon },
   manual: { name: '手入力', icon: 'edit', fg: 'var(--secondary)', bg: 'var(--hover)' },
 };
 const providerOf = (x: { created_by?: string; provider?: string | null; integrationId?: string }) =>
   x.created_by === 'classroom_sync' ? 'classroom' : (x.provider ?? x.integrationId) === 'int_gmail_gas' ? 'gmail' : 'manual';
 function ProviderTile({ p }: { p: string }) {
   const v = PROVIDERS[p] ?? PROVIDERS.manual;
+  if (v.img) return <div className="tile provider img" title={v.name}><img src={v.img} alt={v.name} width={36} height={36} draggable={false} /></div>;
   return <div className="tile provider" style={{ color: v.fg, background: v.bg }} title={v.name} aria-label={v.name}><Icon name={v.icon} /></div>;
 }
 function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: TaskRow[]; act: Act }) {
@@ -715,7 +719,7 @@ function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: 
         </div>);
       })}
     </div>
-    <div className="legend"><span><i style={{ background: 'var(--fixed-bg)', border: '1px solid var(--info)' }} />Googleカレンダーの予定</span><span><i style={{ background: 'var(--work-bg)', border: '1px solid var(--text)' }} />作業</span><span><i style={{ background: 'var(--protected-bg)', border: '1px solid var(--success)' }} />保護時間</span></div>
+    <div className="legend"><span><i style={{ background: 'var(--fixed-bg)', border: '1px solid var(--info)' }} /><img src={calendarIcon} alt="" width={16} height={16} style={{ verticalAlign: '-3px' }} />Googleカレンダーの予定</span><span><i style={{ background: 'var(--work-bg)', border: '1px solid var(--text)' }} />作業</span><span><i style={{ background: 'var(--protected-bg)', border: '1px solid var(--success)' }} />保護時間</span></div>
     <p className="meta" style={{ margin: '12px 0 24px' }}>Googleカレンダーの予定は Settings › 連携 でオンにすると表示され、その時間には作業を入れません。書き込みを許可したキーなら、Googleカレンダーと同じように、空き時間をドラッグして追加、予定をドラッグで移動、下端をドラッグで長さを変更、クリックで編集できます(Escで取り消し)。勤務時間と休憩は Settings › 一般 で変えられます。</p>
   </>);
 }
