@@ -158,6 +158,9 @@ try {
   await nav('Tasks');
   check('Tasks tab lists tasks with subtasks from 下調べ', await ev(`document.querySelectorAll('main .row.plain').length>0 && !!document.querySelector('main .subtasks .row.sub')`));
   await shot('08_tasks');
+  await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
+  check('subtasks fold with the toggle', await ev(`!!document.querySelector('main .subtasks.folded') && !document.querySelector('main .subtasks.folded .row.sub')`));
+  await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
   const tid = await ev(`(()=>{const r=[...document.querySelectorAll('main .row.plain[data-task]')].find(r=>r.querySelector('.btn.sm')?.textContent.includes('今日やる'));if(!r)return null;r.querySelector('.opener').focus();return r.getAttribute('data-task')})()`);
   await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'t',bubbles:true}))`);
   check('T key puts the focused task on 今日やる', !!tid && await until(`window.yohalio.tasks().then(ts=>ts.find(t=>t.id===${JSON.stringify(tid ?? '')})?.today_on===new Date().toLocaleDateString('sv'))`));
@@ -242,10 +245,11 @@ try {
       check('the orb opens the ask card', await nev(`!!document.querySelector('.cn-card.ask')`));
       await nev(`[...document.querySelectorAll('.cn-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
       check('asking "next" answers from local data', (await nev(`document.querySelector('.cn-msg.yo .bubble')?.textContent ?? ''`)).length > 4);
-      await nev(`(()=>{const i=document.querySelector('input[aria-label="YOHALIOに質問"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'牛乳を買うを追加して');i.dispatchEvent(new Event('input',{bubbles:true}));i.closest('form').requestSubmit();})()`); await sleep(600);
-      check('add request proposes, does not create by itself', (await nev(`document.body.innerText`)).includes('「牛乳を買う」をタスクにしますか'));
-      await nev(`[...document.querySelectorAll('.cn-acts button')].find(b=>b.textContent==='タスクに追加').click()`); await sleep(600);
-      check('confirmed add creates the task', (await ev(`window.yohalio.tasks().then(t=>t.some(x=>x.title==='牛乳を買う'))`)) === true);
+      await nev(`(()=>{const i=document.querySelector('input[aria-label="YOHALIOに質問"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'牛乳を買うを追加して');i.dispatchEvent(new Event('input',{bubbles:true}));i.closest('form').requestSubmit();})()`);
+      const nuntil = async (e, ms = 5000) => { for (let t = 0; t < ms; t += 250) { if (await nev(e)) return true; await sleep(250); } return false; };
+      check('add request proposes, does not create by itself', await nuntil(`document.body.innerText.includes('「牛乳を買う」をタスクにしますか')`));
+      await nev(`[...document.querySelectorAll('.cn-acts button')].find(b=>b.textContent==='タスクに追加').click()`);
+      check('confirmed add creates the task', await until(`window.yohalio.tasks().then(t=>t.some(x=>x.title==='牛乳を買う'))`));
       await nshot('12_notch_ask');
       const y0 = await nev('window.screenY'); await nev(`window.yohalio.notchMoveBy({delta:-80})`); await sleep(300);
       check('notch slides along its edge', (await nev('window.screenY')) < y0);

@@ -439,22 +439,47 @@ function TaskEditor({ task, projects, onClose, act, a }: { task: TaskRow; projec
 /* ---------------- Today ---------------- */
 const dueShort = (ms: number) => { const d = new Date(ms); const t = new Date(); const hm2 = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === t.toDateString() ? `今日 ${hm2}まで` : `${d.getMonth() + 1}/${d.getDate()} ${hm2}まで`; };
 /** Subtasks found by 下調べ, under their task, plus the look-up's state. */
+/** Which tasks have their subtasks folded (kept across restarts). */
+const FOLD_KEY = 'yohalio.folded';
+const readFolded = () => { try { return new Set<string>(JSON.parse(localStorage.getItem(FOLD_KEY) ?? '[]')); } catch { return new Set<string>(); } };
+function useFolded(id: string): [boolean, () => void] {
+  const [f, setF] = useState(() => readFolded().has(id));
+  return [f, () => { const s = readFolded(); if (s.has(id)) s.delete(id); else s.add(id); localStorage.setItem(FOLD_KEY, JSON.stringify([...s].slice(-500))); setF(s.has(id)); }];
+}
+/** One line; if it does not fit, 「本文を見る」 shows the whole text. */
+function OneLine({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState(false); const [open, setOpen] = useState(false);
+  useEffect(() => { const el = ref.current; if (!el) return; const check = () => setOver(el.scrollWidth > el.clientWidth + 1); check(); const ro = new ResizeObserver(check); ro.observe(el); return () => ro.disconnect(); }, [text]);
+  return (<>
+    <div ref={ref} className={`t oneline ${open ? 'open' : ''}`}>{text}</div>
+    {(over || open) && <button className="link more" onClick={(e) => { e.stopPropagation(); setOpen(!open); }} onKeyDown={(e) => e.stopPropagation()}>{open ? '閉じる' : '本文を見る'}</button>}
+  </>);
+}
+
 function Subtasks({ parent, kids, parentToday, a, completing, complete, nextId, start }: { parent: TaskRow; kids: TaskRow[]; parentToday: boolean; a: TaskActs; completing: Set<string>; complete: (t: TaskRow) => void; nextId?: string; start?: (t: TaskRow) => void }) {
+  const [folded, toggle] = useFolded(parent.id);
   if (!kids.length && !parent.prep_status) return null;
-  return (<div className="subtasks">
+  const done = kids.filter((k) => k.status === 'completed').length;
+  return (<div className={`subtasks ${folded ? 'folded' : ''}`}>
+    {kids.length > 0 && <button className="sub-toggle" aria-expanded={!folded} onClick={toggle}>
+      <Icon name={folded ? 'chevronRight' : 'chevronDown'} size={14} />サブタスク {kids.length}件{done ? `(完了 ${done})` : ''}{folded && kids.some((k) => k.id === nextId) ? '・次にやるものがあります' : ''}
+    </button>}
+    {!folded && <>
     {parent.prep_status === 'running' && <div className="prep"><span className="spin" />下調べ中… メール・カレンダー・関連タスクを確認しています</div>}
     {parent.prep_status === 'failed' && <div className="prep bad">下調べできませんでした{parent.prep_note ? `(${parent.prep_note})` : ''} <button className="link" onClick={() => a.prep(parent)}>もう一度</button></div>}
     {kids.map((k) => (
       <div className={`row plain sub ${completing.has(k.id) ? 'completing' : ''}`} key={k.id} {...dragProps(k)}>
         <button className="check" aria-label={`${k.title} を完了`} onClick={() => complete(k)}><Icon name="check" size={12} /></button>
-        <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(k)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(k); }}><div className="t">{k.title}</div>
+        <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(k)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(k); }}><OneLine text={k.title} />
           {(k.due_at || k.status === 'in_progress') && <div className="s">{k.status === 'in_progress' && <span className="chip info" style={{ marginRight: 6 }}><span className="bullet" />作業中</span>}{k.due_at && <span className={`due ${k.due_at < Date.now() ? 'bad' : k.due_at - Date.now() < 86_400_000 ? 'warn' : ''}`}>{dueShort(k.due_at)}</span>}</div>}</div>
         <span className="meta">{k.estimated_minutes ? `${k.estimated_minutes}分` : ''}</span>
         {start && nextId === k.id && k.status !== 'in_progress' && <button className="btn primary sm" onClick={() => start(k)}><Icon name="play" size={13} />開始</button>}
         {!parentToday && (isToday(k) ? <button className="btn ghost sm" onClick={() => a.today(k, false)} title="今日から外す">今日</button> : <button className="btn sm" onClick={() => a.today(k, true)}>今日やる</button>)}
         <Menu label={`${k.title} のメニュー`} items={[{ label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(k) }]} />
       </div>))}
-    {parent.prep_status === 'done' && parent.prep_note && <div className="prep meta"><Icon name="sparkle" size={13} />{parent.prep_note}</div>}
+    {parent.prep_status === 'done' && parent.prep_note && <div className="prep meta"><Icon name="sparkle" size={13} /><span className="oneline-plain" title={parent.prep_note}>{parent.prep_note}</span></div>}
+    </>}
   </div>);
 }
 
