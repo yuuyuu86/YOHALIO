@@ -578,3 +578,4 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .slack-row .row { border-bottom: 0; }
 .slack-panel { padding: 4px 16px 14px 64px; animation: fade-in .15s ease; }
 .list > .slack-row + .row, .list > .row + .slack-row { border-top: 1px solid var(--border); }
+.slack-more { grid-column: 1 / -1; text-align: center; padding: 8px 0; }

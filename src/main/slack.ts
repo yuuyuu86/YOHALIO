@@ -53,7 +53,7 @@ export async function slackTest(cred: SlackCred): Promise<{ team: string; user: 
 
 export async function slackChannels(cred: SlackCred): Promise<SlackChannel[]> {
   const out: SlackChannel[] = []; let cursor = '';
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 50; i++) { // up to 10,000 channels
     let r: { channels: { id: string; name: string; is_private: boolean; is_member: boolean; is_archived: boolean }[]; response_metadata?: { next_cursor?: string } };
     try { r = await slackCall(cred, 'conversations.list', { types: 'public_channel,private_channel', exclude_archived: true, limit: 200, ...(cursor ? { cursor } : {}) }); }
     catch (e) { // without groups:read, fall back to public channels only

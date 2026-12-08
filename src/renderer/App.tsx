@@ -1254,6 +1254,8 @@ function SlackRow({ item, chip, onChange }: { item: IntegrationStatus; chip: rea
   const [token, setToken] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const [chs, setChs] = useState<{ id: string; name: string; isPrivate: boolean; isMember: boolean }[] | null>(null);
   const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(200);
+  useEffect(() => setLimit(200), [q]);
   const load = useCallback(async () => { const x = await api().slackStatus(); setSt(x); setOpen((o) => (o === null ? x.prefs.enabled : o)); }, []);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => window.yohalioEvents.on((e) => { if (e.type === 'synced') void load(); }), [load]);
@@ -1286,12 +1288,13 @@ function SlackRow({ item, chip, onChange }: { item: IntegrationStatus; chip: rea
           <input className="text" aria-label="チャンネルを検索" placeholder="検索" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginLeft: 'auto', width: 150 }} />
         </div>
         {chs === null ? <div className="meta">チャンネルを読み込み中…</div> : (
-          <div className="slack-chs">{shown.slice(0, 200).map((c) => (
+          <div className="slack-chs" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 80 && limit < shown.length) setLimit((n) => n + 200); }}>{shown.slice(0, limit).map((c) => (
             <label key={c.id} className="slack-ch" title={c.isMember ? '' : '参加していないチャンネルは読めないことがあります'}>
               <input type="checkbox" className="rowcheck" checked={st.prefs.channels.includes(c.id)} onChange={(e) => pick(c.id, e.target.checked)} />
               <span>#{c.name}</span>{c.isPrivate && <span className="meta">非公開</span>}{!c.isMember && <span className="meta">未参加</span>}
             </label>))}
-            {shown.length === 0 && <div className="meta">チャンネルがありません。</div>}</div>)}
+            {shown.length === 0 && <div className="meta">チャンネルがありません。</div>}
+            {limit < shown.length && <div className="meta slack-more">スクロールで続きを表示({Math.min(limit, shown.length)} / {shown.length}件)</div>}</div>)}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
           <span className="meta" style={{ flex: 1 }}>{st.status.team ? `${st.status.team}・${st.status.user}` : ''}{st.status.at ? ` ・ ${st.status.ok === false ? st.status.message : `前回 ${st.status.count ?? 0}件`}` : ''}</span>
           {st.prefs.enabled && <button className="btn sm" disabled={busy} onClick={async () => { setBusy(true); await api().slackSyncNow(); setBusy(false); await load(); }}>{busy ? '同期中…' : '今すぐ同期'}</button>}
