@@ -54,7 +54,7 @@ export class Service {
     this.db.exec('BEGIN');
     try {
       this.db.prepare("INSERT INTO source_items(id,integration_id,external_id,source_type,author_ref,content,content_hash,occurred_at,synced_at,processing_status) VALUES(?,?,?,?,?,?,?,?,?,?)")
-        .run(sid, integrationId, input.externalId, integrationId === 'int_mock' ? 'synthetic_message' : 'gmail_message', integrationId === 'int_mock' ? 'synthetic' : 'gmail', input.text, digest(input.text), t, t, ex.label === 'ignore' ? 'ignored' : 'processed');
+        .run(sid, integrationId, input.externalId, integrationId === 'int_mock' ? 'synthetic_message' : integrationId === 'int_slack' ? 'slack_message' : 'gmail_message', integrationId === 'int_mock' ? 'synthetic' : integrationId === 'int_slack' ? 'slack' : 'gmail', input.text, digest(input.text), t, t, ex.label === 'ignore' ? 'ignored' : 'processed');
       let taskId: string | null = null;
       if (ex.label === 'candidate') {
         taskId = id('task');
@@ -83,7 +83,7 @@ export class Service {
   inbox(): { sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null; integrationId: string }[] {
     return this.db.prepare(`SELECT s.id AS sourceId, s.content, s.processing_status AS status, s.source_type AS sourceType, s.integration_id AS integrationId, s.synced_at AS syncedAt, ts.task_id AS taskId, t.status AS taskStatus
       FROM source_items s LEFT JOIN task_sources ts ON ts.source_id=s.id LEFT JOIN tasks t ON t.id=ts.task_id
-      WHERE s.integration_id IN ('int_mock','int_gmail_gas') AND s.deleted_at IS NULL ORDER BY s.synced_at DESC, s.rowid DESC LIMIT 200`).all() as never;
+      WHERE s.integration_id IN ('int_mock','int_gmail_gas','int_slack') AND s.deleted_at IS NULL ORDER BY s.synced_at DESC, s.rowid DESC LIMIT 200`).all() as never;
   }
 
   /** The user explicitly accepts a candidate; AI never marks acceptance by itself. Optimistic locking via version. */

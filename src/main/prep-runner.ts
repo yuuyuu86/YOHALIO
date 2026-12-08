@@ -9,11 +9,11 @@ const D = 86_400_000;
 const words = (s: string) => (s.toLowerCase().match(/[a-z0-9]{3,}|[぀-ヿ一-鿿]{2,}/g) ?? []).filter((w) => !['ください', 'について', 'お願い', 'します', 'いたします', '招待', 'invitation'].includes(w));
 const dueOf = (t: TaskRow) => t.due_at ?? (t.due_date ? new Date(`${t.due_date}T17:00:00`).getTime() : null);
 
-export async function gatherContext(db: DatabaseSync, svc: Service, cred: GasCred | null, t: TaskRow, opts: { calendar: boolean; gmail: boolean }, now = Date.now()): Promise<PrepContext> {
+export async function gatherContext(db: DatabaseSync, svc: Service, cred: GasCred | null, t: TaskRow, opts: { calendar: boolean; gmail: boolean; slackThread?: (externalId: string) => Promise<string[]> }, now = Date.now()): Promise<PrepContext> {
   const src = svc.sourceOf(t.id);
   const sources: string[] = [];
   let mail: PrepContext['mail'] = null; let invite: PrepContext['invite'] = null;
-  const kind: PrepContext['task']['kind'] = t.created_by === 'classroom_sync' ? 'classroom' : src?.integrationId === 'int_gmail_gas' ? 'mail' : 'manual';
+  const kind: PrepContext['task']['kind'] = t.created_by === 'classroom_sync' ? 'classroom' : src?.integrationId === 'int_gmail_gas' || src?.integrationId === 'int_slack' ? 'mail' : 'manual';
 
   // 1) The original mail, in full (body + calendar invite attachment).
   if (src?.integrationId === 'int_gmail_gas' && cred && opts.gmail) {
@@ -23,6 +23,10 @@ export async function gatherContext(db: DatabaseSync, svc: Service, cred: GasCre
       sources.push('メール本文');
       if (m.ics) { invite = parseIcs(m.ics); if (invite) sources.push('招待ファイル'); }
     } catch { /* fall back to the stored subject/snippet */ }
+  }
+  // Slack: the whole thread the request came from.
+  if (src?.integrationId === 'int_slack' && opts.slackThread) {
+    try { const th = await opts.slackThread(src.externalId); if (th.length > 1) { mail = { subject: src.content.split('\n')[0], from: src.content.split('\n').at(-1)?.replace(/^— /, '') ?? null, date: null, body: th.join('\n---\n').slice(0, 4000) }; sources.push('Slackのスレッド'); } } catch { /* optional */ }
   }
   if (!mail && src) { mail = { subject: src.content.split('\n')[0], from: null, date: null, body: src.content.slice(0, 2000) }; sources.push('依頼の文面'); }
   if (!invite && mail) invite = inviteFromSubject(mail.subject, now);
@@ -68,7 +72,7 @@ export async function gatherContext(db: DatabaseSync, svc: Service, cred: GasCre
   return { now, task: { title: t.title, dueAt, minutes: t.estimated_minutes, kind: invite ? 'invite' : kind }, mail, invite, calendar: cal, conflicts, relatedMails, relatedTasks, memories, sources };
 }
 
-export async function runPrep(db: DatabaseSync, svc: Service, taskId: string, deps: { cred: GasCred | null; prefs: { calendar: boolean; gmail: boolean }; ai: ((prompt: string) => Promise<string>) | null; now?: number }): Promise<{ count: number; by: 'ai' | 'rules' }> {
+export async function runPrep(db: DatabaseSync, svc: Service, taskId: string, deps: { cred: GasCred | null; prefs: { calendar: boolean; gmail: boolean; slackThread?: (externalId: string) => Promise<string[]> }; ai: ((prompt: string) => Promise<string>) | null; now?: number }): Promise<{ count: number; by: 'ai' | 'rules' }> {
   const t = svc.getTask(taskId); if (!t || t.parent_id) return { count: 0, by: 'rules' };
   svc.setPrep(taskId, 'running', null);
   try {

@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globa
 import { answer } from '../core/assistant';
 import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
 import { runPrep } from './prep-runner';
+import { slackChannels, slackTest, slackThread, syncSlack, type SlackCred, type SlackPrefs } from './slack';
 import { CalendarMirror } from '../core/calendar';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
@@ -68,7 +69,7 @@ async function drainPrep() {
     const id = prepQueue.shift()!;
     const cred = readGasCred(); const gp = gasPrefs();
     const ai = aiPrefs().codex ? async (p: string) => { for (let i = 0; ; i++) { try { return await codexRun(p, 180_000); } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } } } : null;
-    try { await runPrep(db, svc, id, { cred, prefs: { calendar: gp.calendar, gmail: gp.gmail }, ai }); } catch (e) { console.error('[prep]', e instanceof Error ? e.name : 'error'); }
+    try { await runPrep(db, svc, id, { cred, prefs: { calendar: gp.calendar, gmail: gp.gmail, slackThread: (() => { const sc = readSlackCred(); return sc ? (x: string) => slackThread(sc, x) : undefined; })() }, ai }); } catch (e) { console.error('[prep]', e instanceof Error ? e.name : 'error'); }
     notifyAll(); schedulePush();
   }
   prepRunning = false;
@@ -171,6 +172,39 @@ const getSetting = <T,>(key: string, fallback: T): T => { const r = db.prepare("
 const putSetting = (key: string, v: unknown) => db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default',?,?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(key, JSON.stringify(v));
 const gasPrefs = () => getSetting<GasPrefs>('gas_prefs', { calendar: false, classroom: false, gmail: false, pushPlan: false });
 const aiPrefs = () => getSetting<{ codex: boolean }>('ai_prefs', { codex: false });
+/* ---- Slack (read only): User OAuth Token, encrypted like the GasAPI key ---- */
+const slackPath = () => join(app.getPath('userData'), 'slack.cred');
+function readSlackCred(): SlackCred | null {
+  try { if (!existsSync(slackPath()) || !safeStorage.isEncryptionAvailable()) return null; return JSON.parse(safeStorage.decryptString(readFileSync(slackPath()))) as SlackCred; } catch { return null; }
+}
+const slackPrefs = () => getSetting<SlackPrefs>('slack_prefs', { enabled: false, channels: [] });
+type SlackStatus = { at: number; ok?: boolean; count?: number; message?: string; team?: string; user?: string };
+let slackSyncing = false;
+async function syncSlackNow(): Promise<SlackStatus> {
+  const cred = readSlackCred(); const p = slackPrefs(); const prev = getSetting<SlackStatus>('slack_status', { at: 0 });
+  if (!cred || !p.enabled || !p.channels.length || slackSyncing) return prev;
+  slackSyncing = true;
+  try {
+    let st: SlackStatus;
+    try { const r = await syncSlack(db, svc, cred, p); st = { ...prev, at: Date.now(), ok: true, count: r.count, message: undefined }; }
+    catch (e) { st = { ...prev, at: Date.now(), ok: false, message: errMsg(e) }; }
+    putSetting('slack_status', st); notifyAll();
+    return st;
+  } finally { slackSyncing = false; }
+}
+handle('slackStatus', null, () => ({ configured: !!readSlackCred(), encryptionAvailable: safeStorage.isEncryptionAvailable(), prefs: slackPrefs(), status: getSetting<SlackStatus>('slack_status', { at: 0 }) }));
+handle('slackSetToken', z.object({ token: z.string().trim().min(10).max(300) }), (a) => asResult(async () => {
+  if (!safeStorage.isEncryptionAvailable()) throw new IntegrationError('UNSUPPORTED', 'この環境では暗号化保存を利用できないため保存しません');
+  const who = await slackTest({ token: a.token }); // only a token that works is saved
+  writeFileSync(slackPath(), safeStorage.encryptString(JSON.stringify({ token: a.token })), { mode: 0o600 });
+  putSetting('slack_status', { at: 0, team: who.team, user: who.user });
+  return { team: who.team, user: who.user };
+}));
+handle('slackClearToken', null, () => { rmSync(slackPath(), { force: true }); putSetting('slack_prefs', { enabled: false, channels: [] }); putSetting('slack_status', { at: 0 }); return { ok: true as const, data: { configured: false as const } }; });
+handle('slackChannels', null, () => asResult(async () => { const c = readSlackCred(); if (!c) throw new IntegrationError('NO_CRED', 'Slackのトークンがありません'); return slackChannels(c); }));
+handle('setSlackPrefs', z.object({ enabled: z.boolean(), channels: z.array(z.string().regex(/^[A-Z0-9]{5,20}$/)).max(30) }), (a) => { putSetting('slack_prefs', a); if (a.enabled) setTimeout(() => void syncSlackNow(), 300); return { ok: true as const, data: a }; });
+handle('slackSyncNow', null, async () => ({ ok: true as const, data: await syncSlackNow() }));
+
 function readGasCred(): GasCred | null {
   try { if (!existsSync(credPath()) || !safeStorage.isEncryptionAvailable()) return null; return JSON.parse(safeStorage.decryptString(readFileSync(credPath()))) as GasCred; } catch { return null; }
 }
@@ -235,8 +269,8 @@ handle('gasTest', null, async () => {
 handle('gasSyncNow', null, async () => ({ ok: true as const, data: await syncAll() }));
 handle('aiStatus', null, async () => ({ prefs: aiPrefs(), codex: await codexStatus() }));
 handle('setAiPrefs', z.object({ codex: z.boolean() }), (a) => { putSetting('ai_prefs', a); return { ok: true as const, data: a }; });
-setTimeout(() => { void syncAll(); }, 8000).unref();
-setInterval(() => { void syncAll(); }, 15 * 60_000).unref();
+setTimeout(() => { void syncAll(); void syncSlackNow(); }, 8000).unref();
+setInterval(() => { void syncAll(); void syncSlackNow(); }, 15 * 60_000).unref();
 
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function computePlan(): PlanView {
@@ -347,7 +381,7 @@ handle('notchMenu', z.object({ pinned: z.boolean() }), (a) => {
   Menu.buildFromTemplate([
     { label: '開いたままにする', type: 'checkbox', checked: a.pinned, enabled: !prefs.alwaysShow, click: () => notchEvent({ type: 'pin', pinned: !a.pinned }) },
     { label: 'YOHALIOを開く', click: () => openMainWindow() },
-    { label: '今すぐ同期', enabled: !!readGasCred(), click: () => { void syncAll(); } },
+    { label: '今すぐ同期', enabled: !!readGasCred() || !!readSlackCred(), click: () => { void syncAll(); void syncSlackNow(); } },
     { type: 'separator' },
     { label: '位置', submenu: [radio('右端', 'right'), radio('左端', 'left'), radio('上端', 'top'), radio('下端', 'bottom'), { type: 'separator' }, { label: '中央に戻す', click: () => setPrefs({ offset: 0.5 }) }] },
     { label: 'サイズ', submenu: [size('小', 'small'), size('中', 'medium'), size('大', 'large')] },
@@ -420,7 +454,9 @@ handle('integrations', null, async (): Promise<IntegrationStatus[]> => {
     { id: 'classroom', name: 'Google Classroom(GasAPI)', gate: 'GasAPI', state: svcState(gp.classroom, st.classroom), note: note(gp.classroom, st.classroom, '件の未提出課題') },
     { id: 'gmail', name: 'Gmail(GasAPI)', gate: 'GasAPI', state: svcState(gp.gmail, st.gmail), note: note(gp.gmail, st.gmail, '件の新着') },
     { id: 'notion-calendar', name: 'Notion Calendar', gate: 'Google Calendar', state: gp.calendar && cred ? 'connected' : 'not_connected', note: 'Notion CalendarはGoogle Calendarの予定を表示するので、Google Calendarをオンにすれば同じ予定が計画に入ります' },
-    { id: 'slack', name: 'Slack', gate: 'Slack App', state: 'not_connected', note: '未対応(Slackアプリの作成とトークンが必要)' },
+    (() => { const sp = slackPrefs(); const ss = getSetting<SlackStatus>('slack_status', { at: 0 }); const on = !!readSlackCred();
+      return { id: 'slack', name: 'Slack', gate: 'Slack App', state: (!on || !sp.enabled ? 'not_connected' : ss.ok === false ? 'blocked' : 'connected') as IntegrationStatus['state'],
+        note: !on ? 'トークンを下で保存してください' : !sp.enabled ? `${ss.team ?? ''} に接続済み・オフ(下でチャンネルを選んでオン)` : ss.ok === false ? ss.message ?? '取得に失敗しました' : ss.at ? `${sp.channels.length}チャンネル・前回 ${ss.count ?? 0}件の新着` : '次の同期で取得します' }; })(),
   ];
 });
 

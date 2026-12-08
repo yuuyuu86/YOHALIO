@@ -65,6 +65,12 @@ export interface YohalioApi {
   gasPrefs(): Promise<{ prefs: { calendar: boolean; classroom: boolean; gmail: boolean; pushPlan?: boolean }; status: { at: number; calendar?: SvcResult; classroom?: SvcResult; gmail?: SvcResult; push?: SvcResult; caps?: { create: boolean; patch: boolean; delete: boolean } }; configured: boolean }>;
   setGasPrefs(i: { calendar: boolean; classroom: boolean; gmail: boolean; pushPlan?: boolean }): Promise<Result<{ calendar: boolean; classroom: boolean; gmail: boolean; pushPlan?: boolean }>>;
   gasTest(): Promise<Result<{ apiVersion: string; actions: number; readOnly: boolean | null }>>;
+  slackStatus(): Promise<{ configured: boolean; encryptionAvailable: boolean; prefs: { enabled: boolean; channels: string[] }; status: { at: number; ok?: boolean; count?: number; message?: string; team?: string; user?: string } }>;
+  slackSetToken(i: { token: string }): Promise<Result<{ team: string; user: string }>>;
+  slackClearToken(): Promise<Result<{ configured: false }>>;
+  slackChannels(): Promise<Result<{ id: string; name: string; isPrivate: boolean; isMember: boolean }[]>>;
+  setSlackPrefs(i: { enabled: boolean; channels: string[] }): Promise<Result<{ enabled: boolean; channels: string[] }>>;
+  slackSyncNow(): Promise<Result<{ at: number; ok?: boolean; count?: number; message?: string }>>;
   gasSyncNow(): Promise<Result<{ at: number; calendar?: SvcResult; classroom?: SvcResult; gmail?: SvcResult }>>;
   aiStatus(): Promise<{ prefs: { codex: boolean }; codex: { installed: boolean; loggedIn: boolean; detail: string } }>;
   setAiPrefs(i: { codex: boolean }): Promise<Result<{ codex: boolean }>>;
@@ -77,4 +83,4 @@ export interface YohalioApi {
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'setToday', 'prepTask', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'gasPrefs', 'setGasPrefs', 'gasTest', 'gasSyncNow', 'aiStatus', 'setAiPrefs', 'calCaps', 'calEventGet', 'calEventCreate', 'calEventUpdate', 'calEventDelete', 'memories', 'addMemory', 'setMemoryStatus'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'setToday', 'prepTask', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'gasPrefs', 'setGasPrefs', 'gasTest', 'gasSyncNow', 'slackStatus', 'slackSetToken', 'slackClearToken', 'slackChannels', 'setSlackPrefs', 'slackSyncNow', 'aiStatus', 'setAiPrefs', 'calCaps', 'calEventGet', 'calEventCreate', 'calEventUpdate', 'calEventDelete', 'memories', 'addMemory', 'setMemoryStatus'] as const;

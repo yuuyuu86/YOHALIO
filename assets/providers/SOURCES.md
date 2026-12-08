@@ -16,3 +16,10 @@ Guidance: https://about.google/brand-resource-center/guidance/ ・ https://partn
 
 Gmail, Google Calendar and Google Classroom are trademarks of Google LLC. YOHALIO is not affiliated with or endorsed by Google.
 These files are not covered by this repository's MIT license.
+
+## Slack
+| File | Source |
+|---|---|
+| slack.png | https://a.slack-edge.com/80588/marketing/img/meta/slack_hash_256.png (retrieved 2026-12-08, unaltered) |
+
+Shown only next to Inbox items that came from Slack. Slack and the Slack logo are trademarks of Slack Technologies, LLC. YOHALIO is not affiliated with or endorsed by Slack. Guidance: https://slack.com/media-kit — not covered by this repository's MIT license.

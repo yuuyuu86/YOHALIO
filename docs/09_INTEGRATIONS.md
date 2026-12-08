@@ -29,3 +29,10 @@ Google Calendarの予定・Notion DBの日付を各正本から取得。共通�
 
 ## v1.1 追加仕様
 `docs/16_GOOGLE_WORKSPACE_GASAPI.md` をGoogle連携の詳細仕様とする。GasAPIを既存の公式経路に追加するが、選択はアカウント・サービス単位で排他的。認証拒否や規約制限を別経路で回避しない。CalendarはNotion Calendarと共通の正本で重複を防ぐ。
+
+## Slack(v1.5 実装)
+ユーザーが自分で作ったSlackアプリの User OAuth Token(xoxp-)を Settings › 連携 › Slack に貼る。保存前に `auth.test` で確認し、safeStorage で暗号化して `userData/slack.cred` に保存(画面・ログに出さない)。
+- 呼べるのは読み取りだけ: auth.test / conversations.list / conversations.history / conversations.replies / users.info。投稿・リアクション・既読化はクライアント側で拒否。
+- 必要な User Token Scopes: channels:history, channels:read, users:read(非公開チャンネルは groups:history, groups:read)。
+- 選んだチャンネル(最大30)の直近3日、15分ごと。自分の投稿・参加通知・botは除外。自分へのメンションは自分宛て、他人だけへのメンションは他人宛てとして抽出器へ。重複は `slack:<channel>:<ts>` で防止。
+- 「タスクに追加」後の下調べではスレッド全体(conversations.replies)を読む。
