@@ -1,6 +1,6 @@
 // CDP e2e: launches the built Electron app with a fresh profile, drives the main flows, saves light/dark screenshots.
 import { spawn } from 'node:child_process';
-import { writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electron from 'electron';
@@ -156,11 +156,12 @@ try {
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'3',metaKey:true,bubbles:true}))`); await sleep(400);
   check('⌘3 switches to Inbox', await ev(`document.querySelector('main').getAttribute('aria-label')==='Inbox'`));
   await nav('Tasks');
-  check('Tasks tab lists tasks with subtasks from 下調べ', await ev(`document.querySelectorAll('main .row.plain').length>0 && !!document.querySelector('main .subtasks .row.sub')`));
+  check('subtasks start folded', await ev(`!!document.querySelector('main .subtasks.folded') && !document.querySelector('main .subtasks .row.sub')`));
+  await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
+  check('Tasks tab lists tasks with subtasks from 下調べ (open with the toggle)', await ev(`document.querySelectorAll('main .row.plain').length>0 && !!document.querySelector('main .subtasks .row.sub')`));
   await shot('08_tasks');
   await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
-  check('subtasks fold with the toggle', await ev(`!!document.querySelector('main .subtasks.folded') && !document.querySelector('main .subtasks.folded .row.sub')`));
-  await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
+  check('subtasks fold again with the toggle', await ev(`!document.querySelector('main .subtasks:not(.folded) .row.sub') || document.querySelectorAll('main .subtasks:not(.folded)').length < document.querySelectorAll('main .subtasks').length`));
   const tid = await ev(`(()=>{const r=[...document.querySelectorAll('main .row.plain[data-task]')].find(r=>r.querySelector('.btn.sm')?.textContent.includes('今日やる'));if(!r)return null;r.querySelector('.opener').focus();return r.getAttribute('data-task')})()`);
   await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'t',bubbles:true}))`);
   check('T key puts the focused task on 今日やる', !!tid && await until(`window.yohalio.tasks().then(ts=>ts.find(t=>t.id===${JSON.stringify(tid ?? '')})?.today_on===new Date().toLocaleDateString('sv'))`));
@@ -273,4 +274,5 @@ try {
   check('no error banner left on screen', errs === 0);
 } catch (e) { console.error(e); failed++; }
 proc.kill();
+await sleep(800); try { rmSync(userData, { recursive: true, force: true }); } catch { /* best effort */ } // don't leave a test profile behind each run
 process.exit(failed ? 1 : 0);
