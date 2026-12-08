@@ -632,21 +632,26 @@ function useTimeZoom(key: string, hoursCount: number, base: number, fill: boolea
 
 function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; projects?: Project[]; caps: EditCaps; onEdit: (e: EventEdit) => void; onMove: MoveFn }) {
   const { DAY_START, DAY_END, WORK_LIMIT, PROTECTED, hasBreak } = hoursOf(plan);
-  const now = new Date();
+  // ‹ › moves the day shown; 0 = today. Google events are kept from last week to the end of next week.
+  const [off, setOff] = useState(0);
+  const isTodayView = off === 0;
+  const now = (() => { const d = new Date(); d.setDate(d.getDate() + off); return d; })();
+  const d0 = (() => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); })();
   const hours = Array.from({ length: (DAY_END - DAY_START) / 60 + 1 }, (_, i) => DAY_START / 60 + i);
   const tz = useTimeZoom('yohalio.zoom.day', hours.length - 1, 48, true);
   const H = tz.hourPx;
   const px = (m: number) => ((m - DAY_START) / 60) * H;
   const blocks = [
     ...(hasBreak ? [{ ...PROTECTED, kind: 'protected', key: 'protected' }] : []),
-    ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end), title: p.title, kind: p.fixed ? 'work timed' : 'work', key: p.taskId })),
+    ...(isTodayView ? plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end), title: p.title, kind: p.fixed ? 'work timed' : 'work', key: p.taskId }))
+      : (plan.scheduled ?? []).filter((x) => x.startAt >= d0 && x.startAt < d0 + 86_400_000).map((x) => ({ start: Math.round((x.startAt - d0) / 60000), end: Math.round((x.endAt - d0) / 60000), title: x.title, kind: 'work timed', key: x.taskId }))),
   ].filter((b) => b.end > DAY_START && b.start < DAY_END).map((b) => ({ ...b, start: Math.max(b.start, DAY_START), end: Math.min(b.end, DAY_END) }));
   const [nowMin, setNowMin] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
   useEffect(() => { const t = setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 60_000); return () => clearInterval(t); }, []);
   const days = [now];
   const cal = useCalDrag({ days, dayStart: DAY_START, dayEnd: DAY_END, pxPerHour: H, canCreate: !!caps?.create, canPatch: !!caps?.patch,
     onCreate: (s, e) => onEdit({ mode: 'new', startAt: s, endAt: e }), onOpen: (id) => onEdit({ mode: 'edit', eventId: id }), onChange: onMove });
-  const evs = todayEvents(plan).filter((e) => e.end > DAY_START && e.start < DAY_END && !cal.hidden(e.eventId));
+  const evs = eventsOn(plan, now).filter((e) => e.end > DAY_START && e.start < DAY_END && !cal.hidden(e.eventId));
   const work = plan.placed.reduce((s, p) => s + toMin(p.end) - toMin(p.start), 0);
   // Free time = working hours minus break, planned work and Google Calendar events (overlaps counted once).
   const busy = (() => { const sp = [...(hasBreak ? [PROTECTED] : []), ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end) })), ...todayEvents(plan)].map((x) => [Math.max(x.start, DAY_START), Math.min(x.end, DAY_END)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
@@ -656,7 +661,12 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
   useEffect(() => { const el = tz.ref.current; if (el && el.scrollHeight > el.clientHeight + 4 && nowMin >= DAY_START && nowMin <= DAY_END) el.scrollTop = Math.max(0, px(nowMin) - el.clientHeight / 3); }, [tz.hourPx > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   return (<div className="daypane">
     <div className="rp-head"><h2 className="title" style={{ fontSize: 24 }}>Calendar</h2>{Math.abs(tz.zoom - 1) > 0.01 && <button className="btn sm ghost" title="ピンチで拡大・縮小できます" onClick={tz.reset}>{Math.round(tz.zoom * 100)}% ・ 元に戻す</button>}</div>
-    <div className="subtitle">{dayLabel(now)}</div>
+    <div className="day-nav">
+      <button className="btn sm ghost" aria-label="前の日" title="前の日" disabled={off <= -7} onClick={() => setOff((o) => o - 1)}>‹</button>
+      <span className="subtitle" aria-live="polite">{dayLabel(now)}{!isTodayView && <em> ・ {off < 0 ? `${-off}日前` : `${off}日後`}</em>}</span>
+      <button className="btn sm ghost" aria-label="次の日" title="次の日" disabled={off >= 13} onClick={() => setOff((o) => o + 1)}>›</button>
+      {!isTodayView && <button className="btn sm ghost" onClick={() => setOff(0)}>今日</button>}
+    </div>
     <div className="tl-scroll" ref={tz.ref} title="ピンチで時間軸を拡大・縮小">
     <div className={`timeline ${caps?.create ? 'creatable' : ''} ${H < 40 ? 'tight' : ''}`} style={{ height: (hours.length - 1) * H }} {...cal.colProps(0)}>
       {hours.map((h) => <div className="hour" key={h} style={{ height: h === hours[hours.length - 1] ? 0 : H }}><span>{h}:00</span></div>)}
@@ -669,7 +679,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
           <b>{e.title}</b><small>{hm(s)} – {hm(en)}</small>{caps?.patch && <i {...cal.resizeProps(e, 0)} />}
         </div>); })}
       <Ghost cal={cal} day={0} px={px} gap={1} />
-      {nowMin >= DAY_START && nowMin <= DAY_END && <div className="now-line" style={{ top: px(nowMin) }} aria-label={`現在 ${hm(nowMin)}`}><span>{hm(nowMin)}</span></div>}
+      {isTodayView && nowMin >= DAY_START && nowMin <= DAY_END && <div className="now-line" style={{ top: px(nowMin) }} aria-label={`現在 ${hm(nowMin)}`}><span>{hm(nowMin)}</span></div>}
     </div>
     </div>
     {projects ? (
@@ -681,7 +691,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
             <span className="swatch" style={{ background: p.color ?? '#4B5563' }} /><span style={{ flex: 1 }}>{p.name}</span><span className="meta">{dur(p.remainingMinutes)}</span>
           </div>))}
       </div>
-    ) : (
+    ) : !isTodayView ? null : (
       <div className="card pad">
         <div style={{ fontWeight: 600 }}>今日の作業量</div>
         <div className="bar" style={{ margin: '12px 0 8px' }}><i style={{ width: `${Math.min(100, (work / WORK_LIMIT) * 100)}%` }} /></div>

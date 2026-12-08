@@ -66,8 +66,8 @@ export async function gasDiagnose(cred: GasCred): Promise<{ apiVersion?: string;
 
 type GEvent = { id: string; extendedProperties?: { private?: Record<string, string> }; attendees?: unknown[]; status?: string; summary?: string; recurringEventId?: string; originalStartTime?: { dateTime?: string; date?: string }; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; transparency?: string };
 export async function syncCalendar(db: DatabaseSync, cred: GasCred): Promise<ServiceResult> {
-  const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - ((from.getDay() + 6) % 7)); // this Monday
-  const to = new Date(from); to.setDate(to.getDate() + 14);
+  const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - ((from.getDay() + 6) % 7) - 7); // last Monday: the day view can look back
+  const to = new Date(from); to.setDate(to.getDate() + 28); // ...and forward through next week
   const items = await listAll<GEvent>(cred, 'calendar.events.list', { timeMin: rfc3339(from), timeMax: rfc3339(to), singleEvents: true, orderBy: 'startTime', pageSize: GAS_MAX_PAGE });
   const mirror = new CalendarMirror(db, 'ws_default', 'int_gcal_gas');
   const events: ExtEvent[] = []; const keep = new Set<string>();

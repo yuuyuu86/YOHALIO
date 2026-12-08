@@ -305,7 +305,7 @@ function computePlan(): PlanView {
   const mon = new Date(day0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   const weekEnd = new Date(mon); weekEnd.setDate(weekEnd.getDate() + 7);
   const mirror = gasPrefs().calendar ? new CalendarMirror(db, 'ws_default', 'int_gcal_gas') : null;
-  const week = mirror ? mirror.timedBetween(mon.getTime(), weekEnd.getTime()) : [];
+  const week = mirror ? mirror.timedBetween(mon.getTime() - 7 * 86_400_000, weekEnd.getTime() + 14 * 86_400_000) : []; // last week … next week, for the day view's ‹ ›
   const toDayMin = (ms: number) => Math.round((ms - day0.getTime()) / 60000);
   const todayEvents = week.filter((e) => e.endAt > day0.getTime() && e.startAt < day0.getTime() + 86_400_000)
     .map((e) => ({ title: e.title, start: Math.max(0, toDayMin(e.startAt)), end: Math.min(24 * 60, toDayMin(e.endAt)) })).filter((e) => e.end > e.start);
