@@ -74,11 +74,12 @@ async function drainPrep() {
   }
   prepRunning = false;
 }
-const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject', 'setToday', 'prepTask']);
+const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject', 'setToday', 'prepTask', 'setTaskSchedule']);
 const text = z.string().trim().min(1).max(4000);
 const idS = z.string().min(1).max(64);
 
-handle('tasks', null, () => svc.listTasks());
+handle('tasks', null, () => { svc.autoToday(); return svc.listTasks(); });
+svc.backfillWhen(); // read dates from earlier tasks once per start (only fills empty fields)
 handle('inbox', null, () => svc.inbox());
 handle('ingest', z.object({ externalId: idS, text, recipient: z.enum(['self', 'other', 'unknown']) }), (a) => svc.ingest(a));
 handle('accept', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => { const r = svc.acceptTask(a.taskId, a.expectedVersion); if (r.ok) enqueuePrep(a.taskId); return r; });
@@ -103,6 +104,7 @@ handle('audit', null, () => svc.auditLog());
 handle('projects', null, () => svc.listProjects());
 handle('createProject', z.object({ name: z.string().max(100) }), (a) => svc.createProject(a.name));
 handle('createTask', z.object({ title: z.string().max(200), projectId: idS.optional(), estimatedMinutes: z.number().int().min(1).max(1440).optional(), today: z.boolean().optional() }), (a) => svc.createTask(a));
+handle('setTaskSchedule', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), startAt: z.number().int().nullable(), endAt: z.number().int().nullable() }), (a) => svc.setSchedule(a.taskId, a.expectedVersion, a.startAt, a.endAt));
 handle('setToday', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), on: z.boolean() }), (a) => svc.setToday(a.taskId, a.expectedVersion, a.on));
 handle('deleteTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.deleteTask(a.taskId, a.expectedVersion));
 handle('undo', null, () => svc.undo());
@@ -244,7 +246,11 @@ async function syncAll(): Promise<SyncStatus> {
 function todayBlocks() {
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const at = (hm: string) => d0.getTime() + (Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))) * 60_000;
-  return computePlan().placed.map((p) => ({ taskId: p.taskId, title: p.title, startAt: at(p.start), endAt: at(p.end) }));
+  const plan = computePlan(); const end = d0.getTime() + 86_400_000;
+  const today = plan.placed.map((p) => ({ taskId: p.taskId, title: p.title, startAt: at(p.start), endAt: at(p.end) }));
+  // Tasks with a set time on later days go on the calendar too.
+  const later = (plan.scheduled ?? []).filter((x) => x.startAt >= end && !today.some((t) => t.taskId === x.taskId));
+  return [...today, ...later];
 }
 // After a change that moves the plan, push it a little later (coalesced) instead of on every click.
 let pushTimer: NodeJS.Timeout | undefined;
@@ -286,7 +292,8 @@ setInterval(() => { void syncAll(); void syncSlackNow(); }, 15 * 60_000).unref()
 
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function computePlan(): PlanView {
-  // Only tasks the user picked for today (「今日やる」), plus anything already in progress.
+  // Only tasks the user picked for today (「今日やる」, also set by itself when a task's day comes), plus anything in progress.
+  svc.autoToday();
   const tday = localDay();
   const all = svc.listTasks().filter((t) => (t.commitment === 'accepted' || t.commitment === 'not_required') && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status));
   const openKids = new Map<string, number>(); for (const t of all) if (t.parent_id) openKids.set(t.parent_id, (openKids.get(t.parent_id) ?? 0) + 1);
@@ -302,21 +309,29 @@ function computePlan(): PlanView {
   const toDayMin = (ms: number) => Math.round((ms - day0.getTime()) / 60000);
   const todayEvents = week.filter((e) => e.endAt > day0.getTime() && e.startAt < day0.getTime() + 86_400_000)
     .map((e) => ({ title: e.title, start: Math.max(0, toDayMin(e.startAt)), end: Math.min(24 * 60, toDayMin(e.endAt)) })).filter((e) => e.end > e.start);
+  // Tasks with a set time stay at that time; the rest fill the free time around them.
+  const durOf = (t: { scheduled_at: number | null; scheduled_end: number | null; estimated_minutes: number | null }) => Math.max(15, Math.round(((t.scheduled_end ?? 0) - (t.scheduled_at ?? 0)) / 60000) || t.estimated_minutes || 60);
+  const timed = tasks.filter((t) => t.scheduled_at !== null && t.scheduled_at >= day0.getTime() && t.scheduled_at < day0.getTime() + 86_400_000)
+    .map((t) => ({ t, start: toDayMin(t.scheduled_at!), end: Math.min(24 * 60, toDayMin(t.scheduled_at!) + durOf(t)) }));
+  const timedIds = new Set(timed.map((x) => x.t.id));
   const r = svc.plan({
     // Never plan into the past: start from now (rounded up to 15 min) within the working hours.
     availableWindows: (() => { const d = new Date(); const n = Math.ceil((d.getHours() * 60 + d.getMinutes()) / 15) * 15; const st = Math.max(sc.dayStart, n); return st < sc.dayEnd ? [{ start: st, end: sc.dayEnd }] : []; })(),
-    fixed: todayEvents.map((e) => ({ start: e.start, end: e.end, title: e.title })), // from Google Calendar via GasAPI when enabled
+    fixed: [...todayEvents.map((e) => ({ start: e.start, end: e.end, title: e.title })), ...timed.map((x) => ({ start: x.start, end: x.end, title: x.t.title }))], // Google Calendar + tasks with a set time
     protectedSpans: sc.breakEnd > sc.breakStart ? [{ start: sc.breakStart, end: sc.breakEnd, title: '休憩' }] : [],
     workLimitMinutes: sc.limit,
     // A day has limited hours: only the top 200 candidates by priority are considered (keeps planning O(1) in backlog size).
-    tasks: [...tasks].sort((a, b) => (b.priority ?? 50) - (a.priority ?? 50)).slice(0, 200).map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: t.priority ?? 50 })),
+    tasks: [...tasks].filter((t) => !timedIds.has(t.id)).sort((a, b) => (b.priority ?? 50) - (a.priority ?? 50)).slice(0, 200).map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: t.priority ?? 50 })),
   });
   const title = (id: string) => tasks.find((t) => t.id === id)?.title ?? id;
   return {
-    placed: r.placed.map((p) => ({ taskId: p.taskId, title: title(p.taskId), start: fmt(p.start), end: fmt(p.end) })),
+    placed: [...timed.map((x) => ({ taskId: x.t.id, title: x.t.title, start: fmt(x.start), end: fmt(x.end), fixed: true })), ...r.placed.map((p) => ({ taskId: p.taskId, title: title(p.taskId), start: fmt(p.start), end: fmt(p.end) }))].sort((a, b) => a.start.localeCompare(b.start)),
     unplaced: r.unplaced.map((u) => ({ ...u, title: title(u.taskId) })),
     schedule: sc,
     events: week.map((e) => ({ eventId: e.eventId, title: e.title, startAt: e.startAt, endAt: e.endAt })),
+    // Tasks with a set time over the next two weeks (shown on the week calendar, written to Google Calendar).
+    scheduled: all.filter((t) => t.scheduled_at !== null && t.scheduled_at >= mon.getTime() && t.scheduled_at < day0.getTime() + 15 * 86_400_000)
+      .map((t) => ({ taskId: t.id, title: t.title, startAt: t.scheduled_at!, endAt: t.scheduled_at! + durOf(t) * 60_000 })),
   };
 }
 handle('planToday', null, () => computePlan());

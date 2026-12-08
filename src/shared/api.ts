@@ -10,7 +10,7 @@ export interface IntegrationStatus { id: string; name: string; gate: string; sta
 export interface Schedule { dayStart: number; dayEnd: number; breakStart: number; breakEnd: number; limit: number } // minutes from midnight / minutes
 export const DEFAULT_SCHEDULE: Schedule = { dayStart: 9 * 60, dayEnd: 18 * 60, breakStart: 12 * 60, breakEnd: 13 * 60, limit: 240 };
 export interface SvcResult { ok: boolean; count?: number; message?: string }
-export interface PlanView { placed: { taskId: string; title: string; start: string; end: string }[]; unplaced: { taskId: string; title: string; reason: string }[]; schedule?: Schedule; events?: { eventId: string; title: string; startAt: number; endAt: number }[] }
+export interface PlanView { placed: { taskId: string; title: string; start: string; end: string; fixed?: boolean }[]; unplaced: { taskId: string; title: string; reason: string }[]; schedule?: Schedule; events?: { eventId: string; title: string; startAt: number; endAt: number }[]; scheduled?: { taskId: string; title: string; startAt: number; endAt: number }[] }
 
 /** Typed allowlist exposed to the renderer. No generic invoke. */
 export interface YohalioApi {
@@ -31,6 +31,7 @@ export interface YohalioApi {
   createTask(i: { title: string; projectId?: string; estimatedMinutes?: number; today?: boolean }): Promise<Result<TaskRow>>;
   setToday(i: { taskId: string; expectedVersion: number; on: boolean }): Promise<Result<TaskRow>>;
   prepTask(i: { taskId: string }): Promise<Result<{ queued: true }>>;
+  setTaskSchedule(i: { taskId: string; expectedVersion: number; startAt: number | null; endAt: number | null }): Promise<Result<TaskRow>>;
   deleteTask(i: { taskId: string; expectedVersion: number }): Promise<Result<{ id: string }>>;
   undo(): Promise<Result<{ label: string }>>;
   search(i: { q: string }): Promise<{ kind: 'task' | 'source'; id: string; text: string }[]>;
@@ -84,4 +85,4 @@ export interface YohalioApi {
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
 }
-export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'setToday', 'prepTask', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'gasPrefs', 'setGasPrefs', 'gasTest', 'gasSyncNow', 'slackStatus', 'slackSetToken', 'slackClearToken', 'slackChannels', 'setSlackPrefs', 'slackSyncNow', 'openSource', 'aiStatus', 'setAiPrefs', 'calCaps', 'calEventGet', 'calEventCreate', 'calEventUpdate', 'calEventDelete', 'memories', 'addMemory', 'setMemoryStatus'] as const;
+export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'setToday', 'prepTask', 'setTaskSchedule', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'gasPrefs', 'setGasPrefs', 'gasTest', 'gasSyncNow', 'slackStatus', 'slackSetToken', 'slackClearToken', 'slackChannels', 'setSlackPrefs', 'slackSyncNow', 'openSource', 'aiStatus', 'setAiPrefs', 'calCaps', 'calEventGet', 'calEventCreate', 'calEventUpdate', 'calEventDelete', 'memories', 'addMemory', 'setMemoryStatus'] as const;

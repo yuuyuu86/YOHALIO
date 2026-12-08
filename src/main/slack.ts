@@ -94,7 +94,7 @@ export const titleOf = (text: string) => (text.split('\n').map((l) => l.replace(
 
 /** One message waiting to be judged. `direct`: mentions you. `broadcast`: @channel/@here/@everyone or a user group. */
 export type Candidate = { id: string; channel: string; who: string; text: string; direct: boolean; broadcast: boolean };
-export type Verdict = { id: string; task: boolean; title?: string; due?: string | null };
+export type Verdict = { id: string; task: boolean; title?: string; due?: string | null; start?: number | null; end?: number | null };
 /** Decides which messages are tasks for the user. AI when available; otherwise the rules in `ruleJudge`. */
 export type Judge = (items: Candidate[], now: number) => Promise<Verdict[]>;
 
@@ -112,7 +112,8 @@ export function aiJudgePrompt(items: Candidate[], now: number): string {
     'タスクとする: 本人にメンションして何かを頼んでいる / 本人が提出・回答・準備・参加登録などをしないといけない。',
     'タスクにしない: お知らせ・告知・報告・雑談・お礼・挨拶・イベントの宣伝・他の人宛ての依頼・全員向けで本人の行動が要らないもの。迷ったらタスクにしない。',
     'タスクには、何をするかが分かる短い件名(30字以内、「〜する」)と、期限(わかれば YYYY-MM-DD、なければ null)を付けてください。',
-    '出力はJSONだけ: {"items":[{"id":"…","task":true,"title":"…","due":null},{"id":"…","task":false}]}',
+    '時刻の決まった予定(会議・訓練・集合・面談など)なら、開始 start と終了 end を ISO 8601(タイムゾーン付き)で付けてください。本文に書かれていない時刻は作らないこと(不明なら null)。',
+    '出力はJSONだけ: {"items":[{"id":"…","task":true,"title":"…","due":null,"start":null,"end":null},{"id":"…","task":false}]}',
     `いま: ${new Date(now).toISOString()}`,
     '',
     'メッセージ:',
@@ -121,7 +122,7 @@ export function aiJudgePrompt(items: Candidate[], now: number): string {
 }
 export function parseAiJudge(raw: string, items: Candidate[]): Verdict[] | null {
   const m = /\{[\s\S]*\}/.exec(raw); if (!m) return null;
-  let j: { items?: { id?: unknown; task?: unknown; title?: unknown; due?: unknown }[] };
+  let j: { items?: { id?: unknown; task?: unknown; title?: unknown; due?: unknown; start?: unknown; end?: unknown }[] };
   try { j = JSON.parse(m[0]); } catch { return null; }
   if (!Array.isArray(j.items)) return null;
   const ids = new Set(items.map((c) => c.id));
@@ -129,6 +130,8 @@ export function parseAiJudge(raw: string, items: Candidate[]): Verdict[] | null 
     id: x.id as string, task: x.task as boolean,
     title: typeof x.title === 'string' ? x.title.replace(/[\r\n]+/g, ' ').trim().slice(0, 80) : undefined,
     due: typeof x.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.due) ? x.due : null,
+    start: typeof x.start === 'string' && Number.isFinite(Date.parse(x.start)) ? Date.parse(x.start) : null,
+    end: typeof x.end === 'string' && typeof x.start === 'string' && Date.parse(x.end) > Date.parse(x.start) ? Date.parse(x.end) : null,
   }));
 }
 
@@ -191,7 +194,7 @@ export async function syncSlack(db: DatabaseSync, svc: Service, cred: SlackCred,
     for (const c of batch) {
       const v = byId.get(c.id);
       if (v?.task) {
-        const res = svc.ingest({ externalId: c.id, text: `${c.text}\n— ${c.who}`, recipient: 'self', sourceUrl: link(c.id), judged: { title: v.title || titleOf(c.text), dueDate: v.due ?? null, reason: c.direct ? 'Slackで自分宛てに頼まれている' : 'Slackの全員宛ての連絡で、自分の対応が必要' } }, 'int_slack');
+        const res = svc.ingest({ externalId: c.id, text: `${c.text}\n— ${c.who}`, recipient: 'self', sourceUrl: link(c.id), judged: { title: v.title || titleOf(c.text), dueDate: v.due ?? null, startAt: v.start ?? null, endAt: v.end ?? null, reason: c.direct ? 'Slackで自分宛てに頼まれている' : 'Slackの全員宛ての連絡で、自分の対応が必要' } }, 'int_slack');
         if (res.ok && !res.data.duplicate) n++;
       }
       if (v) db.prepare('INSERT OR IGNORE INTO slack_seen(id,at) VALUES(?,?)').run(c.id, now); // unjudged ones are retried next time

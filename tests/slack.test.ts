@@ -61,7 +61,7 @@ describe('Slack (read only)', () => {
   });
   it('AI verdicts are validated: unknown ids and junk ignored', () => {
     const items = [{ id: 'a', channel: 'C', who: 'x', text: 't', direct: true, broadcast: false }];
-    expect(parseAiJudge('{"items":[{"id":"a","task":true,"title":"資料を読む","due":"2026-12-09"},{"id":"zz","task":true}]}', items)).toEqual([{ id: 'a', task: true, title: '資料を読む', due: '2026-12-09' }]);
+    expect(parseAiJudge('{"items":[{"id":"a","task":true,"title":"資料を読む","due":"2026-12-09"},{"id":"zz","task":true}]}', items)).toEqual([{ id: 'a', task: true, title: '資料を読む', due: '2026-12-09', start: null, end: null }]);
     expect(parseAiJudge('no', items)).toBeNull();
   });
   it('without AI: only a direct request to you becomes a candidate; announcements, chat, own posts, joins and bots do not', async () => {

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { localDay } from './db';
+import { parseWhen, type When } from './when';
 import { extract, type Extraction, type Recipient } from './extract';
 import { schedule, type SchedInput } from './scheduler';
 import { checkApproval, digest, type Approval } from './gate';
@@ -16,8 +17,8 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: { code: stri
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
-export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; source_url: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null }
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,
+export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; source_url: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null; scheduled_at: number | null; scheduled_end: number | null; plan_on: string | null }
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
   (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider,
@@ -46,7 +47,7 @@ export class Service {
 
   /** Vertical slice step 1-3: synthetic request -> structured -> source-linked task candidate. Idempotent per externalId. */
   /** `judged`: an upstream judge (Slack: AI or rules) already decided this is a request for the user; use its title/due. */
-  ingest(input: { externalId: string; text: string; recipient: Recipient; sourceUrl?: string; judged?: { title: string; dueDate: string | null; reason: string } }, integrationId = 'int_mock'): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
+  ingest(input: { externalId: string; text: string; recipient: Recipient; sourceUrl?: string; judged?: { title: string; dueDate: string | null; reason: string; startAt?: number | null; endAt?: number | null } }, integrationId = 'int_mock'): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
     if (!input.text.trim()) return err('VALIDATION', '本文が空です');
     const dup = this.db.prepare('SELECT id FROM source_items WHERE integration_id=? AND external_id=?').get(integrationId, input.externalId) as { id: string } | undefined;
     const base = extract(input.text, input.recipient);
@@ -66,6 +67,7 @@ export class Service {
         this.db.prepare("INSERT INTO tasks(id,workspace_id,title,status,commitment,execution_type,due_date,timezone,deadline_certainty,estimated_minutes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
           .run(taskId, WS, ex.title, 'detected', 'proposed', 'human', dueDate, dueDate ? 'Asia/Tokyo' : null, dueDate ? 'inferred' : 'unknown', 60, 'mock_extractor', t, t);
         this.db.prepare('INSERT INTO task_sources(task_id,source_id) VALUES(?,?)').run(taskId, sid);
+        this.applyWhen(taskId, input.judged?.startAt ? { kind: 'at', startAt: input.judged.startAt, endAt: input.judged.endAt ?? null } : parseWhen(input.text), !!input.judged?.dueDate);
         this.db.prepare("INSERT INTO task_field_evidence(id,task_id,field_name,source_id,origin,certainty,value_json) VALUES(?,?,?,?,?,?,?)")
           .run(id('ev'), taskId, 'commitment', sid, 'inference', 'inferred', JSON.stringify(ex.commitment));
       }
@@ -266,12 +268,41 @@ export class Service {
     return this.listTasks().filter((x) => x.parent_id === parentId);
   }
 
+  /** Store what was read from the text: a set time, a deadline, or a day to do it. Never overwrites what the user set. */
+  applyWhen(taskId: string, w: When | null, keepDue: boolean) {
+    if (!w) return;
+    if (w.kind === 'at') this.db.prepare('UPDATE tasks SET scheduled_at=COALESCE(scheduled_at,?), scheduled_end=COALESCE(scheduled_end,?) WHERE id=?').run(w.startAt, w.endAt, taskId);
+    else if (w.kind === 'on') this.db.prepare('UPDATE tasks SET plan_on=COALESCE(plan_on,?) WHERE id=?').run(w.date, taskId);
+    else if (!keepDue) this.db.prepare("UPDATE tasks SET due_date=COALESCE(due_date,?), due_at=COALESCE(due_at,?), timezone=COALESCE(timezone,'Asia/Tokyo'), deadline_certainty=CASE WHEN deadline_certainty='confirmed' THEN 'confirmed' ELSE 'inferred' END WHERE id=?").run(w.date, w.dueAt, taskId);
+  }
+  /** Tasks whose day has come go into 今日やる by themselves: a set time today, a day to do it, or a deadline today/past. Not if the user took it off today. */
+  autoToday(day = localDay()) {
+    const d0 = new Date(`${day}T00:00:00`).getTime(); const d1 = d0 + 86_400_000;
+    return this.db.prepare(`UPDATE tasks SET today_on=?, version=version+1 WHERE deleted_at IS NULL AND (today_on IS NULL OR today_on<>?) AND (today_skip IS NULL OR today_skip<>?)
+      AND commitment IN ('accepted','not_required') AND status NOT IN ('completed','cancelled','detected','triaged')
+      AND ((scheduled_at>=? AND scheduled_at<?) OR plan_on<=? OR due_date<=? OR (due_at IS NOT NULL AND due_at<?))`).run(day, day, day, d0, d1, day, day, d1).changes;
+  }
+  /** Earlier tasks: read dates from their text once (relative words are read against when the task was made). */
+  backfillWhen() {
+    const rows = this.db.prepare(`SELECT t.id, t.title, t.created_at, t.due_date, (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS src
+      FROM tasks t WHERE t.deleted_at IS NULL AND t.status NOT IN ('completed','cancelled') AND t.scheduled_at IS NULL AND t.plan_on IS NULL`).all() as { id: string; title: string; created_at: number; due_date: string | null; src: string | null }[];
+    for (const r of rows) this.applyWhen(r.id, parseWhen(r.src ?? r.title, new Date(r.created_at)), !!r.due_date);
+  }
+  /** The user sets or clears the calendar time of a task. */
+  setSchedule(taskId: string, expectedVersion: number, startAt: number | null, endAt: number | null): Result<TaskRow> {
+    if (startAt !== null && endAt !== null && endAt <= startAt) return err('VALIDATION', '終了は開始より後にしてください');
+    const r = this.db.prepare('UPDATE tasks SET scheduled_at=?, scheduled_end=?, version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL').run(startAt, endAt, now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
+    this.audit('set_schedule', taskId, 'ok', startAt ? 'set' : 'cleared');
+    return ok(this.getTask(taskId)!);
+  }
+
   /** 「今日やる」: put an active task on today's plan, or take it off. Undoable. */
   setToday(taskId: string, expectedVersion: number, on: boolean): Result<TaskRow> {
     const cur = this.getTask(taskId);
     if (!cur) return err('NOT_FOUND', 'タスクがありません');
     if (on && (!(cur.commitment === 'accepted' || cur.commitment === 'not_required') || ['completed', 'cancelled', 'detected', 'triaged'].includes(cur.status))) return err('VALIDATION', 'このタスクは今日の予定に入れられません');
-    const r = this.db.prepare('UPDATE tasks SET today_on=?, version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL').run(on ? localDay() : null, now(), taskId, expectedVersion);
+    const r = this.db.prepare('UPDATE tasks SET today_on=?, today_skip=?, version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL').run(on ? localDay() : null, on ? null : localDay(), now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
     this.pushUndo(on ? '今日やる' : '今日から外す', { op: 'set_today', taskId, todayOn: cur.today_on });
     this.audit('set_today', taskId, 'ok', on ? 'on' : 'off');
@@ -304,6 +335,7 @@ export class Service {
     const tid = id('task'); const t = now();
     this.db.prepare("INSERT INTO tasks(id,workspace_id,project_id,title,status,commitment,execution_type,estimated_minutes,created_by,created_at,updated_at,today_on) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
       .run(tid, WS, input.projectId ?? null, title, 'ready', 'not_required', 'human', input.estimatedMinutes ?? null, 'user', t, t, input.today ? localDay() : null);
+    this.applyWhen(tid, parseWhen(title), false);
     this.pushUndo(`作成: ${title}`, { op: 'soft_delete', taskId: tid });
     this.audit('create_task', tid, 'ok', 'manual');
     return ok(this.getTask(tid)!);

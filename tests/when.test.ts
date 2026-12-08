@@ -1,0 +1,33 @@
+import { describe, it, expect } from 'vitest';
+import { parseWhen } from '../src/core/when';
+
+// Monday 2026-12-07 10:00 local
+const now = new Date(2026, 11, 7, 10, 0);
+const at = (m: number, d: number, h: number, mi = 0, y = 2026) => new Date(y, m - 1, d, h, mi).getTime();
+
+describe('parseWhen', () => {
+  it('a set time becomes a calendar entry', () => {
+    expect(parseWhen('12/10 14:00から避難器具訓練', now)).toEqual({ kind: 'at', startAt: at(12, 10, 14), endAt: null });
+    expect(parseWhen('明日 10:00-11:30 定例', now)).toEqual({ kind: 'at', startAt: at(12, 8, 10), endAt: at(12, 8, 11, 30) });
+    expect(parseWhen('金曜の15時半に打ち合わせ', now)).toEqual({ kind: 'at', startAt: at(12, 11, 15, 30), endAt: null });
+    expect(parseWhen('12月9日(水) 2時〜3時 面談', now)).toEqual({ kind: 'at', startAt: at(12, 9, 14), endAt: at(12, 9, 15) });
+    expect(parseWhen('明日の朝6時に集合', now)).toEqual({ kind: 'at', startAt: at(12, 8, 6), endAt: null });
+    expect(parseWhen('来週月曜 午後1時 ミーティング', now)).toEqual({ kind: 'at', startAt: at(12, 14, 13), endAt: null });
+    expect(parseWhen('１２／１０　１４：００', now)).toEqual({ kind: 'at', startAt: at(12, 10, 14), endAt: null });
+  });
+  it('"まで" makes it a deadline', () => {
+    expect(parseWhen('金曜までに資料を提出してください', now)).toEqual({ kind: 'due', date: '2026-12-11', dueAt: null });
+    expect(parseWhen('12/10 17時締切', now)).toEqual({ kind: 'due', date: '2026-12-10', dueAt: at(12, 10, 17) });
+    expect(parseWhen('明日までに見積もりを作って', now)).toEqual({ kind: 'due', date: '2026-12-08', dueAt: null });
+  });
+  it('a day without time is a day to do it', () => {
+    expect(parseWhen('12/12 大掃除', now)).toEqual({ kind: 'on', date: '2026-12-12' });
+    expect(parseWhen('1/5 仕事始め', now)).toEqual({ kind: 'on', date: '2027-01-05' }); // early January means next year
+  });
+  it('does not invent dates or times', () => {
+    expect(parseWhen('資料を作ってください', now)).toBeNull();
+    expect(parseWhen('3人で集まる', now)).toBeNull();
+    expect(parseWhen('9時に集合', now)).toBeNull(); // 9:00 today has passed, no date: unclear
+    expect(parseWhen('バージョン2/3を確認', now)).toBeNull();
+  });
+});

@@ -18,7 +18,9 @@ export function openDb(path = ':memory:'): DatabaseSync {
     db.prepare("UPDATE tasks SET today_on=? WHERE deleted_at IS NULL AND commitment IN ('accepted','not_required') AND status NOT IN ('completed','cancelled','detected','triaged')").run(localDay());
   }
   // v1.4: subtasks found by 「下調べ」 (parent_id), and the state/notes of that look-up.
-  for (const [c, ty] of [['parent_id', 'TEXT'], ['prep_status', 'TEXT'], ['prep_note', 'TEXT'], ['sort_order', 'INTEGER']]) {
+  for (const [c, ty] of [['parent_id', 'TEXT'], ['prep_status', 'TEXT'], ['prep_note', 'TEXT'], ['sort_order', 'INTEGER'],
+    // v1.6: dates read from the task (or set by the user): a set time on the calendar, a day to do it, and a day the user took it off 今日やる.
+    ['scheduled_at', 'INTEGER'], ['scheduled_end', 'INTEGER'], ['plan_on', 'TEXT'], ['today_skip', 'TEXT']]) {
     if (!(db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).some((x) => x.name === c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} ${ty}`);
   }
   return db;

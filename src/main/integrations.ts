@@ -166,23 +166,26 @@ export async function deleteEvent(cred: GasCred, eventId: string, notify: boolea
  * so the calendar is not rewritten every time the plan shifts. Only events YOHALIO created itself are ever touched.
  */
 export async function pushPlan(db: DatabaseSync, cred: GasCred, blocks: { taskId: string; title: string; startAt: number; endAt: number }[], now = Date.now()): Promise<ServiceResult> {
+  // Blocks can be today's planned work or a task with a set time on a later day. Each mapping remembers its block's day.
   new CalendarMirror(db, 'ws_default', 'int_gcal_gas'); // ensures the integration row exists
-  const day = new Date(now); day.setHours(0, 0, 0, 0); const dayKey = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  const keyOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const todayKey = keyOf(now);
   const maps = db.prepare("SELECT id, internal_id taskId, external_id eventId, revision FROM external_mappings WHERE integration_id='int_gcal_gas' AND entity_type='plan_block'").all() as { id: string; taskId: string; eventId: string; revision: string }[];
-  const rev = (b: { startAt: number; endAt: number }) => `${dayKey}|${b.startAt}|${b.endAt}`;
+  const rev = (b: { startAt: number; endAt: number }) => `${keyOf(b.startAt)}|${b.startAt}|${b.endAt}`;
   let n = 0;
   for (const m of maps) {
     const [mDay, mStart] = m.revision.split('|'); const started = Number(mStart) <= now;
     const b = blocks.find((x) => x.taskId === m.taskId);
-    if (mDay !== dayKey || started) {
-      if (mDay !== dayKey || !b) db.prepare('DELETE FROM external_mappings WHERE id=?').run(m.id); // past blocks stay in the calendar as a record
+    if (mDay < todayKey || started) {
+      if (mDay < todayKey || !b) db.prepare('DELETE FROM external_mappings WHERE id=?').run(m.id); // past blocks stay in the calendar as a record
       continue;
     }
     if (!b) { try { await deleteEvent(cred, m.eventId, false); } catch (e) { if ((e as IntegrationError).code !== 'UPSTREAM_NOT_FOUND') throw e; } db.prepare('DELETE FROM external_mappings WHERE id=?').run(m.id); n++; continue; }
     if (m.revision !== rev(b)) { await patchEvent(cred, m.eventId, { title: `▶ ${b.title}`, startAt: b.startAt, endAt: b.endAt }, false); db.prepare('UPDATE external_mappings SET revision=? WHERE id=?').run(rev(b), m.id); n++; }
   }
+  const live = db.prepare("SELECT internal_id taskId FROM external_mappings WHERE integration_id='int_gcal_gas' AND entity_type='plan_block'").all() as { taskId: string }[];
   for (const b of blocks) {
-    if (b.startAt <= now || maps.some((m) => m.taskId === b.taskId && m.revision.startsWith(dayKey))) continue;
+    if (b.startAt <= now || live.some((m) => m.taskId === b.taskId)) continue;
     const ev = await createEvent(cred, { title: `▶ ${b.title}`, startAt: b.startAt, endAt: b.endAt, description: 'YOHALIOが計画した作業時間です。YOHALIOで変更すると自動で更新されます。', yohalio: `task:${b.taskId}` });
     db.prepare("INSERT INTO external_mappings(id,integration_id,entity_type,internal_id,external_id,revision) VALUES(?, 'int_gcal_gas','plan_block',?,?,?)").run(`map_${ev.id}`, b.taskId, ev.id, rev(b));
     n++;

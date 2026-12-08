@@ -584,3 +584,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .src-snippet.open { display: block; -webkit-line-clamp: unset; white-space: pre-wrap; background: var(--hover); border-radius: 8px; padding: 8px 10px; margin: 4px 0; color: var(--text); max-height: 320px; overflow: auto; }
 .src-snippet:hover { color: var(--text); }
 .source-quote { max-height: 220px; }
+/* tasks with a set time */
+.tblock.timed { background: var(--work-bg); border-left: 3px solid var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+.tblock.timed b::before { content: '◷ '; font-weight: 400; color: var(--secondary); }
+.s .when { display: inline-flex; align-items: center; gap: 3px; color: var(--text); }
