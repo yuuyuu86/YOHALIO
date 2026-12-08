@@ -936,7 +936,9 @@ function ClassroomDemo({ refresh }: { refresh: () => Promise<void> }) {
 function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: EditCaps; onEdit: (e: EventEdit) => void; onMove: MoveFn }) {
   const { DAY_START, DAY_END, PROTECTED, hasBreak } = hoursOf(plan);
   const today = new Date();
-  const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  // ‹ › moves by a week: last week to two weeks ahead (the span YOHALIO keeps from Google Calendar).
+  const [wk, setWk] = useState(0);
+  const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7) + wk * 7);
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; });
   const hours = Array.from({ length: (DAY_END - DAY_START) / 60 }, (_, i) => DAY_START / 60 + i);
   const tz = useTimeZoom('yohalio.zoom.week', hours.length, 52, false);
@@ -946,8 +948,13 @@ function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: 
     onCreate: (s, e) => onEdit({ mode: 'new', startAt: s, endAt: e }), onOpen: (id) => onEdit({ mode: 'edit', eventId: id }), onChange: onMove });
   const nowM = today.getHours() * 60 + today.getMinutes();
   return (<>
-    <div className="head"><div><h1 className="title">Calendar</h1><div className="subtitle">{days[0].getMonth() + 1}月{days[0].getDate()}日 – {days[6].getMonth() + 1}月{days[6].getDate()}日</div></div><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{caps?.create && <button className="btn primary" onClick={() => onEdit({ mode: 'new', startAt: nextSlot() })}><Icon name="plus" size={14} />予定を追加</button>}{Math.abs(tz.zoom - 1) > 0.01 && <button className="btn sm ghost" onClick={tz.reset}>{Math.round(tz.zoom * 100)}% ・ 元に戻す</button>}<span className="chip">週</span></div></div>
-    <div className="week" role="grid" aria-label="今週の予定" ref={tz.ref} title="ピンチで時間軸を拡大・縮小" style={{ ['--hour' as string]: `${H}px` }}>
+    <div className="head"><div><h1 className="title">Calendar</h1><div className="day-nav">
+      <button className="btn sm ghost" aria-label="前の週" title="前の週" disabled={wk <= -1} onClick={() => setWk((w) => w - 1)}>‹</button>
+      <span className="subtitle" aria-live="polite">{days[0].getMonth() + 1}月{days[0].getDate()}日 – {days[6].getMonth() + 1}月{days[6].getDate()}日{wk !== 0 && <em> ・ {wk < 0 ? '先週' : wk === 1 ? '来週' : '再来週'}</em>}</span>
+      <button className="btn sm ghost" aria-label="次の週" title="次の週" disabled={wk >= 2} onClick={() => setWk((w) => w + 1)}>›</button>
+      {wk !== 0 && <button className="btn sm ghost" onClick={() => setWk(0)}>今週</button>}
+    </div></div><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{caps?.create && <button className="btn primary" onClick={() => onEdit({ mode: 'new', startAt: nextSlot() })}><Icon name="plus" size={14} />予定を追加</button>}{Math.abs(tz.zoom - 1) > 0.01 && <button className="btn sm ghost" onClick={tz.reset}>{Math.round(tz.zoom * 100)}% ・ 元に戻す</button>}<span className="chip">週</span></div></div>
+    <div className="week" role="grid" aria-label="1週間の予定" ref={tz.ref} title="ピンチで時間軸を拡大・縮小" style={{ ['--hour' as string]: `${H}px` }}>
       <div />
       {days.map((d) => <div key={d.toDateString()} className={`dh ${d.toDateString() === today.toDateString() ? 'today' : ''}`}>{WEEK[d.getDay()]}<b>{d.getDate()}</b></div>)}
       <div className="hours">{hours.map((h) => <div key={h}>{h}:00</div>)}</div>
