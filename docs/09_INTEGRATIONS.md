@@ -32,7 +32,12 @@ Google Calendarの予定・Notion DBの日付を各正本から取得。共通�
 
 ## Slack(v1.5 実装)
 ユーザーが自分で作ったSlackアプリの User OAuth Token(xoxp-)を Settings › 連携 › Slack に貼る。保存前に `auth.test` で確認し、safeStorage で暗号化して `userData/slack.cred` に保存(画面・ログに出さない)。
+- チャンネル一覧は全ページ取得(groups:read が無いときは公開チャンネルのみ、ただし全ページ)。
 - 呼べるのは読み取りだけ: auth.test / conversations.list / conversations.history / conversations.replies / users.info。投稿・リアクション・既読化はクライアント側で拒否。
 - 必要な User Token Scopes: channels:history, channels:read, users:read(非公開チャンネルは groups:history, groups:read)。
-- 選んだチャンネル(最大30)の直近3日、15分ごと。自分の投稿・参加通知・botは除外。自分へのメンションは自分宛て、他人だけへのメンションは他人宛てとして抽出器へ。重複は `slack:<channel>:<ts>` で防止。
+- 選んだチャンネル(最大30)の直近3日、15分ごと。自分の投稿・参加通知・botは除外。
+- **見るのは自分宛てだけ**: 自分へのメンション、または @channel/@here/@everyone/ユーザーグループ宛て。それ以外の発言は読み飛ばす(保存しない)。
+- **タスク判定**: Codexがオンなら一覧をまとめて渡し、「本人がやるべき作業か」を厳しめに判定(お知らせ・宣伝・雑談・他人宛ては除外、迷ったら除外)、件名と期限も付ける。出力はJSONを検証してから使う。Codexがオフ・失敗時はルール(自分へのメンション かつ 依頼の文面)のみ。
+- 判定済みのメッセージは `slack_seen` に14日間記録し、再判定・再保存しない。タスクでないものは保存しない。重複は `slack:<channel>:<ts>` で防止。
+- Slackの表記(ユーザーグループ、絵文字コード、*太字*、リンク)は読みやすい文字に変換する。
 - 「タスクに追加」後の下調べではスレッド全体(conversations.replies)を読む。

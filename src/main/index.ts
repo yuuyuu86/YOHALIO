@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globa
 import { answer } from '../core/assistant';
 import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
 import { runPrep } from './prep-runner';
-import { slackChannels, slackTest, slackThread, syncSlack, type SlackCred, type SlackPrefs } from './slack';
+import { aiJudgePrompt, parseAiJudge, ruleJudge, slackChannels, slackTest, slackThread, syncSlack, type Judge, type SlackCred, type SlackPrefs } from './slack';
 import { CalendarMirror } from '../core/calendar';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
@@ -186,7 +186,14 @@ async function syncSlackNow(): Promise<SlackStatus> {
   slackSyncing = true;
   try {
     let st: SlackStatus;
-    try { const r = await syncSlack(db, svc, cred, p); st = { ...prev, at: Date.now(), ok: true, count: r.count, message: undefined }; }
+    // Codex decides what is a task (strict); without it, only direct mentions that read as requests.
+    const judge: Judge = aiPrefs().codex ? async (items, now) => {
+      for (let i = 0; ; i++) {
+        try { const v = parseAiJudge(await codexRun(aiJudgePrompt(items, now), 180_000), items); if (v) return v; return ruleJudge(items, now); }
+        catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); }
+      }
+    } : ruleJudge;
+    try { const r = await syncSlack(db, svc, cred, p, Date.now(), judge); st = { ...prev, at: Date.now(), ok: true, count: r.count, message: undefined }; }
     catch (e) { st = { ...prev, at: Date.now(), ok: false, message: errMsg(e) }; }
     putSetting('slack_status', st); notifyAll();
     return st;

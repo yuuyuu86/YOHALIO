@@ -44,10 +44,13 @@ export class Service {
   }
 
   /** Vertical slice step 1-3: synthetic request -> structured -> source-linked task candidate. Idempotent per externalId. */
-  ingest(input: { externalId: string; text: string; recipient: Recipient }, integrationId = 'int_mock'): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
+  /** `judged`: an upstream judge (Slack: AI or rules) already decided this is a request for the user; use its title/due. */
+  ingest(input: { externalId: string; text: string; recipient: Recipient; judged?: { title: string; dueDate: string | null; reason: string } }, integrationId = 'int_mock'): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
     if (!input.text.trim()) return err('VALIDATION', '本文が空です');
     const dup = this.db.prepare('SELECT id FROM source_items WHERE integration_id=? AND external_id=?').get(integrationId, input.externalId) as { id: string } | undefined;
-    const ex = extract(input.text, input.recipient);
+    const base = extract(input.text, input.recipient);
+    const ex: Extraction = input.judged ? { ...base, label: 'candidate', commitment: 'proposed', title: input.judged.title.slice(0, 80), reason: input.judged.reason,
+      deadline: input.judged.dueDate ? { kind: 'date', date: input.judged.dueDate, certainty: 'inferred' } : base.deadline } : base;
     if (dup) return ok({ duplicate: true, extraction: ex, taskId: null });
     const sid = id('src');
     const t = now();
