@@ -398,7 +398,8 @@ function TaskEditor({ task, projects, onClose, act, a }: { task: TaskRow; projec
         <label className="field">プロジェクト<select value={f.project} onChange={(e) => setF({ ...f, project: e.target.value })}><option value="">なし</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label className="field">所要時間(分)<input type="number" min={1} max={1440} value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} /></label>
         <label className="field">期限<input type="date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /><span className="meta">あなたが指定した期限は「確定」として扱います</span></label>
-        {task.source_text && !task.source_text.startsWith(task.title) && <div className="meta source-quote">{task.source_text.slice(0, 400)}</div>}
+        {task.source_text && !task.source_text.startsWith(task.title) && <div className="meta source-quote">{task.source_text.slice(0, 2000)}</div>}
+        {task.source_url && <div><button type="button" className="btn sm" onClick={() => void act(api().openSource({ taskId: task.id }))}><Icon name="link" size={13} />元のメッセージを開く</button></div>}
         {task.status !== 'completed' && <div className="detail-acts">
           {isActive(task) && (isToday(task)
             ? <button type="button" className="btn sm" onClick={() => a.today(task, false)}><Icon name="undo" size={13} />今日から外す</button>
@@ -651,6 +652,7 @@ function ProviderTile({ p }: { p: string }) {
 }
 function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: TaskRow[]; act: Act }) {
   const [hist, setHist] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [recipient, setRecipient] = useState<Recipient>('self');
   const [last, setLast] = useState<string>('');
@@ -692,7 +694,11 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
       <div className={`list inbox-list ${picked.length ? 'selecting' : ''}`}>{candidates.map((t) => (
         <div className={`row ${sel.has(t.id) ? 'selected' : ''}`} key={t.id}>
           <span className="pick"><input type="checkbox" className="rowcheck" aria-label={`${t.title} を選択`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /><ProviderTile p={providerOf(t)} /></span>
-          <div className="grow"><div className="t">{t.title}</div><div className="s">{PROVIDERS[providerOf(t)].name}・期限 {deadline(t) ?? '未定'}</div></div>
+          <div className="grow">
+            <div className="t">{t.title}</div>
+            {t.source_text && <button className={`src-snippet ${expanded === t.id ? 'open' : ''}`} aria-expanded={expanded === t.id} title={expanded === t.id ? '閉じる' : '原文を全部見る'} onClick={() => setExpanded(expanded === t.id ? null : t.id)}>{expanded === t.id ? t.source_text : t.source_text.replace(/\s+/g, ' ').slice(0, 140)}</button>}
+            <div className="s">{PROVIDERS[providerOf(t)].name}・期限 {deadline(t) ?? '未定'}{t.source_url && <> ・ <button className="link" onClick={() => void act(api().openSource({ taskId: t.id }))}>{PROVIDERS[providerOf(t)].name}で開く</button></>}</div>
+          </div>
           <div className="row-acts">
             <button className="btn sm" title="見送る" onClick={() => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true)}><Icon name="close" size={13} />見送る</button>
             <button className="btn primary sm" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは Today で選べます')}><Icon name="check" size={13} />タスクに追加</button>

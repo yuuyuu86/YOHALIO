@@ -579,3 +579,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .slack-panel { padding: 4px 16px 14px 64px; animation: fade-in .15s ease; }
 .list > .slack-row + .row, .list > .row + .slack-row { border-top: 1px solid var(--border); }
 .slack-more { grid-column: 1 / -1; text-align: center; padding: 8px 0; }
+/* original text under an Inbox request */
+.src-snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: left; background: none; border: 0; padding: 2px 0 0; margin: 0; font: inherit; font-size: 12.5px; line-height: 1.5; color: var(--secondary); cursor: pointer; white-space: normal; }
+.src-snippet.open { display: block; -webkit-line-clamp: unset; white-space: pre-wrap; background: var(--hover); border-radius: 8px; padding: 8px 10px; margin: 4px 0; color: var(--text); max-height: 320px; overflow: auto; }
+.src-snippet:hover { color: var(--text); }
+.source-quote { max-height: 220px; }

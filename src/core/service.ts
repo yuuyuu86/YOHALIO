@@ -16,11 +16,12 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: { code: stri
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
-export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null }
+export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; source_url: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null }
 const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
-  (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider
+  (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider,
+  (SELECT s.source_url FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_url
   FROM tasks t LEFT JOIN projects p ON p.id=t.project_id`;
 /** Muted, non-purple project colors. */
 export const PROJECT_COLORS = ['#2563EB', '#1F7A4D', '#D97706', '#0E7490', '#B91C1C', '#4B5563'];
@@ -45,7 +46,7 @@ export class Service {
 
   /** Vertical slice step 1-3: synthetic request -> structured -> source-linked task candidate. Idempotent per externalId. */
   /** `judged`: an upstream judge (Slack: AI or rules) already decided this is a request for the user; use its title/due. */
-  ingest(input: { externalId: string; text: string; recipient: Recipient; judged?: { title: string; dueDate: string | null; reason: string } }, integrationId = 'int_mock'): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
+  ingest(input: { externalId: string; text: string; recipient: Recipient; sourceUrl?: string; judged?: { title: string; dueDate: string | null; reason: string } }, integrationId = 'int_mock'): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
     if (!input.text.trim()) return err('VALIDATION', '本文が空です');
     const dup = this.db.prepare('SELECT id FROM source_items WHERE integration_id=? AND external_id=?').get(integrationId, input.externalId) as { id: string } | undefined;
     const base = extract(input.text, input.recipient);
@@ -56,8 +57,8 @@ export class Service {
     const t = now();
     this.db.exec('BEGIN');
     try {
-      this.db.prepare("INSERT INTO source_items(id,integration_id,external_id,source_type,author_ref,content,content_hash,occurred_at,synced_at,processing_status) VALUES(?,?,?,?,?,?,?,?,?,?)")
-        .run(sid, integrationId, input.externalId, integrationId === 'int_mock' ? 'synthetic_message' : integrationId === 'int_slack' ? 'slack_message' : 'gmail_message', integrationId === 'int_mock' ? 'synthetic' : integrationId === 'int_slack' ? 'slack' : 'gmail', input.text, digest(input.text), t, t, ex.label === 'ignore' ? 'ignored' : 'processed');
+      this.db.prepare("INSERT INTO source_items(id,integration_id,external_id,source_type,author_ref,content,content_hash,occurred_at,synced_at,processing_status,source_url) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
+        .run(sid, integrationId, input.externalId, integrationId === 'int_mock' ? 'synthetic_message' : integrationId === 'int_slack' ? 'slack_message' : 'gmail_message', integrationId === 'int_mock' ? 'synthetic' : integrationId === 'int_slack' ? 'slack' : 'gmail', input.text, digest(input.text), t, t, ex.label === 'ignore' ? 'ignored' : 'processed', input.sourceUrl ?? null);
       let taskId: string | null = null;
       if (ex.label === 'candidate') {
         taskId = id('task');

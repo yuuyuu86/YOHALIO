@@ -210,6 +210,11 @@ handle('slackSetToken', z.object({ token: z.string().trim().min(10).max(300) }),
 handle('slackClearToken', null, () => { rmSync(slackPath(), { force: true }); putSetting('slack_prefs', { enabled: false, channels: [] }); putSetting('slack_status', { at: 0 }); return { ok: true as const, data: { configured: false as const } }; });
 handle('slackChannels', null, () => asResult(async () => { const c = readSlackCred(); if (!c) throw new IntegrationError('NO_CRED', 'Slackのトークンがありません'); const channels = await slackChannels(c); return { channels, privateAllowed: slackPrivateAllowed }; }));
 handle('setSlackPrefs', z.object({ enabled: z.boolean(), channels: z.array(z.string().regex(/^[A-Z0-9]{5,20}$/)).max(30) }), (a) => { putSetting('slack_prefs', a); if (a.enabled) setTimeout(() => void syncSlackNow(), 300); return { ok: true as const, data: a }; });
+handle('openSource', z.object({ taskId: idS }), (a) => {
+  const u = svc.getTask(a.taskId)?.source_url;
+  if (!u || !/^https:\/\/([a-z0-9-]+\.)+slack\.com\/archives\/[A-Z0-9]+\/p\d+$/.test(u)) return { ok: false as const, error: { code: 'NOT_FOUND', message: '元のメッセージを開けません', retryable: false } };
+  void shell.openExternal(u); return { ok: true as const, data: { opened: true as const } };
+});
 handle('slackSyncNow', null, async () => ({ ok: true as const, data: await syncSlackNow() }));
 
 function readGasCred(): GasCred | null {

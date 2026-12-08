@@ -15,7 +15,7 @@ beforeAll(async () => {
       const p = Object.fromEntries(new URLSearchParams(body));
       const send = (d: unknown) => res.end(JSON.stringify(d));
       if (req.headers.authorization !== 'Bearer xoxp-good') return send({ ok: false, error: 'invalid_auth' });
-      if (m === 'auth.test') return send({ ok: true, team: 'テスト', user: 'me', user_id: 'UME' });
+      if (m === 'auth.test') return send({ ok: true, team: 'テスト', user: 'me', user_id: 'UME', url: 'https://test-team.slack.com/' });
       if (m === 'conversations.list') {
         if (p.types.includes('private_channel')) return send({ ok: false, error: 'missing_scope', needed: 'groups:read' });
         if (!p.cursor) return send({ ok: true, channels: [{ id: 'C1', name: 'general', is_private: false, is_member: true, is_archived: false }, { id: 'C2', name: 'old', is_private: false, is_member: false, is_archived: true }], response_metadata: { next_cursor: 'n2' } });
@@ -43,7 +43,7 @@ const good = { token: 'xoxp-good' };
 
 describe('Slack (read only)', () => {
   it('checks the token and explains a bad one', async () => {
-    expect(await slackTest(good)).toEqual({ team: 'テスト', user: 'me', userId: 'UME' });
+    expect(await slackTest(good)).toMatchObject({ team: 'テスト', user: 'me', userId: 'UME' });
     await expect(slackTest({ token: 'xoxp-bad' })).rejects.toMatchObject({ code: 'invalid_auth' });
     await expect(slackTest({ token: 'abc' })).rejects.toMatchObject({ code: 'BAD_TOKEN' });
   });
@@ -68,6 +68,8 @@ describe('Slack (read only)', () => {
     const db = openDb(); const s = new Service(db);
     expect((await syncSlack(db, s, good, { enabled: true, channels: ['C1'] }, now)).count).toBe(1);
     expect(s.inbox()).toHaveLength(1); // nothing else is stored
+    expect(s.listTasks()[0].source_url).toMatch(/^https:\/\/test-team\.slack\.com\/archives\/C1\/p\d+$/); // link back to the original message
+    expect(s.listTasks()[0].source_text).toContain('見積もり');
     const t = s.listTasks(); expect(t).toHaveLength(1);
     expect(t[0].title).toContain('見積もり'); expect(t[0].provider).toBe('int_slack');
     expect(s.inbox()[0].content).toContain('— 田中');

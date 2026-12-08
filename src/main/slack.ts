@@ -48,10 +48,10 @@ export async function slackCall<T = Record<string, unknown>>(cred: SlackCred, me
   return j as T;
 }
 
-export async function slackTest(cred: SlackCred): Promise<{ team: string; user: string; userId: string }> {
+export async function slackTest(cred: SlackCred): Promise<{ team: string; user: string; userId: string; url?: string }> {
   if (!/^xox[pb]-/.test(cred.token)) throw new IntegrationError('BAD_TOKEN', 'xoxp- で始まる User OAuth Token を貼ってください');
-  const r = await slackCall<{ team: string; user: string; user_id: string }>(cred, 'auth.test');
-  return { team: r.team, user: r.user, userId: r.user_id };
+  const r = await slackCall<{ team: string; user: string; user_id: string; url?: string }>(cred, 'auth.test');
+  return { team: r.team, user: r.user, userId: r.user_id, url: r.url };
 }
 
 export async function slackChannels(cred: SlackCred): Promise<SlackChannel[]> {
@@ -155,6 +155,9 @@ export async function syncSlack(db: DatabaseSync, svc: Service, cred: SlackCred,
   db.prepare('DELETE FROM slack_seen WHERE at < ?').run(now - 14 * 86_400_000);
   const seen = db.prepare('SELECT 1 FROM slack_seen WHERE id=?');
   const me = await slackTest(cred);
+  // Link back to the message in Slack (https://<team>.slack.com/archives/<channel>/p<ts>). Also fills links for items imported before.
+  const link = (externalId: string) => { const [, ch, ts] = externalId.split(':'); return me.url && /^https:\/\/[a-z0-9-]+\.(enterprise\.)?slack\.com\/$/.test(me.url) && ch && ts ? `${me.url}archives/${ch}/p${ts.replace('.', '')}` : undefined; };
+  for (const r of db.prepare("SELECT id, external_id AS e FROM source_items WHERE integration_id='int_slack' AND source_url IS NULL").all() as { id: string; e: string }[]) { const u = link(r.e); if (u) db.prepare('UPDATE source_items SET source_url=? WHERE id=?').run(u, r.id); }
   const names = new Map<string, string>();
   const nameOf = async (id: string) => {
     if (names.has(id)) return names.get(id)!;
@@ -188,7 +191,7 @@ export async function syncSlack(db: DatabaseSync, svc: Service, cred: SlackCred,
     for (const c of batch) {
       const v = byId.get(c.id);
       if (v?.task) {
-        const res = svc.ingest({ externalId: c.id, text: `${c.text}\n— ${c.who}`, recipient: 'self', judged: { title: v.title || titleOf(c.text), dueDate: v.due ?? null, reason: c.direct ? 'Slackで自分宛てに頼まれている' : 'Slackの全員宛ての連絡で、自分の対応が必要' } }, 'int_slack');
+        const res = svc.ingest({ externalId: c.id, text: `${c.text}\n— ${c.who}`, recipient: 'self', sourceUrl: link(c.id), judged: { title: v.title || titleOf(c.text), dueDate: v.due ?? null, reason: c.direct ? 'Slackで自分宛てに頼まれている' : 'Slackの全員宛ての連絡で、自分の対応が必要' } }, 'int_slack');
         if (res.ok && !res.data.duplicate) n++;
       }
       if (v) db.prepare('INSERT OR IGNORE INTO slack_seen(id,at) VALUES(?,?)').run(c.id, now); // unjudged ones are retried next time
