@@ -1071,7 +1071,9 @@ function Settings() {
           {GROUPS.map((g) => {
             const list = g.ids.map((id) => byId[id]).filter((i): i is IntegrationStatus => !!i && i.name.toLowerCase().includes(filter.toLowerCase()));
             if (!list.length) return null;
-            return (<div key={g.label}><div className="group-label">{g.label}</div><div className="list">{list.map((i) => (
+            return (<div key={g.label}><div className="group-label">{g.label}</div><div className="list">{list.map((i) => i.id === 'slack'
+              ? <SlackRow key={i.id} item={i} chip={STATE[i.state]} onChange={() => void api().integrations().then(setItems)} />
+              : (
               <div className="row" key={i.id}>
                 <div className="tile"><Icon name={g.icon[i.id] ?? 'link'} /></div>
                 <div className="grow"><div className="t">{i.name}</div><div className="s">{i.note}</div></div>
@@ -1081,7 +1083,6 @@ function Settings() {
           })}
           <GasSetting onChange={() => void api().integrations().then(setItems)} />
           <GasCredential />
-          <SlackSetting onChange={() => void api().integrations().then(setItems)} />
         </>}
         {sec === 'permissions' && <>
           <div style={{ fontSize: 18, fontWeight: 600 }}>AI</div>
@@ -1246,23 +1247,30 @@ function GasSetting({ onChange }: { onChange: () => void }) {
   </>);
 }
 
-/** Slack: paste the User OAuth Token, pick channels, turn on. Read only. */
-function SlackSetting({ onChange }: { onChange: () => void }) {
+/** Slack in the メール・チャット list: the switch opens the token field (first time) or the channel picker. Read only. */
+function SlackRow({ item, chip, onChange }: { item: IntegrationStatus; chip: readonly [string, string]; onChange: () => void }) {
   const [st, setSt] = useState<R<'slackStatus'> | null>(null);
+  const [open, setOpen] = useState<boolean | null>(null);
   const [token, setToken] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const [chs, setChs] = useState<{ id: string; name: string; isPrivate: boolean; isMember: boolean }[] | null>(null);
   const [q, setQ] = useState('');
-  const load = useCallback(async () => setSt(await api().slackStatus()), []);
+  const load = useCallback(async () => { const x = await api().slackStatus(); setSt(x); setOpen((o) => (o === null ? x.prefs.enabled : o)); }, []);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => window.yohalioEvents.on((e) => { if (e.type === 'synced') void load(); }), [load]);
-  useEffect(() => { if (st?.configured && chs === null) void api().slackChannels().then((r) => { if (r.ok) setChs(r.data); else setMsg(r.error.message); }); }, [st?.configured, chs]);
-  if (!st) return null;
+  useEffect(() => { if (open && st?.configured && chs === null) void api().slackChannels().then((r) => { if (r.ok) setChs(r.data); else setMsg(r.error.message); }); }, [open, st?.configured, chs]);
   const save = async (p: { enabled: boolean; channels: string[] }) => { await api().setSlackPrefs(p); await load(); onChange(); };
-  const pick = (id: string, on: boolean) => { const set = new Set(st.prefs.channels); if (on) set.add(id); else set.delete(id); void save({ ...st.prefs, channels: [...set].slice(0, 30), enabled: st.prefs.enabled && set.size > 0 }); };
+  const on = !!open;
+  const toggle = async (v: boolean) => { setOpen(v); setMsg(''); if (st?.configured) await save({ ...st.prefs, enabled: v && st.prefs.channels.length > 0 }); };
+  const pick = (id: string, add: boolean) => { if (!st) return; const set = new Set(st.prefs.channels); if (add) set.add(id); else set.delete(id); void save({ channels: [...set].slice(0, 30), enabled: on && set.size > 0 }); };
   const shown = (chs ?? []).filter((c) => !q || c.name.includes(q.toLowerCase()));
-  return (<>
-    <div className="group-label">Slack</div>
-    <div className="card pad">
+  return (<div className="slack-row">
+    <div className="row">
+      <div className="tile provider img"><img src={slackIcon} alt="" width={36} height={36} /></div>
+      <div className="grow"><div className="t">{item.name}</div><div className="s">{item.note}</div></div>
+      {st?.configured && <span className={`chip ${chip[1]}`}>{chip[0]}</span>}
+      <label className="switch"><input type="checkbox" role="switch" aria-label="Slack" checked={on} disabled={!st} onChange={(e) => void toggle(e.target.checked)} /><span /></label>
+    </div>
+    {on && st && <div className="slack-panel">
       {!st.configured ? (<form className="form" onSubmit={async (e) => {
           e.preventDefault(); if (!token.trim()) return; setBusy(true); setMsg('');
           const r = await api().slackSetToken({ token: token.trim() }); setToken(''); setBusy(false);
@@ -1270,21 +1278,12 @@ function SlackSetting({ onChange }: { onChange: () => void }) {
           setMsg(`${r.data.team} に ${r.data.user} として接続しました。読み取るチャンネルを選んでください`); setChs(null); await load(); onChange();
         }}>
           <div className="meta">api.slack.com/apps で作ったアプリの「OAuth & Permissions」にある <b>User OAuth Token</b>(xoxp- で始まる)を貼ってください。暗号化してこのMacに保存し、画面には再表示しません。YOHALIOはSlackを読むだけで、投稿や既読にはしません。</div>
-          <label className="field">User OAuth Token<input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false} placeholder="xoxp-…" /></label>
-          <div><button className="btn primary" type="submit" disabled={busy || !st.encryptionAvailable}>{busy ? '確認中…' : '接続を確認して保存'}</button></div>
+          <label className="field">User OAuth Token<input type="password" autoFocus value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false} placeholder="xoxp-…" /></label>
+          <div><button className="btn primary" type="submit" disabled={busy || !token.trim() || !st.encryptionAvailable}>{busy ? '確認中…' : '接続'}</button></div>
         </form>) : (<>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span className="chip ok">接続済み</span><span className="meta">{st.status.team ? `${st.status.team}・${st.status.user}` : 'トークン保存済み'}</span>
-          <button className="btn danger sm" style={{ marginLeft: 'auto' }} onClick={async () => { await api().slackClearToken(); setChs(null); setMsg('トークンを削除しました'); await load(); onChange(); }}>接続を解除</button>
-        </div>
-        <div className="row plain" style={{ marginTop: 8 }}><div className="grow"><div className="t">Slackから依頼を取り込む</div>
-          <div className="s">選んだチャンネルの直近3日の発言から依頼を探して Inbox に出します(15分ごと){st.status.at ? ` ・ ${st.status.ok === false ? st.status.message : `前回 ${st.status.count ?? 0}件`}` : ''}</div></div>
-          <label className="switch"><input type="checkbox" role="switch" aria-label="Slackから依頼を取り込む" disabled={!st.prefs.channels.length} checked={st.prefs.enabled} onChange={(e) => void save({ ...st.prefs, enabled: e.target.checked })} /><span /></label></div>
-        {!st.prefs.channels.length && <div className="meta">先に下でチャンネルを1つ以上選ぶと、オンにできます。</div>}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '12px 0 6px' }}>
-          <b style={{ fontSize: 13 }}>読み取るチャンネル</b><span className="meta">{st.prefs.channels.length}/30</span>
-          <input className="text" aria-label="チャンネルを検索" placeholder="検索" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginLeft: 'auto', width: 160 }} />
-          {st.prefs.enabled && <button className="btn sm" disabled={busy} onClick={async () => { setBusy(true); await api().slackSyncNow(); setBusy(false); await load(); }}>{busy ? '同期中…' : '今すぐ同期'}</button>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <b style={{ fontSize: 13 }}>読み取るチャンネル</b><span className="meta">{st.prefs.channels.length}/30{st.prefs.channels.length ? '' : '・1つ以上選ぶと取り込みが始まります'}</span>
+          <input className="text" aria-label="チャンネルを検索" placeholder="検索" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginLeft: 'auto', width: 150 }} />
         </div>
         {chs === null ? <div className="meta">チャンネルを読み込み中…</div> : (
           <div className="slack-chs">{shown.slice(0, 200).map((c) => (
@@ -1293,11 +1292,16 @@ function SlackSetting({ onChange }: { onChange: () => void }) {
               <span>#{c.name}</span>{c.isPrivate && <span className="meta">非公開</span>}{!c.isMember && <span className="meta">未参加</span>}
             </label>))}
             {shown.length === 0 && <div className="meta">チャンネルがありません。</div>}</div>)}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          <span className="meta" style={{ flex: 1 }}>{st.status.team ? `${st.status.team}・${st.status.user}` : ''}{st.status.at ? ` ・ ${st.status.ok === false ? st.status.message : `前回 ${st.status.count ?? 0}件`}` : ''}</span>
+          {st.prefs.enabled && <button className="btn sm" disabled={busy} onClick={async () => { setBusy(true); await api().slackSyncNow(); setBusy(false); await load(); }}>{busy ? '同期中…' : '今すぐ同期'}</button>}
+          <button className="btn danger sm" onClick={async () => { await api().slackClearToken(); setChs(null); setOpen(false); setMsg(''); await load(); onChange(); }}>接続を解除</button>
+        </div>
       </>)}
       {!st.encryptionAvailable && <div className="err" style={{ marginTop: 12 }}>この環境では暗号化保存を利用できないため、保存できません。</div>}
       {msg && <div role="status" className="meta" style={{ marginTop: 8 }}>{msg}</div>}
-    </div>
-  </>);
+    </div>}
+  </div>);
 }
 
 function GasCredential() {

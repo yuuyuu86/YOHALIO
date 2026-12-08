@@ -144,6 +144,10 @@ try {
   check('working hours: saved and used by the plan', (await ev(`window.yohalio.setSchedule({dayStart:480,dayEnd:1200,breakStart:720,breakEnd:780,limit:300}).then(()=>window.yohalio.planToday()).then(p=>p.schedule.dayEnd===1200 && p.schedule.limit===300)`)) === true);
   check('no demo fixed event in the plan', (await ev(`window.yohalio.planToday().then(p=>JSON.stringify(p).includes('デモ'))`)) === false);
   check('login item is disabled outside the installed app', (await ev(`window.yohalio.setLoginItem({openAtLogin:true})`)).ok === false);
+  await ev(`document.querySelector('[aria-label="Slack"][role="switch"]').click()`); await sleep(400);
+  check('Slack switch opens the token field in the メール・チャット list', await ev(`!!document.querySelector('.slack-row .slack-panel input[type=password]')`));
+  await shot('07b_settings_slack');
+  await ev(`document.querySelector('[aria-label="Slack"][role="switch"]').click()`); await sleep(300);
   check('integrations list real services with live status', (await text()).includes('Google Calendar(GasAPI)') && (await text()).includes('AI(Codex / ChatGPTプラン)'));
   check('google toggles stay disabled until a GasAPI key is saved', await ev(`document.querySelector('input[aria-label="Google Calendar"]').disabled===true`));
   check('sync without a key is refused', (await ev(`window.yohalio.gasTest()`)).ok === false);

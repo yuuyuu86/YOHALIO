@@ -575,3 +575,6 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .slack-ch { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 4px; border-radius: 6px; cursor: pointer; }
 .slack-ch:hover { background: var(--hover); }
 .slack-ch > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slack-row .row { border-bottom: 0; }
+.slack-panel { padding: 4px 16px 14px 64px; animation: fade-in .15s ease; }
+.list > .slack-row + .row, .list > .row + .slack-row { border-top: 1px solid var(--border); }

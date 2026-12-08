@@ -456,7 +456,7 @@ handle('integrations', null, async (): Promise<IntegrationStatus[]> => {
     { id: 'notion-calendar', name: 'Notion Calendar', gate: 'Google Calendar', state: gp.calendar && cred ? 'connected' : 'not_connected', note: 'Notion CalendarはGoogle Calendarの予定を表示するので、Google Calendarをオンにすれば同じ予定が計画に入ります' },
     (() => { const sp = slackPrefs(); const ss = getSetting<SlackStatus>('slack_status', { at: 0 }); const on = !!readSlackCred();
       return { id: 'slack', name: 'Slack', gate: 'Slack App', state: (!on || !sp.enabled ? 'not_connected' : ss.ok === false ? 'blocked' : 'connected') as IntegrationStatus['state'],
-        note: !on ? 'トークンを下で保存してください' : !sp.enabled ? `${ss.team ?? ''} に接続済み・オフ(下でチャンネルを選んでオン)` : ss.ok === false ? ss.message ?? '取得に失敗しました' : ss.at ? `${sp.channels.length}チャンネル・前回 ${ss.count ?? 0}件の新着` : '次の同期で取得します' }; })(),
+        note: !on ? 'オンにしてトークンを貼ると、選んだチャンネルの依頼を Inbox に出します' : !sp.enabled ? `${ss.team ?? ''} に接続済み・オフ` : ss.ok === false ? ss.message ?? '取得に失敗しました' : ss.at ? `${sp.channels.length}チャンネル・前回 ${ss.count ?? 0}件の新着` : '次の同期で取得します' }; })(),
   ];
 });
 
