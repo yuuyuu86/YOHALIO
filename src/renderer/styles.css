@@ -625,3 +625,33 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .day-nav { display: flex; align-items: center; gap: 4px; margin: -4px 0 8px; }
 .day-nav .subtitle { margin: 0; min-width: 0; }
 .day-nav em { font-style: normal; color: var(--text-3, #6B7280); }
+
+/* Today v3: one thing to do now, one notice line, one flow. Colors: red = needs action, text = today, muted = info. */
+.now-card { border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin: 4px 0 12px; background: var(--bg); }
+.now-card.running { border-color: var(--text); box-shadow: inset 3px 0 0 var(--text); }
+.now-card .nc-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+.now-card .nc-title { font-size: 20px; font-weight: 600; margin: 4px 0 6px; line-height: 1.35; overflow-wrap: anywhere; }
+.now-card .nc-meta { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.now-card .tile.provider, .today-row .tile.provider { width: 20px; height: 20px; min-width: 20px; border-radius: 5px; flex: none; }
+.now-card .tile.provider img, .today-row .tile.provider img { width: 20px; height: 20px; }
+.now-card .tile.provider svg, .today-row .tile.provider svg { width: 12px; height: 12px; }
+.now-card .nc-actions { display: flex; gap: 8px; margin-top: 14px; }
+.now-card.empty-card .nc-title { font-size: 16px; }
+.notice { border-radius: 10px; background: var(--surface); margin-bottom: 8px; }
+.notice.bad .notice-head { color: var(--danger); }
+.notice-head { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 10px 14px; font-size: 13px; font-weight: 600; width: 100%; box-sizing: border-box; }
+.notice-head:focus-visible { outline: 2px solid var(--text); border-radius: 10px; }
+.notice-body { padding: 0 14px 10px; }
+.notice-body .nb-label { font-size: 12px; color: var(--muted); margin: 6px 0 2px; }
+.flow-event { color: var(--muted); }
+.flow-event .t { font-weight: 400; }
+.flow-event.past { opacity: .5; }
+.flow-event img { flex: none; }
+.today-row .s .src { display: none; }
+.today-row .s .chip, .today-row .s .due { margin-right: 6px; }
+
+.today-row .hover-act, .today-row .menu-wrap { opacity: 0; transition: opacity .12s; }
+.today-row:hover .hover-act, .today-row:focus-within .hover-act, .today-row.next .hover-act,
+.today-row:hover .menu-wrap, .today-row:focus-within .menu-wrap { opacity: 1; }
+.today-row .s:empty { display: none; }
+.due.warn { color: var(--text); font-weight: 600; }
