@@ -15,7 +15,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const ymdOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const z2h = (s: string) => s.replace(/[０-９：／～]/g, (c) => ({ '：': ':', '／': '/', '～': '~' } as Record<string, string>)[c] ?? String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 
-function findDate(t: string, now: Date): { d: Date; idx: number } | null {
+function findDate(t: string, now: Date, dueIdx = -1): { d: Date; idx: number } | null {
   const today = new Date(now); today.setHours(0, 0, 0, 0);
   const add = (n: number) => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
   /** A month/day without a year: this year, or next year if it is more than 2 months in the past. */
@@ -39,15 +39,17 @@ function findDate(t: string, now: Date): { d: Date; idx: number } | null {
     const w = WD.indexOf(m[2]); const cur = today.getDay();
     let diff: number;
     if (m[1] === '来週' || m[1] === '再来週') { const toMon = ((8 - cur) % 7) || 7; diff = toMon + ((w + 6) % 7) + (m[1] === '再来週' ? 7 : 0); }
-    else { diff = (w - cur + 7) % 7; if (m[1] === '今週' && diff === 0) diff = 0; }
+    else diff = (w - cur + 7) % 7;
     hits.push({ d: add(diff), idx: m.index });
   }
   if (!hits.length) return null;
   hits.sort((a, b) => a.idx - b.idx);
+  // A deadline: the date written just before "まで" / "締切" wins ("12/5の件、明日までに" → 明日).
+  if (dueIdx >= 0) { const before = hits.filter((h) => h.idx < dueIdx); if (before.length) return before[before.length - 1]; }
   return hits[0];
 }
 
-function findTimes(t: string): { s: number; e: number | null; idx: number } | null {
+function findTimes(t: string): { s: number; e: number | null; idx: number; end: number; ambiguous: boolean } | null {
   // 14:00, 14時, 14時半, 14時30分, 午後2時, 2pm; ranges with ~ - – から…まで
   const one = String.raw`(午前|午後|AM|PM|am|pm)?\s*(\d{1,2})(?::(\d{2})|時(?:(半)|(\d{1,2})分)?)\s*(am|pm|AM|PM)?`;
   const re = new RegExp(`${one}(?:\\s*(?:~|-|–|〜|から)\\s*${one})?`, 'g');
@@ -66,10 +68,12 @@ function findTimes(t: string): { s: number; e: number | null; idx: number } | nu
     let e = m[8] ? toMin(m[7] ?? m[1], m[8], m[9], m[10], m[11], m[12] ?? m[6]) : null;
     if (e !== null && e <= s && s < 12 * 60 && e + 12 * 60 > s) e += 12 * 60; // "1時〜3時" after noon written loosely
     if (e !== null && e <= s) e = null;
-    // "午後2時" style without AM/PM: 1–6 o'clock usually means afternoon in work messages
-    const sAdj = !m[1] && !m[6] && s >= 60 && s < 7 * 60 && !/朝|早朝|午前|起床|夜中|深夜/.test(t) ? s + 12 * 60 : s;
+    // 1–6 o'clock without AM/PM: a range ("2時〜3時 面談") is read as afternoon work hours;
+    // a single time ("6時集合") could be morning or evening, so it is left ambiguous.
+    const bare = !m[1] && !m[6] && s >= 60 && s < 7 * 60 && !/朝|早朝|午前|起床|夜中|深夜/.test(t);
+    const sAdj = bare && e !== null ? s + 12 * 60 : s;
     const eAdj = e !== null && sAdj !== s && e < 12 * 60 ? e + 12 * 60 : e;
-    return { s: sAdj, e: eAdj, idx: m.index };
+    return { s: sAdj, e: eAdj, idx: m.index, end: m.index + m[0].length, ambiguous: bare && e === null };
   }
   return null;
 }
@@ -78,9 +82,13 @@ const DUE = /まで|迄|締め?切|〆切|期限|提出日|due|deadline/i;
 
 export function parseWhen(text: string, now = new Date()): When | null {
   const t = z2h(text);
-  const date = findDate(t, now);
-  const time = findTimes(t);
-  const due = DUE.test(t);
+  let time = findTimes(t);
+  // "14時から16時まで" is a time range, not a deadline: ignore the まで that closes it.
+  const rest = time && time.e !== null ? t.slice(0, time.idx) + ' '.repeat(time.end - time.idx) + t.slice(time.end).replace(/^\s*(まで|迄)/, (x) => ' '.repeat(x.length)) : t;
+  const dm = DUE.exec(rest);
+  const due = !!dm;
+  const date = findDate(t, now, dm ? dm.index : -1);
+  if (time?.ambiguous) time = null; // never guess morning vs evening
   if (!date && !time) return null;
   const day = date?.d ?? (() => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d; })();
   const at = (min: number) => { const d = new Date(day); d.setHours(0, 0, 0, 0); return d.getTime() + min * 60_000; };

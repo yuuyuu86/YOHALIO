@@ -7,9 +7,10 @@ import { gasCall, type GasCred } from './integrations';
 
 const D = 86_400_000;
 const words = (s: string) => (s.toLowerCase().match(/[a-z0-9]{3,}|[぀-ヿ一-鿿]{2,}/g) ?? []).filter((w) => !['ください', 'について', 'お願い', 'します', 'いたします', '招待', 'invitation'].includes(w));
-const dueOf = (t: TaskRow) => t.due_at ?? (t.due_date ? new Date(`${t.due_date}T17:00:00`).getTime() : null);
+/** A date-only deadline ends when the working day ends (設定の作業時間, default 18:00). */
+const dueOf = (t: TaskRow, dayEnd = 18 * 60) => t.due_at ?? (t.due_date ? new Date(`${t.due_date}T00:00:00`).getTime() + dayEnd * 60_000 : null);
 
-export async function gatherContext(db: DatabaseSync, svc: Service, cred: GasCred | null, t: TaskRow, opts: { calendar: boolean; gmail: boolean; slackThread?: (externalId: string) => Promise<string[]> }, now = Date.now()): Promise<PrepContext> {
+export async function gatherContext(db: DatabaseSync, svc: Service, cred: GasCred | null, t: TaskRow, opts: { calendar: boolean; gmail: boolean; dayEnd?: number; slackThread?: (externalId: string) => Promise<string[]> }, now = Date.now()): Promise<PrepContext> {
   const src = svc.sourceOf(t.id);
   const sources: string[] = [];
   let mail: PrepContext['mail'] = null; let invite: PrepContext['invite'] = null;
@@ -26,14 +27,14 @@ export async function gatherContext(db: DatabaseSync, svc: Service, cred: GasCre
   }
   // Slack: the whole thread the request came from.
   if (src?.integrationId === 'int_slack' && opts.slackThread) {
-    try { const th = await opts.slackThread(src.externalId); if (th.length > 1) { mail = { subject: src.content.split('\n')[0], from: src.content.split('\n').at(-1)?.replace(/^— /, '') ?? null, date: null, body: th.join('\n---\n').slice(0, 4000) }; sources.push('Slackのスレッド'); } } catch { /* optional */ }
+    try { const th = await opts.slackThread(src.externalId); if (th.length > 1) { mail = { subject: src.content.split('\n')[0], from: /^— (.+)$/.exec(src.content.split('\n').at(-1) ?? '')?.[1] ?? null, date: null, body: th.join('\n---\n').slice(0, 4000) }; sources.push('Slackのスレッド'); } } catch { /* optional */ }
   }
   if (!mail && src) { mail = { subject: src.content.split('\n')[0], from: null, date: null, body: src.content.slice(0, 2000) }; sources.push('依頼の文面'); }
   if (!invite && mail) invite = inviteFromSubject(mail.subject, now);
   if (invite && !invite.title) invite.title = t.title;
 
   // 2) Calendar: around the meeting or until the deadline; anything at the same time is a conflict.
-  const dueAt = invite?.startAt ?? dueOf(t);
+  const dueAt = invite?.startAt ?? dueOf(t, opts.dayEnd);
   const cal: PrepContext['calendar'] = []; const conflicts: PrepContext['conflicts'] = [];
   if (opts.calendar) {
     const from = now, to = Math.max(now + 2 * D, (dueAt ?? now) + D);
@@ -52,7 +53,8 @@ export async function gatherContext(db: DatabaseSync, svc: Service, cred: GasCre
   if (cred && opts.gmail && mail) {
     const addr = /<([^>]+)>/.exec(mail.from ?? '')?.[1] ?? (mail.from && /@/.test(mail.from) ? mail.from : null);
     const kw = words(invite?.title ?? t.title).slice(0, 3).join(' ');
-    const q = [addr ? `from:${addr}` : '', kw ? `(${kw})` : ''].filter(Boolean).join(' OR ');
+    // Same sender AND about the same thing; only one of them when the other is unknown.
+    const q = [addr ? `from:${addr}` : '', kw ? `(${kw.split(' ').join(' OR ')})` : ''].filter(Boolean).join(' ');
     if (q) {
       try {
         const r = await gasCall<{ items?: { id: string; subject?: string; snippet?: string }[] }>(cred, 'gmail.messages.list', { q: `${q} newer_than:60d`, includeSummary: true, pageSize: 6 });
@@ -72,7 +74,7 @@ export async function gatherContext(db: DatabaseSync, svc: Service, cred: GasCre
   return { now, task: { title: t.title, dueAt, minutes: t.estimated_minutes, kind: invite ? 'invite' : kind }, mail, invite, calendar: cal, conflicts, relatedMails, relatedTasks, memories, sources };
 }
 
-export async function runPrep(db: DatabaseSync, svc: Service, taskId: string, deps: { cred: GasCred | null; prefs: { calendar: boolean; gmail: boolean; slackThread?: (externalId: string) => Promise<string[]> }; ai: ((prompt: string) => Promise<string>) | null; now?: number }): Promise<{ count: number; by: 'ai' | 'rules' }> {
+export async function runPrep(db: DatabaseSync, svc: Service, taskId: string, deps: { cred: GasCred | null; prefs: { calendar: boolean; gmail: boolean; dayEnd?: number; slackThread?: (externalId: string) => Promise<string[]> }; ai: ((prompt: string) => Promise<string>) | null; now?: number }): Promise<{ count: number; by: 'ai' | 'rules' }> {
   const t = svc.getTask(taskId); if (!t || t.parent_id) return { count: 0, by: 'rules' };
   svc.setPrep(taskId, 'running', null);
   try {

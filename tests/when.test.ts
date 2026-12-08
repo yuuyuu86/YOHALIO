@@ -31,3 +31,17 @@ describe('parseWhen', () => {
     expect(parseWhen('バージョン2/3を確認', now)).toBeNull();
   });
 });
+
+describe('parseWhen fixes', () => {
+  it('a time range closed by まで is a calendar entry, not a deadline', () => {
+    expect(parseWhen('明日14時から16時まで会議', now)).toEqual({ kind: 'at', startAt: at(12, 8, 14), endAt: at(12, 8, 16) });
+    expect(parseWhen('明日17時まで提出', now)).toEqual({ kind: 'due', date: '2026-12-08', dueAt: at(12, 8, 17) });
+  });
+  it('the date before まで is the deadline', () => {
+    expect(parseWhen('12/5の件、明日までに返信', now)).toEqual({ kind: 'due', date: '2026-12-08', dueAt: null });
+  });
+  it('a single 1–6 o\'clock without 午前/午後 is not guessed', () => {
+    expect(parseWhen('明日6時集合', now)).toEqual({ kind: 'on', date: '2026-12-08' });
+    expect(parseWhen('明日 午後6時集合', now)).toEqual({ kind: 'at', startAt: at(12, 8, 18), endAt: null });
+  });
+});

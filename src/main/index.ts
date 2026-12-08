@@ -69,7 +69,7 @@ async function drainPrep() {
     const id = prepQueue.shift()!;
     const cred = readGasCred(); const gp = gasPrefs();
     const ai = aiPrefs().codex ? async (p: string) => { for (let i = 0; ; i++) { try { return await codexRun(p, 180_000); } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } } } : null;
-    try { await runPrep(db, svc, id, { cred, prefs: { calendar: gp.calendar, gmail: gp.gmail, slackThread: (() => { const sc = readSlackCred(); return sc ? (x: string) => slackThread(sc, x) : undefined; })() }, ai }); } catch (e) { console.error('[prep]', e instanceof Error ? e.name : 'error'); }
+    try { await runPrep(db, svc, id, { cred, prefs: { calendar: gp.calendar, gmail: gp.gmail, dayEnd: readSchedule().dayEnd, slackThread: (() => { const sc = readSlackCred(); return sc ? (x: string) => slackThread(sc, x) : undefined; })() }, ai }); } catch (e) { console.error('[prep]', e instanceof Error ? e.name : 'error'); }
     notifyAll(); schedulePush();
   }
   prepRunning = false;
