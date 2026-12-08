@@ -220,36 +220,31 @@ try {
       const nshot = async (name) => writeFileSync(`docs/screenshots/${name}.png`, Buffer.from((await nsend('Page.captureScreenshot')).result.data, 'base64'));
       const react = (sel, fn) => nev(`(()=>{const el=document.querySelector(${JSON.stringify(sel)});const k=Object.keys(el).find(k=>k.startsWith('__reactProps'));el[k].${fn}();})()`);
       await sleep(3000);
-      for (let i = 0; i < 20 && !(await nev(`!!document.querySelector('.cn.rest')`)); i++) await sleep(500); // a peek from the earlier demo job may still be open
-      check('notch rests hidden (thin pill, no rings) until the pointer reaches the edge', await nev(`!!document.querySelector('.cn.rest .cn-hot') && !!document.querySelector('.cn-content.out') && Math.round(document.querySelector('.cn-body').getBoundingClientRect().width)===10`));
+      for (let i = 0; i < 20 && !(await nev(`!!document.querySelector('.yo.rest')`)); i++) await sleep(500); // a peek from the earlier demo job may still be open
+      check('mark rests as half an O at the edge (no black notch, no rings)', await nev(`(()=>{const r=document.querySelector('.yo.rest .yo-mark').getBoundingClientRect();return r.right>innerWidth+5 && r.left<innerWidth && !document.querySelector('.cn-corner,.cn-ring')})()`));
+      check('mark uses the brand O symbol', (await nev(`getComputedStyle(document.querySelector('.yo-o')).webkitMaskImage`)).includes('symbol-black.svg'));
       await nshot('10b_notch_rest');
-      const widths = await nev(`(async()=>{const el=document.querySelector('.cn-hot');const k=Object.keys(el).find(k=>k.startsWith('__reactProps'));el[k].onMouseEnter();const w=[];const t0=performance.now();while(performance.now()-t0<1200){await new Promise(r=>requestAnimationFrame(r));w.push(document.querySelector('.cn-body').getBoundingClientRect().width);}return w})()`);
-      const finalW = widths[widths.length - 1], maxW = Math.max(...widths);
-      check('unfold morphs the pill into the notch over time (not a jump)', widths.some((w) => w > 12 && w < finalW - 8));
-      check('unfold springs: one soft overshoot, then settles', maxW > finalW + 0.5 && maxW < finalW * 1.12);
-      check('cells are staggered while unfolding', await nev(`getComputedStyle(document.querySelectorAll('.cn-cell')[3]).transitionDelay.startsWith('0.135')`));
-      check('notch sits on the right edge with 4 ring cells', await nev(`!!document.querySelector('.cn.edge-right') && document.querySelectorAll('.cn-cell').length===4`));
-      check('rings carry labels (load %, counts)', (await nev(`[...document.querySelectorAll('.cn-label')].map(e=>e.textContent).join(',')`)).includes('%'));
-      await react('.cn-cell:nth-child(2) .cn-cell-btn', 'onMouseEnter'); await sleep(400);
-      check('hovering a ring shows its speech-bubble card', await nev(`!!document.querySelector('.cn-card[aria-label="今日のタスク"] .cn-tail')`));
+      await react('.yo-stack', 'onMouseEnter'); await sleep(500);
+      check('hover slides the O fully out and shows one line', await nev(`(()=>{const r=document.querySelector('.yo.shown .yo-mark').getBoundingClientRect();return r.right<=innerWidth && (document.querySelector('.yo-line')?.textContent.length??0)>3})()`));
+      await nshot('12b_notch_hover');
+      await react('.yo-mark', 'onClick'); await sleep(400);
+      check('clicking the O opens a tabbed card', await nev(`!!document.querySelector('.yo-card[role=dialog]') && document.querySelectorAll('.yo-tabs [role=tab]').length===4`));
+      await nev(`[...document.querySelectorAll('.yo-tabs [role=tab]')].find(b=>b.textContent.startsWith('今やる')).click()`); await sleep(300);
+      check('今やる tab shows the next thing and today’s meter', await nev(`!!document.querySelector('.yo-card[aria-label="今やること"] .yo-meter')`));
       await nshot('11_notch_tasks');
-      await react('.cn-body-wrap', 'onMouseLeave'); await sleep(700);
-      check('leaving the notch closes it automatically', await nev(`!!document.querySelector('.cn.rest') && !document.querySelector('.cn-card')`));
-      await sleep(900);
-      check('fold returns to the resting pill', await nev(`Math.round(document.querySelector('.cn-body').getBoundingClientRect().width)===10`));
-      await react('.cn-hot', 'onMouseEnter'); await sleep(900);
-      check('ask orb rests as an arc tucked into the bottom flare', await nev(`(()=>{const h=document.querySelector('.cn-handle');const c=document.querySelector('.cn-corner.c2').getBoundingClientRect();const r=h.getBoundingClientRect();const cx=r.left+r.width/2, cy=r.top+r.height/2;return getComputedStyle(h.querySelector('.h-rest')).opacity==='1' && getComputedStyle(h.querySelector('.h-disc')).opacity==='0' && Math.abs(cx-c.left)<1.5 && Math.abs(cy-c.bottom)<1.5})()`));
-      await react('.cn-handle', 'onMouseEnter'); await sleep(700);
-      check('hovering the orb fills the disc and shows its glyph', await nev(`getComputedStyle(document.querySelector('.cn-handle .h-disc')).opacity==='1' && getComputedStyle(document.querySelector('.cn-handle .h-glyph')).opacity==='1'`));
-      await nshot('12b_notch_orb_hover');
-      await react('.cn-handle', 'onClick'); await sleep(400);
-      check('the orb opens the ask card', await nev(`!!document.querySelector('.cn-card.ask')`));
-      await nev(`[...document.querySelectorAll('.cn-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
-      check('asking "next" answers from local data', (await nev(`document.querySelector('.cn-msg.yo .bubble')?.textContent ?? ''`)).length > 4);
+      await react('.yo-stack', 'onMouseLeave'); await sleep(600);
+      check('a clicked card stays while the pointer is away', await nev(`!!document.querySelector('.yo-card')`));
+      await nev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(200); await react('.yo-stack', 'onMouseLeave'); await sleep(700);
+      check('Esc closes the card and the O folds back', await nev(`!!document.querySelector('.yo.rest') && !document.querySelector('.yo-card')`));
+      await react('.yo-stack', 'onMouseEnter'); await react('.yo-mark', 'onClick'); await sleep(300);
+      await nev(`[...document.querySelectorAll('.yo-tabs [role=tab]')].find(b=>b.textContent.startsWith('聞く')).click()`); await sleep(300);
+      check('聞く tab opens the ask card', await nev(`!!document.querySelector('.yo-card[aria-label="YOHALIOに質問"], .yo-card[aria-label="YOHALIOに聞く"]')`));
+      await nev(`[...document.querySelectorAll('.yo-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
+      check('asking "next" answers from local data', (await nev(`document.querySelector('.yo-msg.yo .bubble')?.textContent ?? ''`)).length > 4);
       await nev(`(()=>{const i=document.querySelector('input[aria-label="YOHALIOに質問"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'牛乳を買うを追加して');i.dispatchEvent(new Event('input',{bubbles:true}));i.closest('form').requestSubmit();})()`);
       const nuntil = async (e, ms = 5000) => { for (let t = 0; t < ms; t += 250) { if (await nev(e)) return true; await sleep(250); } return false; };
       check('add request proposes, does not create by itself', await nuntil(`document.body.innerText.includes('「牛乳を買う」をタスクにしますか')`));
-      await nev(`[...document.querySelectorAll('.cn-acts button')].find(b=>b.textContent==='タスクに追加').click()`);
+      await nev(`[...document.querySelectorAll('.yo-chips.acts button')].find(b=>b.textContent==='タスクに追加').click()`);
       check('confirmed add creates the task', await until(`window.yohalio.tasks().then(t=>t.some(x=>x.title==='牛乳を買う'))`));
       await nshot('12_notch_ask');
       const y0 = await nev('window.screenY'); await nev(`window.yohalio.notchMoveBy({delta:-80})`); await sleep(300);
@@ -258,12 +253,12 @@ try {
       const bad = await nev(`window.yohalio.ask({q:'x'.repeat(600)})`);
       check('ask input is length-limited', bad && bad.ok === false);
       // peek: a finishing agent job opens the AI card for a few seconds
-      await nev(`document.querySelector('input[aria-label="YOHALIOに質問"]')?.blur()`); await react('.cn-body-wrap', 'onMouseLeave'); await sleep(700); // pointer leaves the notch
+      await nev(`document.querySelector('input[aria-label="YOHALIOに質問"]')?.blur()`); await nev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await react('.yo-stack', 'onMouseLeave'); await sleep(700); // pointer leaves the notch
       await ev(`window.yohalio.jobStart()`);
-      let peeked = false; for (let i = 0; i < 30 && !peeked; i++) { await sleep(500); peeked = await nev(`!!document.querySelector('.cn-card[aria-label="AI Agents"] .cn-peek')`); }
+      let peeked = false; for (let i = 0; i < 30 && !peeked; i++) { await sleep(500); peeked = await nev(`!!document.querySelector('.yo-card[aria-label="AI Agents"] .yo-peek')`); }
       check('peek opens the AI card when a job finishes', peeked);
       await nshot('13_notch_peek');
-      let closed = false; for (let i = 0; i < 16 && !closed; i++) { await sleep(500); closed = await nev(`!!document.querySelector('.cn.rest')`); }
+      let closed = false; for (let i = 0; i < 16 && !closed; i++) { await sleep(500); closed = await nev(`!!document.querySelector('.yo.rest')`); }
       check('peek closes itself after a few seconds', closed);
       nws.close();
     }
