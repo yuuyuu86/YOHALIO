@@ -8,9 +8,11 @@ import type { Service } from '../core/service';
 import { extract } from '../core/extract';
 import { IntegrationError, type ServiceResult } from './integrations';
 
-export const SLACK_READ_METHODS = new Set(['auth.test', 'conversations.list', 'conversations.history', 'conversations.replies', 'users.info']);
+export const SLACK_READ_METHODS = new Set(['auth.test', 'conversations.list', 'users.conversations', 'conversations.history', 'conversations.replies', 'users.info']);
 export type SlackCred = { token: string };
 export type SlackChannel = { id: string; name: string; isPrivate: boolean; isMember: boolean };
+/** Set by the last slackChannels call: false when the token lacks groups:read (private channels cannot be listed). */
+export let slackPrivateAllowed = true;
 export type SlackPrefs = { enabled: boolean; channels: string[] };
 
 let base = 'https://slack.com/api/';
@@ -58,12 +60,19 @@ export async function slackChannels(cred: SlackCred): Promise<SlackChannel[]> {
   let types = 'public_channel,private_channel';
   try { await slackCall(cred, 'conversations.list', { types, exclude_archived: true, limit: 1 }); }
   catch (e) { if (e instanceof IntegrationError && e.code === 'missing_scope') types = 'public_channel'; else throw e; }
-  const out = new Map<string, SlackChannel>(); let cursor = '';
-  for (let i = 0; i < 50; i++) { // up to 10,000 channels
-    const r = await slackCall<Page>(cred, 'conversations.list', { types, exclude_archived: true, limit: 200, ...(cursor ? { cursor } : {}) });
-    for (const c of r.channels) if (!c.is_archived) out.set(c.id, { id: c.id, name: c.name, isPrivate: c.is_private, isMember: c.is_member });
-    cursor = r.response_metadata?.next_cursor ?? ''; if (!cursor) break;
-  }
+  slackPrivateAllowed = types.includes('private_channel');
+  const out = new Map<string, SlackChannel>();
+  const all = async (method: string, mine: boolean) => {
+    let cursor = '';
+    for (let i = 0; i < 50; i++) { // up to 10,000 channels
+      const r = await slackCall<Page>(cred, method, { types, exclude_archived: true, limit: 200, ...(cursor ? { cursor } : {}) });
+      for (const c of r.channels) if (!c.is_archived) out.set(c.id, { id: c.id, name: c.name, isPrivate: c.is_private, isMember: mine || c.is_member || out.get(c.id)?.isMember === true });
+      cursor = r.response_metadata?.next_cursor ?? ''; if (!cursor) break;
+    }
+  };
+  await all('conversations.list', false);
+  // conversations.list can leave out private channels you are in; users.conversations lists exactly the ones you are in.
+  try { await all('users.conversations', true); } catch { /* optional */ }
   return [...out.values()].sort((a, b) => Number(b.isMember) - Number(a.isMember) || a.name.localeCompare(b.name));
 }
 

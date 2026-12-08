@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globa
 import { answer } from '../core/assistant';
 import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
 import { runPrep } from './prep-runner';
-import { aiJudgePrompt, parseAiJudge, ruleJudge, slackChannels, slackTest, slackThread, syncSlack, type Judge, type SlackCred, type SlackPrefs } from './slack';
+import { aiJudgePrompt, parseAiJudge, ruleJudge, slackChannels, slackPrivateAllowed, slackTest, slackThread, syncSlack, type Judge, type SlackCred, type SlackPrefs } from './slack';
 import { CalendarMirror } from '../core/calendar';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
@@ -208,7 +208,7 @@ handle('slackSetToken', z.object({ token: z.string().trim().min(10).max(300) }),
   return { team: who.team, user: who.user };
 }));
 handle('slackClearToken', null, () => { rmSync(slackPath(), { force: true }); putSetting('slack_prefs', { enabled: false, channels: [] }); putSetting('slack_status', { at: 0 }); return { ok: true as const, data: { configured: false as const } }; });
-handle('slackChannels', null, () => asResult(async () => { const c = readSlackCred(); if (!c) throw new IntegrationError('NO_CRED', 'Slackのトークンがありません'); return slackChannels(c); }));
+handle('slackChannels', null, () => asResult(async () => { const c = readSlackCred(); if (!c) throw new IntegrationError('NO_CRED', 'Slackのトークンがありません'); const channels = await slackChannels(c); return { channels, privateAllowed: slackPrivateAllowed }; }));
 handle('setSlackPrefs', z.object({ enabled: z.boolean(), channels: z.array(z.string().regex(/^[A-Z0-9]{5,20}$/)).max(30) }), (a) => { putSetting('slack_prefs', a); if (a.enabled) setTimeout(() => void syncSlackNow(), 300); return { ok: true as const, data: a }; });
 handle('slackSyncNow', null, async () => ({ ok: true as const, data: await syncSlackNow() }));
 

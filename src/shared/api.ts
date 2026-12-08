@@ -68,7 +68,7 @@ export interface YohalioApi {
   slackStatus(): Promise<{ configured: boolean; encryptionAvailable: boolean; prefs: { enabled: boolean; channels: string[] }; status: { at: number; ok?: boolean; count?: number; message?: string; team?: string; user?: string } }>;
   slackSetToken(i: { token: string }): Promise<Result<{ team: string; user: string }>>;
   slackClearToken(): Promise<Result<{ configured: false }>>;
-  slackChannels(): Promise<Result<{ id: string; name: string; isPrivate: boolean; isMember: boolean }[]>>;
+  slackChannels(): Promise<Result<{ channels: { id: string; name: string; isPrivate: boolean; isMember: boolean }[]; privateAllowed: boolean }>>;
   setSlackPrefs(i: { enabled: boolean; channels: string[] }): Promise<Result<{ enabled: boolean; channels: string[] }>>;
   slackSyncNow(): Promise<Result<{ at: number; ok?: boolean; count?: number; message?: string }>>;
   gasSyncNow(): Promise<Result<{ at: number; calendar?: SvcResult; classroom?: SvcResult; gmail?: SvcResult }>>;

@@ -21,6 +21,7 @@ beforeAll(async () => {
         if (!p.cursor) return send({ ok: true, channels: [{ id: 'C1', name: 'general', is_private: false, is_member: true, is_archived: false }, { id: 'C2', name: 'old', is_private: false, is_member: false, is_archived: true }], response_metadata: { next_cursor: 'n2' } });
         return send({ ok: true, channels: [{ id: 'C3', name: 'random', is_private: false, is_member: true, is_archived: false }], response_metadata: { next_cursor: '' } });
       }
+      if (m === 'users.conversations') return send({ ok: true, channels: [{ id: 'G9', name: 'secret-team', is_private: true, is_archived: false }, { id: 'C3', name: 'random', is_private: false, is_archived: false }] });
       if (m === 'users.info') return send({ ok: true, user: { name: p.user === 'UA' ? 'tanaka' : 'x', profile: { display_name: p.user === 'UA' ? '田中' : '' } } });
       if (m === 'conversations.history') return send({ ok: true, messages: [
         { ts: ts(5), user: 'UA', text: '<@UME> 明日までに見積もりを作ってください' },
@@ -52,7 +53,7 @@ describe('Slack (read only)', () => {
     expect(calls.length).toBe(before);
   });
   it('lists all pages of live channels, also when private channels are not allowed', async () => {
-    expect((await slackChannels(good)).map((c) => c.name)).toEqual(['general', 'random']);
+    expect((await slackChannels(good)).map((c) => c.name)).toEqual(['general', 'random', 'secret-team']); // private channel you are in comes from users.conversations
   });
   it('cleans Slack markup into readable text and titles', () => {
     expect(clean('<!subteam^S05198USZBQ> <!subteam^S1|@dev> <!channel> :woman-bowing: *お知らせ* <https://x.test|リンク>', new Map())).toBe('@グループ @dev @channel お知らせ リンク');

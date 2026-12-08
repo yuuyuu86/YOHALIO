@@ -1253,13 +1253,14 @@ function SlackRow({ item, chip, onChange }: { item: IntegrationStatus; chip: rea
   const [open, setOpen] = useState<boolean | null>(null);
   const [token, setToken] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const [chs, setChs] = useState<{ id: string; name: string; isPrivate: boolean; isMember: boolean }[] | null>(null);
+  const [privOk, setPrivOk] = useState(true);
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(200);
   useEffect(() => setLimit(200), [q]);
   const load = useCallback(async () => { const x = await api().slackStatus(); setSt(x); setOpen((o) => (o === null ? x.prefs.enabled : o)); }, []);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => window.yohalioEvents.on((e) => { if (e.type === 'synced') void load(); }), [load]);
-  useEffect(() => { if (open && st?.configured && chs === null) void api().slackChannels().then((r) => { if (r.ok) setChs(r.data); else setMsg(r.error.message); }); }, [open, st?.configured, chs]);
+  useEffect(() => { if (open && st?.configured && chs === null) void api().slackChannels().then((r) => { if (r.ok) { setChs(r.data.channels); setPrivOk(r.data.privateAllowed); } else setMsg(r.error.message); }); }, [open, st?.configured, chs]);
   const save = async (p: { enabled: boolean; channels: string[] }) => { await api().setSlackPrefs(p); await load(); onChange(); };
   const on = !!open;
   const toggle = async (v: boolean) => { setOpen(v); setMsg(''); if (st?.configured) await save({ ...st.prefs, enabled: v && st.prefs.channels.length > 0 }); };
@@ -1287,6 +1288,7 @@ function SlackRow({ item, chip, onChange }: { item: IntegrationStatus; chip: rea
           <b style={{ fontSize: 13 }}>読み取るチャンネル</b><span className="meta">{st.prefs.channels.length}/30{st.prefs.channels.length ? '' : '・1つ以上選ぶと取り込みが始まります'}</span>
           <input className="text" aria-label="チャンネルを検索" placeholder="検索" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginLeft: 'auto', width: 150 }} />
         </div>
+        {!privOk && <div className="meta" style={{ marginBottom: 6 }}>非公開チャンネルは表示されていません。Slackアプリの「OAuth &amp; Permissions」› User Token Scopes に <code>groups:read</code> と <code>groups:history</code> を追加し、アプリを再インストールしてから、接続を解除して新しいトークンを貼り直してください。</div>}
         {chs === null ? <div className="meta">チャンネルを読み込み中…</div> : (
           <div className="slack-chs" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 80 && limit < shown.length) setLimit((n) => n + 200); }}>{shown.slice(0, limit).map((c) => (
             <label key={c.id} className="slack-ch" title={c.isMember ? '' : '参加していないチャンネルは読めないことがあります'}>
