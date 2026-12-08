@@ -164,6 +164,8 @@ export function App() {
   }, []);
   useEffect(() => { refresh().then(() => setBoot('ready'), () => setBoot('error')); }, [refresh]);
   useEffect(() => { const t = setInterval(() => { void api().jobs().then(setJobs); }, 1500); return () => clearInterval(t); }, []);
+  // The day changed while the app stayed open: reload so Today shows the new day.
+  useEffect(() => { let day = ymd(Date.now()); const t = setInterval(() => { const d = ymd(Date.now()); if (d !== day) { day = d; void refresh(); } }, 30_000); return () => clearInterval(t); }, [refresh]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof Element ? e.target.closest('input,textarea,select,[contenteditable]') : null;
@@ -177,7 +179,7 @@ export function App() {
       }
       if (e.key === '?' && !typing) { e.preventDefault(); setHelp(true); }
       if ((e.key === 't' || e.key === 'T') && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        const el = (document.activeElement instanceof Element ? document.activeElement.closest('[data-task]') : null) ?? document.querySelector('[data-task]:hover'); // keyboard focus first, then the row under the pointer
+        const el = document.activeElement instanceof Element ? document.activeElement.closest('[data-task]') : null; // only the row with keyboard focus: never the one the pointer happens to be over
         const t = el && tasks.find((x) => x.id === el.getAttribute('data-task'));
         if (t && isActive(t)) { e.preventDefault(); void taskActions.today(t, !isToday(t)); }
       }
@@ -601,11 +603,13 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun }: { go: (s: 
  * `fill`: at 100% the hours stretch to fill the space below (never smaller than `minHour`).
  */
 function useTimeZoom(key: string, hoursCount: number, base: number, fill: boolean, minHour = 36) {
-  const ref = useRef<HTMLDivElement>(null);
+  // A callback ref: the pinch listener is attached whenever the element appears, even if it mounts later.
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const ref = useMemo(() => Object.assign((n: HTMLDivElement | null) => { ref.current = n; setEl(n); }, { current: null as HTMLDivElement | null }), []);
   const [z, setZ] = useState(() => { const v = Number(localStorage.getItem(key)); return v > 0 ? v : 1; });
   const [avail, setAvail] = useState(0);
   useEffect(() => {
-    const el = ref.current; if (!el) return;
+    if (!el) return;
     const ro = new ResizeObserver(() => setAvail(el.clientHeight)); ro.observe(el); setAvail(el.clientHeight);
     const on = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
@@ -620,7 +624,7 @@ function useTimeZoom(key: string, hoursCount: number, base: number, fill: boolea
     };
     el.addEventListener('wheel', on, { passive: false });
     return () => { ro.disconnect(); el.removeEventListener('wheel', on); };
-  }, [key]);
+  }, [key, el]);
   const fit = fill && avail ? Math.max(minHour, (avail - 44) / Math.max(1, hoursCount)) : base;
   const hourPx = Math.round(fit * z * 10) / 10;
   return { ref, hourPx, zoom: z, reset: () => { setZ(1); localStorage.setItem(key, '1'); } };
