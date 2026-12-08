@@ -302,7 +302,7 @@ html.notch-root, html.notch-root body, html.notch-root #root { background: trans
 .yo.edge-bottom .yo-stack { bottom: 0; left: 50%; transform: translateX(-50%); flex-direction: column-reverse; padding-bottom: var(--pad); }
 
 /* the mark: a round tile with the brand O; at rest only its inner half shows past the edge */
-.yo-mark { all: unset; cursor: pointer; flex: none; width: var(--m); height: var(--m); border-radius: 50%; transition: transform .22s cubic-bezier(.2,.7,.2,1); }
+.yo-mark { all: unset; cursor: pointer; touch-action: none; flex: none; width: var(--m); height: var(--m); border-radius: 50%; transition: transform .22s cubic-bezier(.2,.7,.2,1); }
 .yo-mark:focus-visible .yo-tile { outline: 2px solid #3B82F6; outline-offset: 2px; }
 .yo.rest.edge-right .yo-mark { transform: translateX(calc(50% + var(--pad))); }
 .yo.rest.edge-left .yo-mark { transform: translateX(calc(-50% - var(--pad))); }
@@ -315,6 +315,8 @@ html.notch-root, html.notch-root body, html.notch-root #root { background: trans
 .yo-badge { position: absolute; top: 8%; right: 8%; width: 9px; height: 9px; border-radius: 50%; background: var(--red); border: 2px solid var(--bg); }
 .yo.edge-left .yo-badge { right: auto; left: 8%; }
 
+html.yo-dragging .yo-mark { cursor: grabbing; }
+html.yo-dragging .yo-line { opacity: 0; }
 /* one line beside the mark */
 .yo-line { all: unset; cursor: pointer; max-width: 300px; padding: 8px 14px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 13px; }

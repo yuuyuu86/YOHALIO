@@ -5,7 +5,7 @@ import { Icon } from './icons';
 /**
  * YOHALIO edge mark. At rest half of the YOHALIO "O" shows at a screen edge; under the pointer the O slides out
  * with one line saying what is next; a click opens a card (今やる / Inbox / AI / 聞く) in the app's own look.
- * Click-through everywhere else, ⌥-drag to slide along the edge, right-click menu, a 5-second peek when an agent
+ * Click-through everywhere else, drag the O to slide it along the edge (drop it near another edge to move there), right-click menu, a 5-second peek when an agent
  * finishes or waits for you.
  */
 const api = () => window.yohalio;
@@ -47,7 +47,8 @@ export function Notch() {
   const hitRef = useRef(false);
   const heldRef = useRef(false); heldRef.current = held;
   const hovered = useRef(false);
-  const drag = useRef<{ last: number } | null>(null);
+  const drag = useRef<{ last: number; x0: number; y0: number; moved: boolean } | null>(null);
+  const dragged = useRef(false); // the click that ends a drag does not open the card
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
@@ -184,11 +185,24 @@ export function Notch() {
     <div className={`yo edge-${edge} size-${prefs.scale} ${shown ? 'shown' : 'rest'} ${bubble ? 'carded' : ''}`}>
       <div className="yo-stack" data-hit onMouseEnter={enter} onMouseLeave={leaveAll}
         onContextMenu={(e) => { e.preventDefault(); void api().notchMenu({ pinned }); }}
-        onPointerDown={(e) => { if (!e.altKey) return; e.preventDefault(); drag.current = { last: vertical ? e.screenY : e.screenX }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
-        onPointerMove={(e) => { if (!drag.current) return; const cur = vertical ? e.screenY : e.screenX; const d = cur - drag.current.last; if (Math.abs(d) >= 1) { drag.current.last = cur; void api().notchMoveBy({ delta: d }); } }}
-        onPointerUp={() => { if (drag.current) { drag.current = null; void api().notchMoveEnd(); } }}>
-        <button className="yo-mark" aria-label={`YOHALIO ・ ${line}`} aria-expanded={!!bubble} title="クリックで開く(⌘⌥Y で質問)"
-          onClick={() => { if (bubble) close(); else open(alert && candidates.length ? 'inbox' : review.length ? 'ai' : 'now'); }}>
+        onPointerDown={(e) => {
+          // Drag the O (or anything with ⌥) to move it. Inside the card, plain drags stay text/scroll gestures.
+          if (e.button !== 0 || (!e.altKey && !(e.target instanceof Element && e.target.closest('.yo-mark')))) return;
+          drag.current = { last: vertical ? e.screenY : e.screenX, x0: e.screenX, y0: e.screenY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
+        onPointerMove={(e) => {
+          const g = drag.current; if (!g) return;
+          if (!g.moved) { if (Math.hypot(e.screenX - g.x0, e.screenY - g.y0) < 5) return; g.moved = true; document.documentElement.classList.add('yo-dragging'); }
+          const cur = vertical ? e.screenY : e.screenX; const d = cur - g.last; if (Math.abs(d) >= 1) { g.last = cur; void api().notchMoveBy({ delta: d }); } }}
+        onPointerUp={(e) => {
+          const g = drag.current; drag.current = null; if (!g?.moved) return;
+          document.documentElement.classList.remove('yo-dragging'); dragged.current = true; setTimeout(() => { dragged.current = false; }, 0);
+          // Dropped close to another screen edge: move there, at the drop point.
+          const W = window.screen.width, H = window.screen.height, x = e.screenX, y = e.screenY;
+          const near = ([['right', W - x], ['left', x], ['top', y], ['bottom', H - y]] as const).reduce((a, b) => (b[1] < a[1] ? b : a));
+          if (near[0] !== edge && near[1] < 140) { const v = near[0] === 'right' || near[0] === 'left'; const off = v ? (y - 320) / Math.max(1, H - 640) : (x - 320) / Math.max(1, W - 640); void api().setNotchPrefs({ edge: near[0], offset: Math.min(1, Math.max(0, off)) }); }
+          else void api().notchMoveEnd(); }}>
+        <button className="yo-mark" aria-label={`YOHALIO ・ ${line}`} aria-expanded={!!bubble} title="クリックで開く ・ ドラッグで移動(⌘⌥Y で質問)"
+          onClick={() => { if (dragged.current) return; if (bubble) close(); else open(alert && candidates.length ? 'inbox' : review.length ? 'ai' : 'now'); }}>
           <Mark pct={progressPct} alert={alert} />
         </button>
         {shown && !bubble && <button className="yo-line" onClick={() => open('now')}>{line}</button>}

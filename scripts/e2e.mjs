@@ -250,6 +250,12 @@ try {
       const y0 = await nev('window.screenY'); await nev(`window.yohalio.notchMoveBy({delta:-80})`); await sleep(300);
       check('notch slides along its edge', (await nev('window.screenY')) < y0);
       await nev(`window.yohalio.setNotchPrefs({recenter:true})`); await sleep(200);
+      await nev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(200);
+      const dy0 = await nev('window.screenY');
+      await nev(`(()=>{const m=document.querySelector('.yo-mark');const r=m.getBoundingClientRect();const o=(y)=>({bubbles:true,pointerId:7,button:0,clientX:r.left+10,clientY:r.top+10,screenX:screenX+r.left+10,screenY:y});const y=screenY+r.top+10;m.dispatchEvent(new PointerEvent('pointerdown',o(y)));m.dispatchEvent(new PointerEvent('pointermove',o(y+60)));m.dispatchEvent(new PointerEvent('pointermove',o(y+120)));m.dispatchEvent(new PointerEvent('pointerup',o(y+120)));m.click();})()`); await sleep(400);
+      check('dragging the O (no ⌥) moves it along the edge', (await nev('window.screenY')) > dy0 + 60);
+      check('the click that ends a drag does not open the card', !(await nev(`!!document.querySelector('.yo-card')`)));
+      await nev(`window.yohalio.setNotchPrefs({recenter:true})`); await sleep(200);
       const bad = await nev(`window.yohalio.ask({q:'x'.repeat(600)})`);
       check('ask input is length-limited', bad && bad.ok === false);
       // peek: a finishing agent job opens the AI card for a few seconds

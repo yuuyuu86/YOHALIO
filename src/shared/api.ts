@@ -55,7 +55,7 @@ export interface YohalioApi {
   ask(i: { q: string }): Promise<AsstAnswer>;
   openMain(i: { screen?: 'Today' | 'Tasks' | 'Inbox' | 'Projects' | 'Calendar' | 'AI Agents' | 'Memory' | 'Settings' }): Promise<Result<{ ok: true }>>;
   notchPrefs(): Promise<NotchPrefs & { shortcut: string; shortcutRegistered: boolean }>;
-  setNotchPrefs(i: Partial<Omit<NotchPrefs, 'offset'>> & { recenter?: boolean }): Promise<Result<NotchPrefs>>;
+  setNotchPrefs(i: Partial<NotchPrefs> & { recenter?: boolean }): Promise<Result<NotchPrefs>>;
   notchHit(i: { hit: boolean }): Promise<Result<{ ok: true }>>;
   notchMoveBy(i: { delta: number }): Promise<Result<{ offset: number }>>;
   notchMoveEnd(): Promise<Result<{ ok: true }>>;

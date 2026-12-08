@@ -390,7 +390,7 @@ function setPrefs(p: Partial<NotchPrefs>) {
   if (!notchWindow) createNotch(); else { placeNotch(); notchEvent({ type: 'prefs', prefs }); }
 }
 handle('notchPrefs', null, () => ({ ...prefs, shortcut: NOTCH_SHORTCUT, shortcutRegistered: globalShortcut.isRegistered(NOTCH_SHORTCUT) }));
-handle('setNotchPrefs', z.object({ enabled: z.boolean().optional(), edge: z.enum(['right', 'left', 'top', 'bottom']).optional(), alwaysShow: z.boolean().optional(), scale: z.enum(['small', 'medium', 'large']).optional(), peek: z.boolean().optional(), sound: z.boolean().optional(), recenter: z.boolean().optional() }),
+handle('setNotchPrefs', z.object({ enabled: z.boolean().optional(), edge: z.enum(['right', 'left', 'top', 'bottom']).optional(), alwaysShow: z.boolean().optional(), scale: z.enum(['small', 'medium', 'large']).optional(), peek: z.boolean().optional(), sound: z.boolean().optional(), recenter: z.boolean().optional(), offset: z.number().finite().min(0).max(1).optional() }),
   (a) => { const { recenter, ...rest } = a; setPrefs({ ...rest, ...(recenter ? { offset: 0.5 } : {}) }); return { ok: true as const, data: prefs }; });
 // Click-through: the renderer reports whether the pointer is over the notch body/bubble. Outside, clicks reach the app underneath.
 handle('notchHit', z.object({ hit: z.boolean() }), (a) => { notchWindow?.setIgnoreMouseEvents(!a.hit, { forward: true }); if (a.hit && !notchWindow?.isFocused()) notchWindow?.focusOnWebView(); return { ok: true as const, data: { ok: true as const } }; });
