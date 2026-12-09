@@ -77,7 +77,7 @@ async function drainPrep() {
   }
   prepRunning = false;
 }
-const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject', 'setToday', 'prepTask', 'setTaskSchedule']);
+const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject', 'setParent', 'setToday', 'prepTask', 'setTaskSchedule']);
 const text = z.string().trim().min(1).max(4000);
 const idS = z.string().min(1).max(64);
 
@@ -106,7 +106,8 @@ handle('audit', null, () => svc.auditLog());
 
 handle('projects', null, () => svc.listProjects());
 handle('createProject', z.object({ name: z.string().max(100) }), (a) => svc.createProject(a.name));
-handle('createTask', z.object({ title: z.string().max(200), projectId: idS.optional(), estimatedMinutes: z.number().int().min(1).max(1440).optional(), today: z.boolean().optional() }), (a) => svc.createTask(a));
+handle('createTask', z.object({ title: z.string().max(200), projectId: idS.optional(), estimatedMinutes: z.number().int().min(1).max(1440).optional(), today: z.boolean().optional(), parentId: idS.optional() }), (a) => svc.createTask(a));
+handle('setParent', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), parentId: idS.nullable() }), (a) => svc.setParent(a.taskId, a.expectedVersion, a.parentId));
 handle('setTaskSchedule', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), startAt: z.number().int().nullable(), endAt: z.number().int().nullable() }), (a) => svc.setSchedule(a.taskId, a.expectedVersion, a.startAt, a.endAt));
 handle('setToday', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), on: z.boolean() }), (a) => svc.setToday(a.taskId, a.expectedVersion, a.on));
 handle('deleteTask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.deleteTask(a.taskId, a.expectedVersion));

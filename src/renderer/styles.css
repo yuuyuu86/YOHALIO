@@ -553,3 +553,11 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .tr-btn.add kbd { color: var(--bg); opacity: .7; }
 .tr-btn.skip { color: var(--danger); }
 .tr-done { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+
+/* priority and nesting in Tasks */
+.pri-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pri { flex: none; font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 4px; }
+.pri.hi { color: #fff; background: #C53A2F; }
+.pri.lo { color: var(--secondary); background: var(--hover); }
+.sub-add { margin: 2px 0 8px 36px; }
+.sub-add .text { width: 100%; }

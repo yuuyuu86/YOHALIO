@@ -26,7 +26,7 @@ const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.c
   FROM tasks t LEFT JOIN projects p ON p.id=t.project_id`;
 /** Muted, non-purple project colors. */
 export const PROJECT_COLORS = ['#2563EB', '#1F7A4D', '#D97706', '#0E7490', '#B91C1C', '#4B5563'];
-type UndoAction = { op: 'soft_delete'; taskId: string } | { op: 'restore'; taskId: string } | { op: 'set_state'; taskId: string; status: string; commitment?: string } | { op: 'set_project'; taskId: string; projectId: string | null } | { op: 'set_today'; taskId: string; todayOn: string | null };
+type UndoAction = { op: 'soft_delete'; taskId: string } | { op: 'restore'; taskId: string } | { op: 'set_state'; taskId: string; status: string; commitment?: string } | { op: 'set_project'; taskId: string; projectId: string | null } | { op: 'set_today'; taskId: string; todayOn: string | null } | { op: 'set_parent'; taskId: string; parentId: string | null };
 interface UndoEntry { id: string; label: string; action: UndoAction; at: number }
 export interface RunRow { id: string; task_id: string | null; task_title: string | null; status: string; instruction: string | null; result_summary: string | null; created_at: number; finished_at: number | null }
 
@@ -228,6 +228,7 @@ export class Service {
     else if (a.op === 'restore') this.db.prepare('UPDATE tasks SET deleted_at=NULL, version=version+1 WHERE id=?').run(a.taskId);
     else if (a.op === 'set_state') this.db.prepare('UPDATE tasks SET status=?, commitment=COALESCE(?,commitment), version=version+1, updated_at=? WHERE id=?').run(a.status, a.commitment ?? null, now(), a.taskId);
     else if (a.op === 'set_today') this.db.prepare('UPDATE tasks SET today_on=?, version=version+1, updated_at=? WHERE id=?').run(a.todayOn, now(), a.taskId);
+    else if (a.op === 'set_parent') this.db.prepare('UPDATE tasks SET parent_id=?, version=version+1, updated_at=? WHERE id=?').run(a.parentId, now(), a.taskId);
     else if (a.op === 'set_project') this.db.prepare('UPDATE tasks SET project_id=?, version=version+1, updated_at=? WHERE id=?').run(a.projectId, now(), a.taskId);
     this.writeUndo(list);
     this.audit('undo', u.id, 'ok', u.label);
@@ -243,6 +244,24 @@ export class Service {
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
     this.pushUndo('プロジェクトの変更', { op: 'set_project', taskId, projectId: cur.project_id });
     this.audit('set_task_project', taskId, 'ok', projectId ? 'moved' : 'cleared');
+    return ok(this.getTask(taskId)!);
+  }
+
+  /** Nest a task under another (one level only) or take it out (parentId null). Undoable. */
+  setParent(taskId: string, expectedVersion: number, parentId: string | null): Result<TaskRow> {
+    const cur = this.getTask(taskId);
+    if (!cur) return err('NOT_FOUND', 'タスクがありません');
+    if (parentId) {
+      if (parentId === taskId) return err('VALIDATION', '自分の下には入れられません');
+      const p = this.getTask(parentId);
+      if (!p) return err('NOT_FOUND', '親のタスクがありません');
+      if (p.parent_id) return err('VALIDATION', 'サブタスクの下にはさらに入れられません');
+      if (this.db.prepare('SELECT 1 FROM tasks WHERE parent_id=? AND deleted_at IS NULL').get(taskId)) return err('VALIDATION', 'サブタスクを持つタスクは入れ子にできません');
+    }
+    const r = this.db.prepare('UPDATE tasks SET parent_id=?, version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL').run(parentId, now(), taskId, expectedVersion);
+    if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
+    this.pushUndo(parentId ? '入れ子にする' : '入れ子を外す', { op: 'set_parent', taskId, parentId: cur.parent_id });
+    this.audit('set_parent', taskId, 'ok', parentId ? 'nested' : 'unnested');
     return ok(this.getTask(taskId)!);
   }
 
@@ -327,14 +346,17 @@ export class Service {
       (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.deleted_at IS NULL AND t.status='detected') AS candidates
       FROM projects p WHERE p.status<>'archived' ORDER BY p.created_at, p.rowid`).all() as never;
   }
-  createTask(input: { title: string; projectId?: string; estimatedMinutes?: number; today?: boolean }): Result<TaskRow> {
+  createTask(input: { title: string; projectId?: string; estimatedMinutes?: number; today?: boolean; parentId?: string }): Result<TaskRow> {
     const title = input.title.trim();
+    const parent = input.parentId ? this.getTask(input.parentId) : undefined;
+    if (input.parentId && (!parent || parent.parent_id)) return err('VALIDATION', 'そのタスクの下には追加できません');
     if (!title || title.length > 200) return err('VALIDATION', 'タイトルは1〜200文字です');
     if (input.estimatedMinutes !== undefined && (!Number.isInteger(input.estimatedMinutes) || input.estimatedMinutes <= 0 || input.estimatedMinutes > 1440)) return err('VALIDATION', '所要時間は1〜1440分の整数です');
     if (input.projectId && !this.db.prepare('SELECT 1 FROM projects WHERE id=?').get(input.projectId)) return err('NOT_FOUND', 'プロジェクトがありません');
     const tid = id('task'); const t = now();
     this.db.prepare("INSERT INTO tasks(id,workspace_id,project_id,title,status,commitment,execution_type,estimated_minutes,created_by,created_at,updated_at,today_on) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
       .run(tid, WS, input.projectId ?? null, title, 'ready', 'not_required', 'human', input.estimatedMinutes ?? null, 'user', t, t, input.today ? localDay() : null);
+    if (parent) this.db.prepare('UPDATE tasks SET parent_id=?, project_id=COALESCE(project_id,?) WHERE id=?').run(parent.id, parent.project_id, tid);
     this.applyWhen(tid, parseWhen(title), false);
     this.pushUndo(`作成: ${title}`, { op: 'soft_delete', taskId: tid });
     this.audit('create_task', tid, 'ok', 'manual');
