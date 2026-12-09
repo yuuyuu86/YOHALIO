@@ -50,23 +50,43 @@
 {"id":"h18","set":"dev","cat":"組み合わせ","title":"論文の参考文献を整える","due":"+9d","status":"in_progress","expected":"中"}
 {"id":"h19","set":"dev","cat":"組み合わせ","title":"上長からの確認依頼","source":"この数字、今日の役員会前に確認したいです","provider":"slack","expected":"高"}
 {"id":"h20","set":"dev","cat":"組み合わせ","title":"観葉植物に水をやる","expected":"低","note":"自分のための軽い作業"}
-{"id":"g01","set":"holdout","cat":"期限","title":"保険の更新手続き","due":"+0d 23:59","provider":"gmail","expected":"高"}
-{"id":"g02","set":"holdout","cat":"期限","title":"読書会の本を読む","due":"+12d","expected":"中"}
-{"id":"g03","set":"holdout","cat":"期限","title":"Submit the expense report","due":"-1d","provider":"gmail","expected":"高"}
-{"id":"g04","set":"holdout","cat":"期限","title":"確定申告の準備","due":"+60d","expected":"低"}
-{"id":"g05","set":"holdout","cat":"期限","title":"朝会の議題を送る","due":"+1d 09:30","source":"明日の朝会の前にください","provider":"slack","expected":"高"}
-{"id":"g06","set":"holdout","cat":"急ぎの言葉","title":"本番データの修正","source":"大至急です！お客様の画面が真っ白になっています","provider":"slack","expected":"高"}
-{"id":"g07","set":"holdout","cat":"急ぎの言葉","title":"Hotfix for the payment API","source":"urgent - customers are getting charged twice","provider":"slack","expected":"高"}
-{"id":"g08","set":"holdout","cat":"急ぎの言葉","title":"名刺の発注","source":"なるはやでお願いします","expected":"高"}
-{"id":"g09","set":"holdout","cat":"急がない言葉","title":"Slackのアイコン変更","source":"気が向いたらで大丈夫です","provider":"slack","expected":"低"}
-{"id":"g10","set":"holdout","cat":"急がない言葉","title":"Clean up old branches","source":"whenever you have time","provider":"slack","expected":"低"}
-{"id":"g11","set":"holdout","cat":"急がない言葉","title":"社内ブログの下書き","source":"締め切りは特にありません","expected":"低"}
-{"id":"g12","set":"holdout","cat":"共有・参考","title":"業界ニュースのまとめ","source":"参考情報です","provider":"gmail","expected":"低"}
-{"id":"g13","set":"holdout","cat":"共有・参考","title":"Q3 results deck","source":"FYI, no action needed","provider":"gmail","expected":"低"}
-{"id":"g14","set":"holdout","cat":"共有・参考","title":"システムメンテナンスのお知らせ","source":"12/20 深夜にメンテナンスを行います","provider":"gmail","expected":"低"}
-{"id":"g15","set":"holdout","cat":"組み合わせ","title":"情報漏えいの疑いの報告","source":"外部に顧客リストが送られた可能性があります","provider":"slack","expected":"高"}
-{"id":"g16","set":"holdout","cat":"組み合わせ","title":"ジムに行く","due":"+0d 19:00","expected":"中"}
-{"id":"g17","set":"holdout","cat":"組み合わせ","title":"契約更新の判断","due":"+3d","source":"更新しないと自動で1年延長されます","provider":"gmail","expected":"中"}
-{"id":"g18","set":"holdout","cat":"組み合わせ","title":"部長への進捗報告","source":"今日の17時までに状況を教えてください","provider":"slack","expected":"高"}
-{"id":"g19","set":"holdout","cat":"組み合わせ","title":"ポッドキャストを聴く","expected":"低"}
-{"id":"g20","set":"holdout","cat":"組み合わせ","title":"採用候補者への日程連絡","source":"候補者から2日返事を待たせています","provider":"gmail","expected":"高"}
+{"id":"g01","set":"dev","cat":"期限","title":"保険の更新手続き","due":"+0d 23:59","provider":"gmail","expected":"高"}
+{"id":"g02","set":"dev","cat":"期限","title":"読書会の本を読む","due":"+12d","expected":"中"}
+{"id":"g03","set":"dev","cat":"期限","title":"Submit the expense report","due":"-1d","provider":"gmail","expected":"高"}
+{"id":"g04","set":"dev","cat":"期限","title":"確定申告の準備","due":"+60d","expected":"低"}
+{"id":"g05","set":"dev","cat":"期限","title":"朝会の議題を送る","due":"+1d 09:30","source":"明日の朝会の前にください","provider":"slack","expected":"高"}
+{"id":"g06","set":"dev","cat":"急ぎの言葉","title":"本番データの修正","source":"大至急です！お客様の画面が真っ白になっています","provider":"slack","expected":"高"}
+{"id":"g07","set":"dev","cat":"急ぎの言葉","title":"Hotfix for the payment API","source":"urgent - customers are getting charged twice","provider":"slack","expected":"高"}
+{"id":"g08","set":"dev","cat":"急ぎの言葉","title":"名刺の発注","source":"なるはやでお願いします","expected":"高"}
+{"id":"g09","set":"dev","cat":"急がない言葉","title":"Slackのアイコン変更","source":"気が向いたらで大丈夫です","provider":"slack","expected":"低"}
+{"id":"g10","set":"dev","cat":"急がない言葉","title":"Clean up old branches","source":"whenever you have time","provider":"slack","expected":"低"}
+{"id":"g11","set":"dev","cat":"急がない言葉","title":"社内ブログの下書き","source":"締め切りは特にありません","expected":"低"}
+{"id":"g12","set":"dev","cat":"共有・参考","title":"業界ニュースのまとめ","source":"参考情報です","provider":"gmail","expected":"低"}
+{"id":"g13","set":"dev","cat":"共有・参考","title":"Q3 results deck","source":"FYI, no action needed","provider":"gmail","expected":"低"}
+{"id":"g14","set":"dev","cat":"共有・参考","title":"システムメンテナンスのお知らせ","source":"12/20 深夜にメンテナンスを行います","provider":"gmail","expected":"低"}
+{"id":"g15","set":"dev","cat":"組み合わせ","title":"情報漏えいの疑いの報告","source":"外部に顧客リストが送られた可能性があります","provider":"slack","expected":"高"}
+{"id":"g16","set":"dev","cat":"組み合わせ","title":"ジムに行く","due":"+0d 19:00","expected":"中"}
+{"id":"g17","set":"dev","cat":"組み合わせ","title":"契約更新の判断","due":"+3d","source":"更新しないと自動で1年延長されます","provider":"gmail","expected":"中"}
+{"id":"g18","set":"dev","cat":"組み合わせ","title":"部長への進捗報告","source":"今日の17時までに状況を教えてください","provider":"slack","expected":"高"}
+{"id":"g19","set":"dev","cat":"組み合わせ","title":"ポッドキャストを聴く","expected":"低"}
+{"id":"g20","set":"dev","cat":"組み合わせ","title":"採用候補者への日程連絡","source":"候補者から2日返事を待たせています","provider":"gmail","expected":"高"}
+{"id":"k01","set":"holdout","cat":"期限","title":"オンライン講座の課題","provider":"classroom","due":"+0d 12:00","expected":"高"}
+{"id":"k02","set":"holdout","cat":"期限","title":"Renew the domain name","due":"+40d","provider":"gmail","expected":"低"}
+{"id":"k03","set":"holdout","cat":"期限","title":"学会の参加登録","due":"+7d","source":"早期割引は来週までです","provider":"gmail","expected":"中"}
+{"id":"k04","set":"holdout","cat":"期限","title":"図書館の本を返す","due":"-3d","expected":"高","note":"延滞している"}
+{"id":"k05","set":"holdout","cat":"急ぎの言葉","title":"見積書の金額修正","source":"お世話になっております。先ほどお送りいただいた見積書ですが、金額に誤りがあるようです。本日の稟議に間に合わせたいため、早めにご対応いただけますと幸いです。","provider":"gmail","expected":"高"}
+{"id":"k06","set":"holdout","cat":"急ぎの言葉","title":"Can you look at the deploy?","source":"Staging deploy keeps failing and QA is waiting on it","provider":"slack","expected":"高"}
+{"id":"k07","set":"holdout","cat":"急ぎの言葉","title":"お客様からの問い合わせ返信","source":"昨日いただいた問い合わせに、まだ返信できていません","provider":"gmail","expected":"高","note":"相手を待たせている"}
+{"id":"k08","set":"holdout","cat":"急がない言葉","title":"チームの写真を共有ドライブへ","source":"ついでのときにお願いします","provider":"slack","expected":"低"}
+{"id":"k09","set":"holdout","cat":"急がない言葉","title":"Think about next year's OKRs","source":"Low priority, just start jotting ideas","provider":"slack","expected":"低"}
+{"id":"k10","set":"holdout","cat":"急がない言葉","title":"古いPCの処分方法を調べる","source":"いずれ対応できればと思います","expected":"低"}
+{"id":"k11","set":"holdout","cat":"共有・参考","title":"新オフィスのフロア図","source":"見ておいてください。特に対応は不要です","provider":"gmail","expected":"低"}
+{"id":"k12","set":"holdout","cat":"共有・参考","title":"週次ニュースレター","source":"今週のトピックをお届けします","provider":"gmail","expected":"低"}
+{"id":"k13","set":"holdout","cat":"共有・参考","title":"全社会議の録画","source":"欠席した方は今週中に視聴してください","due":"+2d","provider":"gmail","expected":"中"}
+{"id":"k14","set":"holdout","cat":"組み合わせ","title":"給与振込データの送信","due":"+0d 15:00","source":"銀行の締めが15時です","provider":"slack","expected":"高"}
+{"id":"k15","set":"holdout","cat":"組み合わせ","title":"Customer data export is broken","source":"Several enterprise customers can't download their reports","provider":"slack","expected":"高"}
+{"id":"k16","set":"holdout","cat":"組み合わせ","title":"カフェで読書","due":"+0d 16:00","expected":"中"}
+{"id":"k17","set":"holdout","cat":"組み合わせ","title":"冷蔵庫の掃除","expected":"低"}
+{"id":"k18","set":"holdout","cat":"組み合わせ","title":"後輩のレビュー依頼に返事","source":"先週から待ってもらっています","provider":"slack","expected":"高"}
+{"id":"k19","set":"holdout","cat":"組み合わせ","title":"新機能の仕様書","due":"+9d","status":"in_progress","expected":"中"}
+{"id":"k20","set":"holdout","cat":"組み合わせ","title":"取引先との打ち合わせ資料","due":"+1d 10:00","source":"明日10時からの打ち合わせで使います","provider":"gmail","expected":"高"}
