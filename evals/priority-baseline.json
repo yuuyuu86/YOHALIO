@@ -1,10 +1,10 @@
 {
  "rules": {
-  "accuracy": 0.75,
+  "accuracy": 0.5961538461538461,
   "severe": 0
  },
  "ai": {
-  "accuracy": 0.9375,
+  "accuracy": 0.9038461538461539,
   "severe": 0
  }
 }

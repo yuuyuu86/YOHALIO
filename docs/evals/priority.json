@@ -1,61 +1,73 @@
 [
  {
   "judge": "ルール",
-  "total": 32,
-  "correct": 24,
-  "accuracy": 0.75,
+  "total": 52,
+  "correct": 31,
+  "accuracy": 0.5961538461538461,
   "severe": 0,
   "confusion": {
    "高": {
-    "高": 9,
-    "中": 5,
+    "高": 11,
+    "中": 10,
     "低": 0
    },
    "中": {
-    "高": 1,
-    "中": 9,
-    "低": 0
+    "高": 2,
+    "中": 13,
+    "低": 1
    },
    "低": {
     "高": 0,
-    "中": 2,
-    "低": 6
+    "中": 8,
+    "低": 7
    }
   },
   "perLevel": {
    "高": {
-    "precision": 0.9,
-    "recall": 0.6428571428571429
+    "precision": 0.8461538461538461,
+    "recall": 0.5238095238095238
    },
    "中": {
-    "precision": 0.5625,
-    "recall": 0.9
+    "precision": 0.41935483870967744,
+    "recall": 0.8125
    },
    "低": {
-    "precision": 1,
-    "recall": 0.75
+    "precision": 0.875,
+    "recall": 0.4666666666666667
    }
   },
   "perCat": {
    "期限": {
-    "total": 10,
-    "correct": 8
+    "total": 15,
+    "correct": 11
    },
    "急ぎの言葉": {
-    "total": 6,
+    "total": 9,
     "correct": 5
    },
    "急がない言葉": {
-    "total": 5,
-    "correct": 5
+    "total": 8,
+    "correct": 6
    },
    "共有・参考": {
-    "total": 3,
-    "correct": 2
+    "total": 6,
+    "correct": 3
    },
    "組み合わせ": {
-    "total": 8,
-    "correct": 4
+    "total": 14,
+    "correct": 6
+   }
+  },
+  "perSet": {
+   "dev": {
+    "total": 32,
+    "correct": 24,
+    "severe": 0
+   },
+   "holdout": {
+    "total": 20,
+    "correct": 7,
+    "severe": 0
    }
   },
   "missing": [],
@@ -67,72 +79,100 @@
    "c03",
    "c06",
    "c07",
-   "c08"
+   "c08",
+   "h03",
+   "h04",
+   "h06",
+   "h07",
+   "h08",
+   "h10",
+   "h11",
+   "h12",
+   "h13",
+   "h15",
+   "h16",
+   "h19",
+   "h20"
   ]
  },
  {
   "judge": "AI(Codex・記録の再生)",
-  "total": 32,
-  "correct": 30,
-  "accuracy": 0.9375,
+  "total": 52,
+  "correct": 47,
+  "accuracy": 0.9038461538461539,
   "severe": 0,
   "confusion": {
    "高": {
-    "高": 14,
+    "高": 21,
     "中": 0,
     "低": 0
    },
    "中": {
-    "高": 1,
-    "中": 9,
-    "低": 0
+    "高": 2,
+    "中": 13,
+    "低": 1
    },
    "低": {
     "高": 0,
-    "中": 1,
-    "低": 7
+    "中": 2,
+    "低": 13
    }
   },
   "perLevel": {
    "高": {
-    "precision": 0.9333333333333333,
+    "precision": 0.9130434782608695,
     "recall": 1
    },
    "中": {
-    "precision": 0.9,
-    "recall": 0.9
+    "precision": 0.8666666666666667,
+    "recall": 0.8125
    },
    "低": {
-    "precision": 1,
-    "recall": 0.875
+    "precision": 0.9285714285714286,
+    "recall": 0.8666666666666667
    }
   },
   "perCat": {
    "期限": {
-    "total": 10,
-    "correct": 10
+    "total": 15,
+    "correct": 14
    },
    "急ぎの言葉": {
-    "total": 6,
-    "correct": 6
+    "total": 9,
+    "correct": 9
    },
    "急がない言葉": {
-    "total": 5,
-    "correct": 5
+    "total": 8,
+    "correct": 8
    },
    "共有・参考": {
-    "total": 3,
-    "correct": 2
+    "total": 6,
+    "correct": 5
    },
    "組み合わせ": {
-    "total": 8,
-    "correct": 7
+    "total": 14,
+    "correct": 11
+   }
+  },
+  "perSet": {
+   "dev": {
+    "total": 32,
+    "correct": 29,
+    "severe": 0
+   },
+   "holdout": {
+    "total": 20,
+    "correct": 18,
+    "severe": 0
    }
   },
   "missing": [],
   "misses": [
+   "d08",
    "n03",
-   "c07"
+   "c07",
+   "h16",
+   "h20"
   ]
  }
 ]

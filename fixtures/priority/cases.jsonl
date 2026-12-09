@@ -30,3 +30,23 @@
 {"id":"c06","cat":"組み合わせ","title":"顧客への謝罪メール","source":"先方がかなり怒っています","provider":"slack","expected":"高","note":"言葉はないが重大"}
 {"id":"c07","cat":"組み合わせ","title":"ランチの店を探す","due":"+0d 12:00","expected":"中","note":"今日だが軽い私用"}
 {"id":"c08","cat":"組み合わせ","title":"サーバー証明書の更新","due":"+2d","source":"切れるとサービスが止まります","expected":"高","note":"止まる影響が大きい"}
+{"id":"h01","set":"holdout","cat":"期限","title":"住民票を取りに行く","due":"+4d","expected":"中"}
+{"id":"h02","set":"holdout","cat":"期限","title":"引き継ぎ資料の作成","due":"+0d 15:00","source":"今日の15時の打ち合わせで使います","provider":"gmail","expected":"高"}
+{"id":"h03","set":"holdout","cat":"期限","title":"ゼミの発表準備","provider":"classroom","due":"+1d 08:50","expected":"高","note":"明日の1限なので今日やる"}
+{"id":"h04","set":"holdout","cat":"期限","title":"健康診断の予約","due":"+30d","expected":"低"}
+{"id":"h05","set":"holdout","cat":"期限","title":"カード利用明細の確認","due":"-5d","expected":"高","note":"期限切れ"}
+{"id":"h06","set":"holdout","cat":"急ぎの言葉","title":"デザインの差し替え","source":"クライアントから今すぐ差し替えてほしいと連絡がありました","provider":"slack","expected":"高"}
+{"id":"h07","set":"holdout","cat":"急ぎの言葉","title":"Please review the PR","source":"Blocking the release, need it today","provider":"slack","expected":"高"}
+{"id":"h08","set":"holdout","cat":"急ぎの言葉","title":"会議室の予約","source":"至急ではないですが、来週分お願いします","due":"+5d","expected":"中"}
+{"id":"h09","set":"holdout","cat":"急がない言葉","title":"社内報のアンケート","source":"回答は任意です","provider":"gmail","expected":"低"}
+{"id":"h10","set":"holdout","cat":"急がない言葉","title":"No rush: update the README","provider":"slack","expected":"低"}
+{"id":"h11","set":"holdout","cat":"急がない言葉","title":"備品リストの更新","source":"手が空いたときで構いません","expected":"低"}
+{"id":"h12","set":"holdout","cat":"共有・参考","title":"新しい経費規程","source":"ご確認ください。来月から適用されます","provider":"gmail","due":"+22d","expected":"低"}
+{"id":"h13","set":"holdout","cat":"共有・参考","title":"チームの月次レポート","source":"共有です。返信不要です","provider":"gmail","expected":"低"}
+{"id":"h14","set":"holdout","cat":"共有・参考","title":"セキュリティ研修の受講","source":"全員必須です。今週金曜までに受講してください","due":"+2d","provider":"gmail","expected":"中"}
+{"id":"h15","set":"holdout","cat":"組み合わせ","title":"決済エラーの調査","source":"一部のお客様が購入できない状態です","provider":"slack","expected":"高"}
+{"id":"h16","set":"holdout","cat":"組み合わせ","title":"誕生日プレゼントを買う","due":"+0d 20:00","expected":"中","note":"今日だが私用で軽い"}
+{"id":"h17","set":"holdout","cat":"組み合わせ","title":"取引先への請求書送付","due":"+1d 17:00","source":"月末締めなので遅れると入金が翌月になります","provider":"gmail","expected":"中","note":"明日の夕方まで余裕あり"}
+{"id":"h18","set":"holdout","cat":"組み合わせ","title":"論文の参考文献を整える","due":"+9d","status":"in_progress","expected":"中"}
+{"id":"h19","set":"holdout","cat":"組み合わせ","title":"上長からの確認依頼","source":"この数字、今日の役員会前に確認したいです","provider":"slack","expected":"高"}
+{"id":"h20","set":"holdout","cat":"組み合わせ","title":"観葉植物に水をやる","expected":"低","note":"自分のための軽い作業"}
