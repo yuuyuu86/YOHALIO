@@ -7,51 +7,60 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { aiPriorityPrompt, parseAiPriority } from '../src/core/priority';
-import { EVAL_NOW, resolveDue, ruleJudge, score, report, type EvalCase, type Metrics, type Prediction } from '../src/core/priority-eval';
+import { EVAL_NOW, resolveDue, ruleJudge, score, report, padded, compare, consistencyReport, ruleConsistency, type EvalCase, type Metrics, type Prediction, type Consistency } from '../src/core/priority-eval';
 import { codexRun } from '../src/main/integrations';
 
 const args = (process.env.EVAL_ARGS ?? '').split(/\s+/).filter(Boolean);
 const cases: EvalCase[] = readFileSync('fixtures/priority/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const REPLAY = 'fixtures/priority/ai-replay.json', BASE = 'evals/priority-baseline.json';
-type Replay = { recordedAt: string; promptHash: string; batches: { ids: string[]; raw: string }[] };
+type Replay = { recordedAt: string; promptHash: string; batches: { ids: string[]; raw: string }[]; padded?: { ids: string[]; raw: string }[] };
 
 const fmtDue = (ms: number | null) => { if (ms === null) return null; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}(${'日月火水木金土'[d.getDay()]}) ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const FROM: Record<string, string> = { slack: 'Slack', gmail: 'Gmail', classroom: 'Google Classroom の課題' };
 const items = (cs: EvalCase[]) => cs.map((c) => ({ id: c.id, title: c.title, source: c.source ?? null, due: fmtDue(resolveDue(c.due)), status: c.status, from: c.provider ? FROM[c.provider] : null }));
-const batches = (n: number) => Array.from({ length: Math.ceil(cases.length / n) }, (_, i) => cases.slice(i * n, i * n + n));
+const batches = (n: number, cs = cases) => Array.from({ length: Math.ceil(cs.length / n) }, (_, i) => cs.slice(i * n, i * n + n));
 const promptHash = createHash('sha256').update(aiPriorityPrompt(items(cases.slice(0, 1)), EVAL_NOW)).digest('hex').slice(0, 12);
 
-async function aiLive(): Promise<{ preds: Prediction[]; rec: Replay }> {
-  const rec: Replay = { recordedAt: new Date().toISOString(), promptHash, batches: [] }; const preds: Prediction[] = [];
-  for (const b of batches(16)) {
+async function ask(cs: EvalCase[], into: { ids: string[]; raw: string }[]): Promise<Prediction[]> {
+  const preds: Prediction[] = [];
+  for (const b of batches(16, cs)) {
     const raw = await codexRun(aiPriorityPrompt(items(b), EVAL_NOW), 300_000);
-    rec.batches.push({ ids: b.map((c) => c.id), raw });
-    preds.push(...(parseAiPriority(raw, b.map((c) => c.id)) ?? []));
+    into.push({ ids: b.map((c) => c.id), raw }); preds.push(...(parseAiPriority(raw, b.map((c) => c.id)) ?? []));
   }
-  return { preds, rec };
+  return preds;
 }
-function aiReplay(): Prediction[] | null {
+async function aiLive(): Promise<{ preds: Prediction[]; pad: Prediction[]; rec: Replay }> {
+  const rec: Replay = { recordedAt: new Date().toISOString(), promptHash, batches: [], padded: [] };
+  const preds = await ask(cases, rec.batches);
+  const pad = await ask(cases.map(padded), rec.padded!);
+  return { preds, pad, rec };
+}
+const read = (bs?: { ids: string[]; raw: string }[]) => (bs ?? []).flatMap((b) => parseAiPriority(b.raw, b.ids) ?? []);
+function aiReplay(): { preds: Prediction[]; pad: Prediction[] } | null {
   if (!existsSync(REPLAY)) return null;
   const r = JSON.parse(readFileSync(REPLAY, 'utf8')) as Replay;
-  return r.batches.flatMap((b) => parseAiPriority(b.raw, b.ids) ?? []);
+  return { preds: read(r.batches), pad: read(r.padded) };
 }
 
 describe('priority judges', () => {
   it('scores every judge and does not regress', async () => {
     const ms: Metrics[] = [score('ルール', cases, ruleJudge(cases))];
-    if (args.includes('ai')) {
-      const { preds, rec } = await aiLive(); writeFileSync(REPLAY, JSON.stringify(rec, null, 1) + '\n');
-      ms.push(score('AI(Codex)', cases, preds));
-    } else { const p = aiReplay(); if (p) ms.push(score('AI(Codex・記録の再生)', cases, p)); }
+    const cons: Record<string, Consistency[]> = { rules: await ruleConsistency(cases) };
+    let ai: { preds: Prediction[]; pad: Prediction[] } | null = null;
+    if (args.includes('ai')) { const r = await aiLive(); writeFileSync(REPLAY, JSON.stringify(r.rec, null, 1) + '\n'); ai = r; ms.push(score('AI(Codex)', cases, r.preds)); }
+    else { ai = aiReplay(); if (ai) ms.push(score('AI(Codex・記録の再生)', cases, ai.preds)); }
+    if (ai?.pad.length) cons.ai = [compare('あいさつ文を前後に足す', ai.preds, ai.pad, 'same')];
     mkdirSync('docs/evals', { recursive: true });
-    writeFileSync('docs/evals/priority.md', report(ms));
+    writeFileSync('docs/evals/priority.md', report(ms) + consistencyReport('ルール', cons.rules) + (cons.ai ? consistencyReport('AI(Codex)', cons.ai) : ''));
     writeFileSync('docs/evals/priority.json', JSON.stringify(ms.map(({ misses, ...m }) => ({ ...m, misses: misses.map((x) => x.id) })), null, 1) + '\n');
     console.log(report(ms));
     const key = (j: string) => (j.startsWith('AI') ? 'ai' : 'rules');
-    if (args.includes('baseline')) { writeFileSync(BASE, JSON.stringify(Object.fromEntries(ms.map((m) => [key(m.judge), { accuracy: m.accuracy, severe: m.severe }])), null, 1) + '\n'); return; }
-    const base = existsSync(BASE) ? JSON.parse(readFileSync(BASE, 'utf8')) as Record<string, { accuracy: number; severe: number }> : {};
-    for (const m of ms) { const b = base[key(m.judge)]; if (!b) continue;
+    const held = (k: string) => Object.fromEntries((cons[k] ?? []).map((c) => [c.name, c.checked ? c.held / c.checked : 1]));
+    if (args.includes('baseline')) { writeFileSync(BASE, JSON.stringify(Object.fromEntries(ms.map((m) => [key(m.judge), { accuracy: m.accuracy, severe: m.severe, consistency: held(key(m.judge)) }])), null, 1) + '\n'); return; }
+    const base = existsSync(BASE) ? JSON.parse(readFileSync(BASE, 'utf8')) as Record<string, { accuracy: number; severe: number; consistency?: Record<string, number> }> : {};
+    for (const m of ms) { const k = key(m.judge); const b = base[k]; if (!b) continue;
       expect(m.accuracy, `${m.judge}: 正解率が基準より下がりました`).toBeGreaterThanOrEqual(b.accuracy - 1e-9);
-      expect(m.severe, `${m.judge}: 高⇔低の取り違えが増えました`).toBeLessThanOrEqual(b.severe); }
+      expect(m.severe, `${m.judge}: 高⇔低の取り違えが増えました`).toBeLessThanOrEqual(b.severe);
+      for (const [n, v] of Object.entries(held(k))) expect(v, `${m.judge}: 「${n}」の一貫性が下がりました`).toBeGreaterThanOrEqual((b.consistency?.[n] ?? 0) - 1e-9); }
   });
 });

@@ -80,3 +80,43 @@ export function report(ms: Metrics[]): string {
   }
   return out.join('\n') + '\n';
 }
+
+/* ---------------- generality checks (metamorphic) ----------------
+ * A general judge should not change its answer for changes that do not matter,
+ * and should never lower priority when the deadline comes closer.
+ */
+export type Judge = (cases: EvalCase[], now: number) => Prediction[] | Promise<Prediction[]>;
+/** Greetings around the message. */
+export const padded = (c: EvalCase): EvalCase => ({ ...c, id: `${c.id}~pad`, source: `お疲れさまです。\n${c.source ?? c.title}\nよろしくお願いいたします。` });
+/** Same situation three days later (deadlines move with it). */
+export const SHIFT_DAYS = 3;
+/** Deadline one day closer. */
+export const closer = (c: EvalCase): EvalCase | null => {
+  const m = c.due && /^([+-]\d+)d(.*)$/.exec(c.due); if (!m) return null;
+  return { ...c, id: `${c.id}~closer`, due: `${Number(m[1]) - 1 >= 0 ? '+' : ''}${Number(m[1]) - 1}d${m[2]}` };
+};
+const RANK: Record<Level, number> = { 低: 0, 中: 1, 高: 2 };
+export interface Consistency { name: string; checked: number; held: number; breaks: { id: string; from: Level; to: Level }[] }
+export function compare(name: string, base: Prediction[], varied: Prediction[], rule: 'same' | 'not-lower'): Consistency {
+  const b = new Map(base.map((p) => [p.id, p.level])); const out: Consistency = { name, checked: 0, held: 0, breaks: [] };
+  for (const v of varied) {
+    const from = b.get(v.id.split('~')[0]); if (!from) continue; out.checked++;
+    if (rule === 'same' ? v.level === from : RANK[v.level] >= RANK[from]) out.held++; else out.breaks.push({ id: v.id, from, to: v.level });
+  }
+  return out;
+}
+export function consistencyReport(judge: string, cs: Consistency[]): string {
+  const out = ['', `## 汎用性のチェック: ${judge}`, '', '関係のない変更で判定が変わらないか、期限が近づいて優先度が下がらないか。', '', '| チェック | 保たれた | 崩れた例 |', '|---|---|---|'];
+  for (const c of cs) out.push(`| ${c.name} | ${c.checked ? Math.round((c.held / c.checked) * 100) : 100}%(${c.held}/${c.checked}) | ${c.breaks.slice(0, 8).map((x) => `${x.id.split('~')[0]}: ${x.from}→${x.to}`).join('、')} |`);
+  return out.join('\n') + '\n';
+}
+export async function ruleConsistency(cases: EvalCase[]): Promise<Consistency[]> {
+  const base = ruleJudge(cases);
+  const shifted = ruleJudge(cases, EVAL_NOW + SHIFT_DAYS * 86_400_000).map((p) => ({ ...p, id: `${p.id}~shift` }));
+  const cl = cases.map(closer).filter((x): x is EvalCase => !!x);
+  return [
+    compare('あいさつ文を前後に足す', base, ruleJudge(cases.map(padded)), 'same'),
+    compare(`${SHIFT_DAYS}日後の同じ状況(期限も一緒にずらす)`, base, shifted, 'same'),
+    compare('期限を1日早める→下がらない', base, ruleJudge(cl), 'not-lower'),
+  ];
+}

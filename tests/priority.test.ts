@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { autoPriority, parseAiPriority, aiPriorityPrompt } from '../src/core/priority';
-import { EVAL_NOW, resolveDue, ruleJudge, score, type EvalCase } from '../src/core/priority-eval';
+import { EVAL_NOW, resolveDue, ruleJudge, score, ruleConsistency, type EvalCase } from '../src/core/priority-eval';
 
 const cases: EvalCase[] = readFileSync('fixtures/priority/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-const base = JSON.parse(readFileSync('evals/priority-baseline.json', 'utf8')) as Record<string, { accuracy: number; severe: number }>;
+const base = JSON.parse(readFileSync('evals/priority-baseline.json', 'utf8')) as Record<string, { accuracy: number; severe: number; consistency?: Record<string, number> }>;
 
 describe('priority dataset', () => {
   it('every case is well-formed', () => {
@@ -21,6 +21,9 @@ describe('rule judge vs. baseline', () => {
   const m = score('ルール', cases, ruleJudge(cases));
   it('accuracy does not drop', () => expect(m.accuracy).toBeGreaterThanOrEqual(base.rules.accuracy - 1e-9));
   it('no more 高⇔低 swaps', () => expect(m.severe).toBeLessThanOrEqual(base.rules.severe));
+  it('generality: greetings, a shifted date and a closer deadline do not break it', async () => {
+    for (const c of await ruleConsistency(cases)) expect(c.held / c.checked, `${c.name}: ${c.breaks.map((b) => b.id).join(', ')}`).toBeGreaterThanOrEqual(base.rules.consistency?.[c.name] ?? 1);
+  });
   it('always gives a reason', () => expect(autoPriority({ title: 'x' }, EVAL_NOW).reasons.length).toBeGreaterThan(0));
 });
 
