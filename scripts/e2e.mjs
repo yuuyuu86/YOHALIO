@@ -60,6 +60,17 @@ try {
   check('select all marks every candidate', (await text()).includes('2件を選択中'));
   await click('2件をタスクに追加'); await sleep(800);
   check('bulk add empties the pending tab', (await text()).includes('確認待ちの依頼はありません'));
+  // swipe triage (Slack catch-up style)
+  for (const m of ['今週中に請求書を送ってください。', '明後日までにアンケートに回答してください。']) { await type('input[aria-label="依頼の本文"]', m); await submit('input[aria-label="依頼の本文"]'); await sleep(500); }
+  await click('2件を仕分ける'); await sleep(300);
+  check('triage shows one request at a time', await ev(`document.querySelectorAll('.triage .tr-card').length===1 && document.querySelector('.tr-count').textContent==='残り 2件'`));
+  await shot('02b_inbox_triage');
+  await ev(`(()=>{const c=document.querySelector('.tr-card');const r=c.getBoundingClientRect();const o=(x,b)=>({bubbles:true,pointerId:3,button:0,buttons:b,clientX:x,clientY:r.top+40});const x=r.left+200;c.dispatchEvent(new PointerEvent('pointerdown',o(x,1)));c.dispatchEvent(new PointerEvent('pointermove',o(x-80,1)));c.dispatchEvent(new PointerEvent('pointermove',o(x-180,1)));c.dispatchEvent(new PointerEvent('pointerup',o(x-180,0)));})()`);
+  check('swiping left leaves the request out', await until(`document.querySelector('.tr-count')?.textContent==='残り 1件'`));
+  await ev(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`);
+  check('↓ keeps it for later and the session ends', await until(`(document.querySelector('.tr-done')?.innerText??'').includes('入れない 1件') && document.querySelector('.tr-done').innerText.includes('あとで 1件')`));
+  await click('Inbox に戻る'); await sleep(300);
+  check('the one kept for later is still waiting in Inbox', await ev(`[...document.querySelectorAll('.inbox-list .row')].length===1`));
 
   // Projects
   await nav('Projects');

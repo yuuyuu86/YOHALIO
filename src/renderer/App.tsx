@@ -810,8 +810,91 @@ function ProviderTile({ p }: { p: string }) {
   if (v.img) return <div className="tile provider img" title={v.name}><img src={v.img} alt={v.name} width={36} height={36} draggable={false} /></div>;
   return <div className="tile provider" style={{ color: v.fg, background: v.bg }} title={v.name} aria-label={v.name}><Icon name={v.icon} /></div>;
 }
+/**
+ * Swipe triage, like catching up in Slack: one request at a time; drag right / → to add it as a task,
+ * left / ← to leave it out, ↓ / Space to decide later. ⌘Z undoes the last one.
+ */
+function SwipeTriage({ candidates, act, onClose }: { candidates: TaskRow[]; act: Act; onClose: () => void }) {
+  const [queue] = useState(() => candidates.map((c) => c.id)); // fixed order for this session
+  const [i, setI] = useState(0);
+  const [dx, setDx] = useState(0);
+  const [fly, setFly] = useState<'in' | 'out' | null>(null);
+  const [tally, setTally] = useState({ add: 0, skip: 0, later: 0 });
+  const [hist, setHist] = useState<('add' | 'skip' | 'later')[]>([]);
+  const start = useRef<number | null>(null);
+  const dxRef = useRef(0); // the release reads the distance from here, not from a render that may not have happened yet
+  const busy = useRef(false);
+  const byId = new Map(candidates.map((c) => [c.id, c]));
+  // Skip any that were handled elsewhere meanwhile.
+  let k = i; while (k < queue.length && !byId.has(queue[k]) && !hist[k]) k++;
+  const t = k < queue.length ? byId.get(queue[k]) : undefined;
+  const left = queue.slice(k).filter((id) => byId.has(id)).length;
+  const decide = async (d: 'add' | 'skip' | 'later') => {
+    if (!t || busy.current) return; busy.current = true;
+    setFly(d === 'add' ? 'in' : d === 'skip' ? 'out' : null); setDx(d === 'add' ? 600 : d === 'skip' ? -600 : 0);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    await new Promise((r) => setTimeout(r, reduce ? 0 : 180));
+    if (d === 'add') await act(api().accept({ taskId: t.id, expectedVersion: t.version }));
+    if (d === 'skip') await act(api().decline({ taskId: t.id, expectedVersion: t.version }));
+    setTally((x) => ({ ...x, [d]: x[d] + 1 })); setHist((h) => { const n = [...h]; n[k] = d; return n; });
+    setI(k + 1); setDx(0); setFly(null); busy.current = false;
+  };
+  const undo = async () => {
+    const j = hist.length - 1; const d = hist[j]; if (d === undefined || busy.current) return;
+    if (d !== 'later') await act(api().undo(), '元に戻しました');
+    setTally((x) => ({ ...x, [d]: x[d] - 1 })); setHist((h) => h.slice(0, j)); setI(j);
+  };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); void decide('add'); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); void decide('skip'); }
+      else if (e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); void decide('later'); }
+      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.stopPropagation(); void undo(); }
+      else if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true);
+  });
+  const TH = 110;
+  const hint = dx > 30 ? 'add' : dx < -30 ? 'skip' : null;
+  return (<div className="triage" role="dialog" aria-label="依頼を仕分ける">
+    <div className="tr-head">
+      <button className="btn ghost sm" onClick={onClose}><Icon name="close" size={14} />終わる</button>
+      <div className="tr-count">{t ? `残り ${left}件` : '仕分けが終わりました'}</div>
+      <button className="btn ghost sm" disabled={!hist.length} onClick={() => void undo()} title="⌘Z"><Icon name="undo" size={14} />戻す</button>
+    </div>
+    <div className="tr-bar"><i style={{ width: `${queue.length ? (Math.min(k, queue.length) / queue.length) * 100 : 100}%` }} /></div>
+    {t ? (<div className="tr-stage">
+      <div className={`tr-card ${fly ? 'fly' : ''} ${start.current === null ? 'settle' : ''}`} key={t.id}
+        style={{ transform: `translateX(${dx}px) rotate(${dx / 30}deg)`, opacity: fly ? 0 : 1 }}
+        onPointerDown={(e) => { if ((e.target as Element).closest('button,a')) return; start.current = e.clientX; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
+        onPointerMove={(e) => { if (start.current !== null && (e.buttons & 1)) { dxRef.current = e.clientX - start.current; setDx(dxRef.current); } }}
+        onPointerUp={() => { const d = dxRef.current; dxRef.current = 0; start.current = null; if (d > TH) void decide('add'); else if (d < -TH) void decide('skip'); else setDx(0); }}
+        onPointerCancel={() => { start.current = null; dxRef.current = 0; setDx(0); }}>
+        <div className={`tr-stamp add ${hint === 'add' ? 'on' : ''}`} style={{ opacity: Math.min(1, Math.max(0, dx / TH)) }}>タスクに追加</div>
+        <div className={`tr-stamp skip ${hint === 'skip' ? 'on' : ''}`} style={{ opacity: Math.min(1, Math.max(0, -dx / TH)) }}>入れない</div>
+        <div className="tr-src">{providerOf(t) !== 'manual' && <ProviderTile p={providerOf(t)} />}<span>{providerOf(t) === 'manual' ? '手入力の依頼' : sourceLabel(t)}</span>{t.source_url && <button className="link" onClick={() => void act(api().openSource({ taskId: t.id }))}>{PROVIDERS[providerOf(t)].name}で開く</button>}</div>
+        <div className="tr-title">{t.title}</div>
+        <div className="tr-meta">{whenLabel(t) ? `${whenLabel(t)} ・ ` : ''}期限 {deadline(t) ?? '未定'}</div>
+        {t.source_text && <div className="tr-body">{t.source_text}</div>}
+      </div>
+    </div>) : (<div className="tr-done">
+      <Icon name="check" size={28} />
+      <div className="tr-title">すべて仕分けました</div>
+      <div className="tr-meta">タスクに追加 {tally.add}件 ・ 入れない {tally.skip}件{tally.later ? ` ・ あとで ${tally.later}件` : ''}</div>
+      <div className="meta">追加したものは、Today で「今日やる」を選ぶまで予定には入りません。</div>
+      <button className="btn primary" style={{ marginTop: 16 }} onClick={onClose}>Inbox に戻る</button>
+    </div>)}
+    {t && <div className="tr-acts">
+      <button className="tr-btn skip" onClick={() => void decide('skip')} aria-label="入れない(←)"><Icon name="close" size={20} /><span>入れない</span><kbd>←</kbd></button>
+      <button className="tr-btn later" onClick={() => void decide('later')} aria-label="あとで(↓)"><Icon name="clock" size={18} /><span>あとで</span><kbd>↓</kbd></button>
+      <button className="tr-btn add" onClick={() => void decide('add')} aria-label="タスクに追加(→)"><Icon name="check" size={20} /><span>タスクに追加</span><kbd>→</kbd></button>
+    </div>}
+  </div>);
+}
+
 function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: TaskRow[]; act: Act }) {
   const [hist, setHist] = useState(false);
+  const [triage, setTriage] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [recipient, setRecipient] = useState<Recipient>('self');
@@ -836,8 +919,12 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
   return (<>
     <div className="head">
       <div><h1 className="title">Inbox</h1><div className="subtitle">取り込んだ依頼を確認します。タスクに追加しても、Todayで「今日やる」を選ぶまで予定には入りません。</div></div>
-      <button className="btn primary" onClick={() => composer.current?.focus()}><Icon name="plus" size={14} />新規</button>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {candidates.length > 0 && <button className="btn primary" onClick={() => setTriage(true)}><Icon name="inbox" size={14} />{candidates.length}件を仕分ける</button>}
+        <button className={`btn ${candidates.length ? '' : 'primary'}`} onClick={() => composer.current?.focus()}><Icon name="plus" size={14} />新規</button>
+      </div>
     </div>
+    {triage && <SwipeTriage candidates={candidates} act={act} onClose={() => setTriage(false)} />}
     <div className="banner">
       <Icon name="sparkle" size={22} />
       <div><div className="b-title">{inbox.length}件のメッセージを整理しました</div><div className="b-text">{candidates.length ? `${candidates.length}件の確認が必要です。` : '確認が必要なものはありません。'}依頼かどうかの判定はこのMacの中で行い、タスクに追加しても、Todayで「今日やる」を選ぶまで予定には入りません。</div></div>
