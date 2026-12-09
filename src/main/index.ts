@@ -13,7 +13,10 @@ import { Service } from '../core/service';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
 import { ClassroomSync, type CwItem } from '../core/google';
-import { DEFAULT_SCHEDULE, type IntegrationStatus, type PlanView, type Schedule } from '../shared/api';
+import { applyOps, buildSnapshot, ensureTable as ensureMobileTable, parseLog } from '../core/mobilesync';
+import { homedir } from 'node:os';
+import { readdirSync, statSync, renameSync } from 'node:fs';
+import { DEFAULT_SCHEDULE, type MobileSyncStatus, type IntegrationStatus, type PlanView, type Schedule } from '../shared/api';
 
 // One instance only: two processes would both write SQLite and both run the job ticker.
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -44,7 +47,7 @@ const bad = (m: string) => ({ ok: false as const, error: { code: 'VALIDATION', m
 function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.infer<S>) => unknown) {
   ipcMain.handle(`yohalio:${name}`, (e, raw) => {
     if (!trustedSender(e)) return { ok: false as const, error: { code: 'PERMISSION_DENIED', message: 'untrusted sender', retryable: false } };
-    if (PLAN_CHANGING.has(name)) schedulePush();
+    if (PLAN_CHANGING.has(name)) { schedulePush(); setTimeout(() => mobileTick(), 800); }
     try {
       if (!schema) return fn(undefined as never);
       const p = schema.safeParse(raw);
@@ -335,6 +338,54 @@ function computePlan(): PlanView {
   };
 }
 handle('planToday', null, () => computePlan());
+
+// ---- iPhone link: a plain iCloud Drive folder (see src/core/mobilesync.ts). Off until the user turns it on. ----
+const ICLOUD = join(homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+const MOBILE_DIR = join(ICLOUD, 'YOHALIO');
+ensureMobileTable(db);
+const mobileState = { lastWriteAt: null as number | null, lastReadAt: null as number | null, devices: 0, message: null as string | null, lastJson: '', sizes: new Map<string, number>() };
+const mobilePrefs = () => getSetting('mobile_sync', { enabled: false });
+function mobileStatus(): MobileSyncStatus {
+  const applied = (db.prepare('SELECT COUNT(*) c FROM mobile_ops').get() as { c: number }).c;
+  return { enabled: mobilePrefs().enabled, folder: MOBILE_DIR, iCloudAvailable: existsSync(ICLOUD), lastWriteAt: mobileState.lastWriteAt, lastReadAt: mobileState.lastReadAt, devices: mobileState.devices, applied, message: mobileState.message };
+}
+function mobileTick(force = false) {
+  if (!mobilePrefs().enabled || !existsSync(ICLOUD)) return;
+  try {
+    mkdirSync(MOBILE_DIR, { recursive: true });
+    let changed = 0;
+    const logs = readdirSync(MOBILE_DIR).filter((f) => /^phone-[A-Za-z0-9-]{1,64}\.jsonl$/.test(f));
+    mobileState.devices = logs.length;
+    for (const f of logs) {
+      const p = join(MOBILE_DIR, f); const size = statSync(p).size;
+      if (!force && mobileState.sizes.get(f) === size) continue;
+      if (size > 5_000_000) { mobileState.message = `${f} が大きすぎるため読み込みを止めました`; continue; }
+      mobileState.sizes.set(f, size);
+      const r = applyOps(db, svc, f.slice(6, -6), parseLog(readFileSync(p, 'utf8')));
+      changed += r.applied; mobileState.lastReadAt = Date.now();
+      if (r.applied) svc.audit('mobile_sync', f, 'ok', `iPhoneの操作 ${r.applied}件を反映`);
+    }
+    if (changed) { schedulePush(); notifyAll(); }
+    const snap = buildSnapshot(db, svc, computePlan(), localDay());
+    const json = JSON.stringify({ ...snap, generatedAt: 0 });
+    if (force || json !== mobileState.lastJson) {
+      const tmp = join(MOBILE_DIR, '.mac.json.tmp');
+      writeFileSync(tmp, JSON.stringify(snap)); renameSync(tmp, join(MOBILE_DIR, 'mac.json')); // atomic: the phone never reads half a file
+      mobileState.lastJson = json; mobileState.lastWriteAt = Date.now();
+    }
+    mobileState.message = null;
+  } catch (e) { mobileState.message = '同期に失敗しました'; console.error('[mobile]', e instanceof Error ? e.name : 'error'); }
+}
+setInterval(() => mobileTick(), 20_000).unref();
+setTimeout(() => mobileTick(true), 3_000).unref();
+handle('mobileSync', null, () => mobileStatus());
+handle('setMobileSync', z.object({ enabled: z.boolean() }), (a) => {
+  if (a.enabled && !existsSync(ICLOUD)) return bad('iCloud Drive が見つかりません');
+  putSetting('mobile_sync', { enabled: a.enabled });
+  svc.audit('mobile_sync', 'settings', 'ok', a.enabled ? 'on' : 'off');
+  if (a.enabled) mobileTick(true);
+  return { ok: true as const, data: mobileStatus() };
+});
 
 // ---- Local assistant (no AI call) ----
 handle('ask', z.object({ q: z.string().max(500) }), async (a) => {

@@ -40,7 +40,7 @@ export class Service {
     }
   }
 
-  private audit(action: string, target: string, result: string, summary: string, op?: string) {
+  audit(action: string, target: string, result: string, summary: string, op?: string) {
     this.db.prepare('INSERT INTO audit_logs(id,workspace_id,actor,action,target_ref,operation_id,result,safe_summary,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
       .run(id('aud'), WS, 'system', action, target, op ?? null, result, summary, now());
   }

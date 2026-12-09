@@ -1378,6 +1378,7 @@ function Settings() {
           </dl>
           <ScheduleSetting />
           <LoginItemSetting />
+          <MobileSyncSetting />
           <DevSetting />
         </>}
         {sec === 'notch' && <>
@@ -1414,6 +1415,22 @@ function DevSetting() {
   const [on, setOn] = useState(isDev());
   return (<div className="row plain"><div className="grow"><div className="t">開発者向けの表示</div><div className="s">デモデータ、デモ作業、送信の承認フロー(実際には送らないテスト)を表示します</div></div>
     <label className="switch"><input type="checkbox" role="switch" aria-label="開発者向けの表示" checked={on} onChange={(e) => { localStorage.setItem('yohalio.dev', e.target.checked ? '1' : '0'); setOn(e.target.checked); location.reload(); }} /><span /></label></div>);
+}
+function MobileSyncSetting() {
+  const [st, setSt] = useState<R<'mobileSync'> | null>(null);
+  useEffect(() => { const f = () => void api().mobileSync().then(setSt); f(); const t = setInterval(f, 10_000); return () => clearInterval(t); }, []);
+  if (!st) return null;
+  const when = (ms: number | null) => (ms ? new Date(ms).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : 'まだ');
+  return (<>
+    <div className="group-label">iPhone</div>
+    <div className="row plain">
+      <div className="grow"><div className="t">iPhoneと連携</div>
+        <div className="s">{!st.iCloudAvailable ? 'iCloud Drive が見つかりません。システム設定で iCloud Drive をオンにしてください'
+          : st.enabled ? `iCloud Drive の「YOHALIO」フォルダで同期中。書き出し ${when(st.lastWriteAt)} ・ iPhone から ${when(st.lastReadAt)}${st.devices ? ` ・ ${st.devices}台` : ''}${st.message ? ` ・ ${st.message}` : ''}`
+          : 'オンにすると、今日の予定・タスク・Inbox を iCloud Drive の「YOHALIO」フォルダに書き出し、iPhone での操作を取り込みます。Apple 以外のサーバーには送りません'}</div></div>
+      <label className="switch"><input type="checkbox" role="switch" aria-label="iPhoneと連携" disabled={!st.iCloudAvailable} checked={st.enabled} onChange={async (e) => { const r = await api().setMobileSync({ enabled: e.target.checked }); if (r.ok) setSt(r.data); }} /><span /></label>
+    </div>
+  </>);
 }
 function LoginItemSetting() {
   const [st, setSt] = useState<R<'loginItem'> | null>(null);

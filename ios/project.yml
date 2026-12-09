@@ -1,0 +1,59 @@
+name: YOHALIO
+options:
+  bundleIdPrefix: app.yohalio
+  deploymentTarget: { iOS: "26.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: 2PBVY8C5TF
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  YOHALIO:
+    type: application
+    platform: iOS
+    sources: [YOHALIO, Shared]
+    dependencies:
+      - target: YOHALIOWidgets
+    entitlements:
+      path: YOHALIO/YOHALIO.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.yohalio]
+    info:
+      path: YOHALIO/Info.plist
+      properties:
+        CFBundleDisplayName: YOHALIO
+        UILaunchScreen: { UIColorName: "" }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMicrophoneUsageDescription: 話した内容をタスクにするためにマイクを使います。音声は端末の外に送りません。
+        NSSpeechRecognitionUsageDescription: 話した内容を端末内で文字にします。
+        NSSupportsLiveActivities: true
+        BGTaskSchedulerPermittedIdentifiers: [app.yohalio.ios.refresh]
+        UIBackgroundModes: [fetch]
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [yohalio]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.yohalio.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+  YOHALIOWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    entitlements:
+      path: Widgets/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.yohalio]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: YOHALIO
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.yohalio.ios.widgets
+        TARGETED_DEVICE_FAMILY: "1"
