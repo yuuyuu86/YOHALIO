@@ -549,7 +549,7 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
     {focus ? (
       <div className={`now-card ${focus.status === 'in_progress' ? 'running' : ''}`} aria-label="今やること">
         <div className="nc-label">{focus.status === 'in_progress' ? '作業中' : '次にやること'}{slotOf(focus.id) && <span> ・ {slotOf(focus.id)}</span>}</div>
-        <div className="nc-title">{focus.title}</div>
+        <div className="nc-title pri-line"><PriMark t={focus} />{focus.title}</div>
         <div className="nc-meta">{providerOf(focusParent ?? focus) !== 'manual' && <ProviderTile p={providerOf(focusParent ?? focus)} />}{focusParent ? `「${focusParent.title}」のサブタスク` : sourceLabel(focus)}{dueInfo(focus) && <> ・ <span className={`due ${dueInfo(focus)!.tone}`}>{dueInfo(focus)!.text}</span></>}</div>
         <div className="nc-actions">
           {focus.status !== 'in_progress' && <button className="btn primary" onClick={() => start(focus)}><Icon name="play" size={14} />開始</button>}
@@ -603,12 +603,12 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
             <div className={`tcol ${tm.state}`} title={tm.state === 'out' ? '今日のカレンダーに入りきりませんでした' : '右のカレンダーに入っている時間'}>{tm.label}</div>
             <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
             <div className="grow opener" role="button" tabIndex={0} title={sourceLabel(t)} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}>
-              <div className="t">{t.title}</div>
+              <div className="t pri-line"><PriMark t={t} />{t.title}</div>
               <div className="s"><span className="src">{sourceLabel(t)}</span>{t.status === 'in_progress' ? <span className="chip info"><span className="bullet" />作業中</span> : kidRun ? <span className="chip info"><span className="bullet" />作業中: {kidRun.title.slice(0, 24)}</span> : null}{dueInfo(t) && <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span>}</div>
             </div>
             {providerOf(t) !== 'manual' && <ProviderTile p={providerOf(t)} />}
             {nxt && nxt.status !== 'in_progress' && <button className="btn primary sm hover-act" title={nxt.id === t.id ? '' : `次のサブタスク「${nxt.title}」を開始`} onClick={() => start(nxt)}><Icon name="play" size={13} />開始</button>}
-            <Menu label={`${t.title} のメニュー`} items={[{ label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+            <Menu label={`${t.title} のメニュー`} items={[...priItems(t, a), { label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
           </div>
           <Subtasks parent={t} kids={kids} parentToday={isToday(t)} a={a} completing={completing} complete={completeAnimated} nextId={next?.id} slot={slotOf} start={start} />
           </Fragment>); })}
