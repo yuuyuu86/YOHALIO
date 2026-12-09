@@ -122,7 +122,10 @@ export function Notch() {
         onPointerCancel={() => { drag.current = null; document.documentElement.classList.remove('yo-dragging'); }}
         onLostPointerCapture={() => { if (drag.current && !drag.current.moved) drag.current = null; }}
         onPointerUp={(e) => {
-          const g = drag.current; drag.current = null; if (!g?.moved) return;
+          const g = drag.current; drag.current = null;
+          // A press on the blob that did not move is a click: open (or close) the card. Done here because pointer capture keeps the click off the button.
+          if (g && !g.moved) { dragged.current = true; setTimeout(() => { dragged.current = false; }, 0); setCard((c) => !c); setRevealed(true); setHit(true); return; }
+          if (!g?.moved) return;
           document.documentElement.classList.remove('yo-dragging'); dragged.current = true; setTimeout(() => { dragged.current = false; }, 0);
           // Dropped close to another screen edge: move there, at the drop point.
           const W = window.screen.width, H = window.screen.height, x = e.screenX, y = e.screenY;
