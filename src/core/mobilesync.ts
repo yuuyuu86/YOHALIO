@@ -70,7 +70,10 @@ export function applyOps(db: DatabaseSync, svc: Service, device: string, ops: Ph
         else {
           let t = r.data; made = t.id;
           // A date read from speech is a guess: stored as such (inferred), never as confirmed.
-          if (op.dueDate) { const u = svc.updateTask(t.id, t.version, { dueDate: op.dueDate }); if (u.ok) t = u.data; }
+          if (op.dueDate) {
+            const u = svc.updateTask(t.id, t.version, { dueDate: op.dueDate }); // updateTask treats a typed date as confirmed…
+            if (u.ok) { t = u.data; db.prepare("UPDATE tasks SET deadline_certainty='inferred' WHERE id=?").run(t.id); } // …a spoken/parsed one is not
+          }
           if (op.startAt && op.endAt && op.endAt > op.startAt) svc.setSchedule(t.id, t.version, op.startAt, op.endAt);
         }
       } else {

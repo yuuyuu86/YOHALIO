@@ -179,9 +179,9 @@
 | iOS: mac.json の表示(今日・Inbox・カレンダー) | PASS(シミュレータ・合成データ) | 画面確認 |
 | iOS → Mac: 完了・Inbox追加・クイック追加のログを Mac のパーサで読める | PASS(シミュレータの実ファイル) | phone-*.jsonl 3件を parseLog/applyOps で反映 |
 | 端末内AIでタイトル整理 | PASS(シミュレータ) | Foundation Models で整形、日時はルールで推定 |
-| 実機 iCloud Drive 経由の往復 | NOT_RUN | 実機・実アカウントでの確認が必要 |
+| 実機 iCloud Drive 経由の往復 | PASS(2026-12-09, iPhone 17 実機 + 開発版Mac) | Mac→iPhone: mac.json(37KB)が届きInboxに実データ表示。iPhone→Mac: 見送り6・追加1・完了1の計8操作が約1分以内に反映、rejected 0件。iPhoneからのタスク追加も届いた(「テスト完了する」12/10 15:00)。ただし締切が confirmed で保存されていたため修正し、inferred で保存するようにした(テストで確認) |
 | 音声認識・Siri・アクションボタン・ウィジェット・Live Activity の実機動作 | NOT_RUN | ビルドのみ。実機で確認が必要 |
-| iCloud コンテナでの自動接続(フォルダ選択なし) | NOT_RUN(実機) | 実機向け署名で iCloud コンテナ付きビルドは成功。Mac 側に iCloud~app~yohalio が現れるかは実機で確認が必要 |
+| iCloud コンテナでの自動接続(フォルダ選択なし) | PASS(実機) | Mac 側に ~/Library/Mobile Documents/iCloud~app~yohalio/Documents が現れ、未署名の開発版Macアプリから読み書きできた |
 | オンボーディング7ページ・使い方 | PASS(シミュレータ) | 全ページの表示とアニメーションを画面で確認 |
 
 ### Mac連携の壁への対策(2026-12-09)
@@ -189,6 +189,7 @@
 |---|---|---|
 | 反映されなかったiPhone操作をMacがsnapshotの `rejected` で報告 | PASS | tests/mobilesync.test.ts(見送りの後勝ち・削除済みタスクは報告、重複完了は報告しない)。126件PASS |
 | Macの生存通知(mac.jsonを最低120秒ごとに書き直す)とiPhoneの「Macが止まっています」表示 | PASS(シミュレーター) | 40分前のsnapshotで警告と月アイコンを表示、反映されなかった操作2件を理由つきで表示 |
-| Macのスリープ防止(連携中のみ、設定でオン) / スリープ復帰時の即同期 / iPhoneログの即時取り込み(fs.watch) | NOT_RUN(実機) | 型チェックのみ。実際のスリープ抑止・iCloud到着時の反応は実機で確認が必要 |
+| Macのスリープ防止(連携中のみ、設定でオン) | PASS | オン時に pmset でYOHALIO(Electron)の NoIdleSleepAssertion を確認 |
+| スリープ復帰時の即同期 / iPhoneログの即時取り込み(fs.watch) | NOT_RUN(実機) | 未計測 |
 | iPhoneでのmac.json到着の即時検知(NSMetadataQuery)と起動中30秒ごとの同期 | NOT_RUN(実機) | ビルドPASS。iCloudコンテナはシミュレーターで検証できない |
 | iCloudの到着遅延・iOSのバックグラウンド制限・リアルタイム通知 | 解決不可(方針) | 通知サーバーを置かない限りApple側の制御。上記の即時検知と表示で緩和 |

@@ -16,6 +16,7 @@ describe('iPhone sync', () => {
     const t = svc.listTasks().filter((x) => x.title === '牛乳を買う');
     expect(t).toHaveLength(1);
     expect(t[0].due_date).toBe('2026-12-10');
+    expect(t[0].deadline_certainty).toBe('inferred');
     expect(t[0].today_on).toBe(localDay());
   });
   it('accept / complete go through the service; stale ops are dropped, not forced', () => {
