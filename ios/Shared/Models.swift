@@ -41,8 +41,42 @@ struct Snapshot: Codable {
     var plan: [PlanItem]
     var events: [CalEvent]
     var applied: [String]
+    /// Phone ops the Mac could not carry out (older Macs send none).
+    var rejected: [RejectedOp]? = nil
+    /// The Mac rewrites mac.json at least this often while it is awake.
+    var heartbeatSec: Double? = nil
 
     static let empty = Snapshot(v: 1, generatedAt: 0, day: "", schedule: .init(dayStart: 540, dayEnd: 1080), tasks: [], plan: [], events: [], applied: [])
+
+    /// True when the Mac has not written for ~3 heartbeats: asleep, closed, or the link is off. Ops wait until it is back.
+    func macAsleep(now: Date = Date()) -> Bool {
+        guard generatedAt > 0 else { return false }
+        return now.timeIntervalSince1970 * 1000 - generatedAt > (heartbeatSec ?? 120) * 3000 + 60_000
+    }
+}
+
+struct RejectedOp: Codable, Identifiable, Hashable {
+    var id: String
+    var kind: String
+    var result: String
+    var at: Double
+    var title: String?
+
+    var what: String {
+        switch kind {
+        case "accept": return "追加"; case "decline": return "見送り"; case "complete": return "完了"
+        case "start": return "開始"; case "today": return "今日やるに追加"; case "untoday": return "今日やるから外す"
+        default: return "追加"
+        }
+    }
+    var why: String {
+        switch result {
+        case "NOOP": return "Mac 側で先に別の操作がされていたため"
+        case "NOT_FOUND": return "Mac 側でこのタスクが削除されていたため"
+        case "CONFLICT", "VERSION_CONFLICT": return "Mac 側で同時に変更されていたため"
+        default: return "Mac 側で処理できなかったため(\(result))"
+        }
+    }
 }
 
 enum OpKind: String, Codable { case capture, accept, decline, complete, start, today, untoday }

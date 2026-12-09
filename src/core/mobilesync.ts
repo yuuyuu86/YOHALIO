@@ -29,7 +29,12 @@ export interface SnapshotTask { id: string; title: string; status: string; commi
   source: string | null; provider: string | null; sourceUrl: string | null; parentId: string | null }
 export interface Snapshot { v: number; generatedAt: number; day: string; schedule: { dayStart: number; dayEnd: number };
   tasks: SnapshotTask[]; plan: { taskId: string; title: string; start: string; end: string; fixed?: boolean }[];
-  events: { id: string; title: string; startAt: number; endAt: number }[]; applied: string[] }
+  events: { id: string; title: string; startAt: number; endAt: number }[]; applied: string[];
+  /** Phone ops the Mac could not carry out, so the phone can say so instead of the change quietly "coming back". */
+  rejected: { id: string; kind: string; result: string; at: number; title: string | null }[];
+  /** How often the Mac rewrites mac.json even when nothing changed; older than ~3x this means the Mac is asleep or closed. */
+  heartbeatSec: number }
+export const HEARTBEAT_SEC = 120;
 
 export function ensureTable(db: DatabaseSync) {
   db.exec('CREATE TABLE IF NOT EXISTS mobile_ops (id TEXT PRIMARY KEY, device TEXT NOT NULL, kind TEXT NOT NULL, result TEXT NOT NULL, applied_at INTEGER NOT NULL, task_id TEXT)');
@@ -70,7 +75,7 @@ export function applyOps(db: DatabaseSync, svc: Service, device: string, ops: Ph
         }
       } else {
         const tid = op.taskId.startsWith('op-') ? ((captured.get(op.taskId) as { task_id: string | null } | undefined)?.task_id ?? op.taskId) : op.taskId;
-        const t = svc.getTask(tid);
+        const t = svc.getTask(tid); made = t ? t.id : null;
         // Latest state wins only where the phone's intent still makes sense; otherwise the op is dropped, not forced.
         if (!t) result = 'NOT_FOUND';
         else if (op.kind === 'accept') result = t.commitment === 'proposed' ? res(svc.acceptTask(t.id, t.version)) : 'NOOP';
@@ -94,6 +99,10 @@ export function buildSnapshot(db: DatabaseSync, svc: Service, plan: PlanView, da
   const tasks = svc.listTasks().filter((t) => !['cancelled', 'archived'].includes(t.status) && t.commitment !== 'declined'
     && (t.status !== 'completed' || t.updated_at >= dayStart)).slice(0, 500);
   const applied = (db.prepare('SELECT id FROM mobile_ops ORDER BY applied_at DESC LIMIT 1000').all() as { id: string }[]).map((r) => r.id);
+  // NOOP on complete/untoday means "already so" (fine); on accept/decline/start/today it means the Mac state moved on.
+  const rejected = (db.prepare(`SELECT id, kind, result, applied_at at, task_id FROM mobile_ops WHERE applied_at >= ? AND result <> 'ok'
+    AND NOT (result = 'NOOP' AND kind IN ('complete','untoday','capture')) ORDER BY applied_at DESC LIMIT 50`).all(now - 3 * 86_400_000) as { id: string; kind: string; result: string; at: number; task_id: string | null }[])
+    .map((r) => ({ id: r.id, kind: r.kind, result: r.result, at: r.at, title: r.task_id ? (svc.getTask(r.task_id)?.title ?? null) : null }));
   return {
     v: SYNC_VERSION, generatedAt: now, day,
     schedule: { dayStart: plan.schedule?.dayStart ?? 540, dayEnd: plan.schedule?.dayEnd ?? 1080 },
@@ -102,6 +111,6 @@ export function buildSnapshot(db: DatabaseSync, svc: Service, plan: PlanView, da
       project: t.project_name, projectColor: t.project_color, source: t.source_text ? t.source_text.slice(0, 600) : null, provider: t.provider, sourceUrl: t.source_url, parentId: t.parent_id })),
     plan: plan.placed,
     events: (plan.events ?? []).filter((e) => e.endAt > dayStart - 86_400_000).map((e) => ({ id: e.eventId, title: e.title, startAt: e.startAt, endAt: e.endAt })),
-    applied,
+    applied, rejected, heartbeatSec: HEARTBEAT_SEC,
   };
 }

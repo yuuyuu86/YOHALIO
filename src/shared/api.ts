@@ -85,7 +85,7 @@ export interface YohalioApi {
   addMemory(i: { content: string }): Promise<Result<{ id: string; status: string }>>;
   setMemoryStatus(i: { id: string; status: 'active' | 'disabled' | 'deleted' }): Promise<Result<{ status: string }>>;
   mobileSync(): Promise<MobileSyncStatus>;
-  setMobileSync(i: { enabled: boolean }): Promise<Result<MobileSyncStatus>>;
+  setMobileSync(i: { enabled?: boolean; keepAwake?: boolean }): Promise<Result<MobileSyncStatus>>;
 }
-export interface MobileSyncStatus { enabled: boolean; folder: string; iCloudAvailable: boolean; lastWriteAt: number | null; lastReadAt: number | null; devices: number; applied: number; message: string | null }
+export interface MobileSyncStatus { enabled: boolean; keepAwake: boolean; folder: string; iPhoneFound: boolean; iCloudAvailable: boolean; lastWriteAt: number | null; lastReadAt: number | null; devices: number; applied: number; message: string | null }
 export const CHANNELS = ['tasks', 'inbox', 'ingest', 'accept', 'complete', 'planToday', 'delegate', 'requestSend', 'decide', 'executeSend', 'audit', 'integrations', 'projects', 'createProject', 'createTask', 'deleteTask', 'undo', 'search', 'backup', 'classroomDemoSync', 'classroomList', 'classroomDisconnect', 'updateTask', 'startTask', 'jobs', 'jobStart', 'jobControl', 'gasStatus', 'gasSetCredential', 'gasClearCredential', 'runs', 'artifact', 'reviewRun', 'decline', 'setTaskProject', 'setToday', 'prepTask', 'setTaskSchedule', 'ask', 'openMain', 'notchPrefs', 'setNotchPrefs', 'notchHit', 'notchMoveBy', 'notchMoveEnd', 'notchMenu', 'setSchedule', 'loginItem', 'setLoginItem', 'gasPrefs', 'setGasPrefs', 'gasTest', 'gasSyncNow', 'slackStatus', 'slackSetToken', 'slackClearToken', 'slackChannels', 'setSlackPrefs', 'slackSyncNow', 'openSource', 'aiStatus', 'setAiPrefs', 'calCaps', 'calEventGet', 'calEventCreate', 'calEventUpdate', 'calEventDelete', 'memories', 'addMemory', 'setMemoryStatus', 'mobileSync', 'setMobileSync'] as const;

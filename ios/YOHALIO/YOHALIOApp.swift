@@ -38,8 +38,8 @@ struct YOHALIOApp: App {
                 }
         }
         .onChange(of: phase) { _, p in
-            if p == .active { Task { await model.sync() } }
-            if p == .background { AppModel.scheduleBackground() }
+            if p == .active { model.startWatching(); Task { await model.sync() } }
+            if p == .background { model.stopWatching(); AppModel.scheduleBackground() }
         }
     }
 }
@@ -48,7 +48,7 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var router = LaunchRouter.shared
     @State private var tab = 0
-    @State private var showLink = !CloudSync.isLinked
+    @AppStorage("yohalio.onboarded") private var onboarded = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -67,7 +67,7 @@ struct RootView: View {
         .onChange(of: router.route) { _, r in
             if r == .inbox { tab = 1 } else if r == .today { tab = 0 }
         }
-        .fullScreenCover(isPresented: $showLink) { LinkView(done: { showLink = false }) }
+        .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) { OnboardingView(done: { onboarded = true }) }
     }
 }
 

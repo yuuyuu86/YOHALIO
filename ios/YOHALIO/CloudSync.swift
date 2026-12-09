@@ -12,7 +12,10 @@ enum CloudSync {
         if let d = defaults.string(forKey: deviceKey) { return d }
         let d = UUID().uuidString.lowercased(); defaults.set(d, forKey: deviceKey); return d
     }
-    static var isLinked: Bool { defaults.data(forKey: bookmarkKey) != nil }
+    static let container = "iCloud.app.yohalio"
+    /// Signed in to iCloud (with iCloud Drive on) — then the app's own iCloud folder is used, no picking needed.
+    static var iCloudAvailable: Bool { FileManager.default.ubiquityIdentityToken != nil }
+    static var isLinked: Bool { iCloudAvailable || defaults.data(forKey: bookmarkKey) != nil }
 
     static func link(folder url: URL) throws {
         let ok = url.startAccessingSecurityScopedResource(); defer { if ok { url.stopAccessingSecurityScopedResource() } }
@@ -22,30 +25,41 @@ enum CloudSync {
     static func unlink() { defaults.removeObject(forKey: bookmarkKey) }
 
     enum SyncError: LocalizedError {
-        case notLinked, folderGone, noMacFile
+        case notLinked, folderGone, noMacFile, noICloud
         var errorDescription: String? {
             switch self {
-            case .notLinked: return "iCloud Drive の YOHALIO フォルダがまだ選ばれていません"
+            case .notLinked: return "iCloud にサインインしていません。設定 > Apple アカウント > iCloud で iCloud Drive をオンにしてください"
+            case .noICloud: return "iCloud Drive に接続できません。少し待ってからもう一度試してください"
             case .folderGone: return "フォルダにアクセスできません。もう一度選んでください"
             case .noMacFile: return "Mac からのデータがまだありません。Mac の設定で「iPhoneと連携」をオンにしてください"
             }
         }
     }
 
-    private static func folder() throws -> URL {
-        guard let data = defaults.data(forKey: bookmarkKey) else { throw SyncError.notLinked }
+    /// iCloud Drive/YOHALIO (the app's own container, shown by that name). Created on first use.
+    private static func containerFolder() throws -> URL {
+        guard iCloudAvailable else { throw SyncError.notLinked }
+        guard let root = FileManager.default.url(forUbiquityContainerIdentifier: container) else { throw SyncError.noICloud }
+        let docs = root.appendingPathComponent("Documents", isDirectory: true)
+        try FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
+        return docs
+    }
+
+    /// The folder to sync: one picked by hand (older setups / debug) wins, else the app's iCloud folder.
+    private static func folder() throws -> (URL, scoped: Bool) {
+        guard let data = defaults.data(forKey: bookmarkKey) else { return (try containerFolder(), false) }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { throw SyncError.folderGone }
         if stale { try? link(folder: url) }
-        return url
+        return (url, true)
     }
 
     /// One round: send pending ops, read the Mac's snapshot, drop ops the Mac has applied.
     @discardableResult
     static func sync() throws -> Snapshot {
-        let dir = try folder()
-        guard dir.startAccessingSecurityScopedResource() else { throw SyncError.folderGone }
-        defer { dir.stopAccessingSecurityScopedResource() }
+        let (dir, scoped) = try folder()
+        if scoped && !dir.startAccessingSecurityScopedResource() { throw SyncError.folderGone }
+        defer { if scoped { dir.stopAccessingSecurityScopedResource() } }
 
         let coordinator = NSFileCoordinator()
         // 1) Our log = every op the Mac has not confirmed yet. Rewritten whole; only this phone writes it.

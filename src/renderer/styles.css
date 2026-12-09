@@ -301,19 +301,25 @@ html.notch-root, html.notch-root body, html.notch-root #root { background: trans
 .yo.edge-top .yo-stack { top: 0; left: 50%; transform: translateX(-50%); flex-direction: column; padding-top: var(--pad); }
 .yo.edge-bottom .yo-stack { bottom: 0; left: 50%; transform: translateX(-50%); flex-direction: column-reverse; padding-bottom: var(--pad); }
 
-/* the mark: a round tile with the brand O; at rest only its inner half shows past the edge */
-.yo-mark { all: unset; cursor: pointer; touch-action: none; flex: none; width: var(--m); height: var(--m); border-radius: 50%; transition: transform .22s cubic-bezier(.2,.7,.2,1); }
-.yo-mark:focus-visible .yo-tile { outline: 2px solid #3B82F6; outline-offset: 2px; }
-.yo.rest.edge-right .yo-mark { transform: translateX(calc(50% + var(--pad))); }
-.yo.rest.edge-left .yo-mark { transform: translateX(calc(-50% - var(--pad))); }
-.yo.rest.edge-top .yo-mark { transform: translateY(calc(-50% - var(--pad))); }
-.yo.rest.edge-bottom .yo-mark { transform: translateY(calc(50% + var(--pad))); }
-.yo-tile { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); box-sizing: border-box; box-shadow: 0 4px 14px rgba(0,0,0,.14); }
-.yo-o { position: absolute; inset: 27%; background: var(--fg); -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; } /* image set inline: resolves against the page, not the built CSS */
-.yo-prog { position: absolute; inset: 0; width: 100%; height: 100%; }
-.yo-prog circle { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linecap: round; opacity: .55; transition: stroke-dasharray .4s ease; }
-.yo-badge { position: absolute; top: 8%; right: 8%; width: 9px; height: 9px; border-radius: 50%; background: var(--red); border: 2px solid var(--bg); }
-.yo.edge-left .yo-badge { right: auto; left: 8%; }
+/* the mark: a blob flush with the edge — a thin bump at rest, swelling out with a springy overshoot under the pointer */
+.yo-stack { padding: 0 !important; }
+.yo-mark { all: unset; cursor: pointer; touch-action: none; flex: none; width: 44px; height: 160px; }
+.yo.edge-top .yo-mark, .yo.edge-bottom .yo-mark { width: 160px; height: 44px; }
+.yo .yo-mark, .yo .yo-mark * { pointer-events: none; }
+.yo .yo-mark .yo-blob path { pointer-events: auto; } /* only the black shape takes the pointer */
+.yo-mark:focus-visible .yo-blob { outline: 2px solid #3B82F6; outline-offset: 2px; }
+.yo-tile { position: relative; display: block; width: 100%; height: 100%; }
+.yo-blob { position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 2px 6px rgba(0,0,0,.18)); }
+.yo-blob path { fill: var(--fg); transition: d .55s cubic-bezier(.3,1.8,.45,1); }
+.yo.rest .yo-blob path { transition: d .35s cubic-bezier(.4,0,.2,1); }
+.yo-o { position: absolute; width: 18px; height: 18px; background: var(--bg); -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat;
+  opacity: 0; transform: scale(.4); transition: opacity .2s, transform .45s cubic-bezier(.3,1.8,.45,1); } /* image set inline: resolves against the page, not the built CSS */
+.yo.shown .yo-o { opacity: 1; transform: none; transition-delay: .08s; }
+.yo.edge-right .yo-o { right: 8px; top: 71px; } .yo.edge-left .yo-o { left: 8px; top: 71px; }
+.yo.edge-top .yo-o { top: 8px; left: 71px; } .yo.edge-bottom .yo-o { bottom: 8px; left: 71px; }
+.yo-badge { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--red); border: 2px solid var(--bg); }
+.yo.edge-right .yo-badge { right: 2px; top: 60px; } .yo.edge-left .yo-badge { left: 2px; top: 60px; }
+.yo.edge-top .yo-badge { top: 2px; left: 60px; } .yo.edge-bottom .yo-badge { bottom: 2px; left: 60px; }
 
 html.yo-dragging .yo-mark { cursor: grabbing; }
 html.yo-dragging .yo-line { opacity: 0; }

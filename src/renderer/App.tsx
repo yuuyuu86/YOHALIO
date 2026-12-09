@@ -1426,10 +1426,15 @@ function MobileSyncSetting() {
     <div className="row plain">
       <div className="grow"><div className="t">iPhoneと連携</div>
         <div className="s">{!st.iCloudAvailable ? 'iCloud Drive が見つかりません。システム設定で iCloud Drive をオンにしてください'
-          : st.enabled ? `iCloud Drive の「YOHALIO」フォルダで同期中。書き出し ${when(st.lastWriteAt)} ・ iPhone から ${when(st.lastReadAt)}${st.devices ? ` ・ ${st.devices}台` : ''}${st.message ? ` ・ ${st.message}` : ''}`
-          : 'オンにすると、今日の予定・タスク・Inbox を iCloud Drive の「YOHALIO」フォルダに書き出し、iPhone での操作を取り込みます。Apple 以外のサーバーには送りません'}</div></div>
+          : st.enabled ? `${st.iPhoneFound ? 'iPhone の YOHALIO と同期中' : 'iPhone で YOHALIO を開くと自動でつながります'}。書き出し ${when(st.lastWriteAt)} ・ iPhone から ${when(st.lastReadAt)}${st.devices ? ` ・ ${st.devices}台` : ''}${st.message ? ` ・ ${st.message}` : ''}`
+          : 'オンにすると、今日の予定・タスク・Inbox を iCloud Drive 経由で iPhone の YOHALIO に渡し、iPhone での操作を取り込みます。同じ Apple アカウントなら設定はこれだけです。Apple 以外のサーバーには送りません'}</div></div>
       <label className="switch"><input type="checkbox" role="switch" aria-label="iPhoneと連携" disabled={!st.iCloudAvailable} checked={st.enabled} onChange={async (e) => { const r = await api().setMobileSync({ enabled: e.target.checked }); if (r.ok) setSt(r.data); }} /><span /></label>
     </div>
+    {st.enabled && <div className="row plain">
+      <div className="grow"><div className="t">Macをスリープさせない</div>
+        <div className="s">iPhoneでの操作はMacが起きているときに反映されます。オンにすると、連携中はMacが自動でスリープしなくなります(画面は消えます。ふたを閉じるとスリープします)。下の「ログイン時に起動」も合わせてオンにすると確実です</div></div>
+      <label className="switch"><input type="checkbox" role="switch" aria-label="Macをスリープさせない" checked={st.keepAwake} onChange={async (e) => { const r = await api().setMobileSync({ keepAwake: e.target.checked }); if (r.ok) setSt(r.data); }} /><span /></label>
+    </div>}
   </>);
 }
 function LoginItemSetting() {

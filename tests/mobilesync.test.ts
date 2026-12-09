@@ -39,3 +39,17 @@ describe('iPhone sync', () => {
     expect(parseLog('{"id":"op-00000009","at":1,"kind":"delete","taskId":"t"}\n{"id":"op-00000010","at":1,"kind":"accept"}')).toHaveLength(0);
   });
 });
+
+describe('iPhone sync: what the phone is told', () => {
+  it('reports a decline that lost to an earlier accept, with the task title; a repeat complete is not reported', () => {
+    const { db, svc } = setup();
+    const r = svc.ingest({ externalId: 'x2', text: '見積もりを送ってください', recipient: 'self' });
+    const id = r.ok ? r.data.taskId! : '';
+    applyOps(db, svc, 'p', [{ id: 'op-acc-9', at: 1, kind: 'accept', taskId: id }, { id: 'op-dec-9', at: 2, kind: 'decline', taskId: id },
+      { id: 'op-don-9', at: 3, kind: 'complete', taskId: id }, { id: 'op-don-10', at: 4, kind: 'complete', taskId: id }, { id: 'op-gone-1', at: 5, kind: 'start', taskId: 'nope' }]);
+    const snap = buildSnapshot(db, svc, plan, localDay());
+    expect(snap.rejected.map((x) => x.id).sort()).toEqual(['op-dec-9', 'op-gone-1']);
+    expect(snap.rejected.find((x) => x.id === 'op-dec-9')?.title).toBe(svc.getTask(id)!.title);
+    expect(snap.heartbeatSec).toBeGreaterThan(0);
+  });
+});

@@ -21,6 +21,9 @@ targets:
       path: YOHALIO/YOHALIO.entitlements
       properties:
         com.apple.security.application-groups: [group.app.yohalio]
+        com.apple.developer.icloud-container-identifiers: [iCloud.app.yohalio]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.app.yohalio]
+        com.apple.developer.icloud-services: [CloudDocuments]
     info:
       path: YOHALIO/Info.plist
       properties:
@@ -32,6 +35,11 @@ targets:
         NSSupportsLiveActivities: true
         BGTaskSchedulerPermittedIdentifiers: [app.yohalio.ios.refresh]
         UIBackgroundModes: [fetch]
+        NSUbiquitousContainers:
+          iCloud.app.yohalio:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: YOHALIO
+            NSUbiquitousContainerSupportedFolderLevels: None
         CFBundleURLTypes:
           - CFBundleURLSchemes: [yohalio]
     settings:

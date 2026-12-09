@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 // MARK: - Today
 
@@ -9,6 +8,7 @@ struct TodayView: View {
         NavigationStack {
             List {
                 Section { SyncLine() }
+                if !model.rejected.isEmpty { RejectedSection() }
                 if let e = SharedStore.nextEvent(model.snapshot) {
                     Section("次の予定") {
                         HStack {
@@ -91,16 +91,37 @@ struct SyncLine: View {
     var body: some View {
         HStack(spacing: 8) {
             if model.syncing { ProgressView().controlSize(.small) }
+            else if model.snapshot.macAsleep() { Image(systemName: "moon.zzz").foregroundStyle(Tone.warning) }
             else { Image(systemName: model.syncError == nil ? "checkmark.icloud" : "exclamationmark.icloud").foregroundStyle(model.syncError == nil ? Color.secondary : Tone.warning) }
             Text(line).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
         }
     }
     private var line: String {
-        if !model.linked { return "Mac と未連携(この iPhone の中だけで保存)" }
+        if !model.linked { return "iCloud にサインインすると Mac と自動でつながります" }
         if let e = model.syncError { return e }
         let g = model.snapshot.generatedAt
+        if model.snapshot.macAsleep() {
+            let ago = Date(ms: g).formatted(Date.RelativeFormatStyle(presentation: .named, locale: Locale(identifier: "ja_JP")))
+            return "Mac が止まっています(最後の更新 \(ago))。ここでの操作はこの iPhone に保存され、Mac が起きたら反映されます" + (model.pending.isEmpty ? "" : " ・ 待ち \(model.pending.count)件")
+        }
         let mac = g > 0 ? "Mac の更新 \(Date(ms: g).formatted(Date.RelativeFormatStyle(presentation: .named, locale: Locale(identifier: "ja_JP"))))" : "Mac からのデータ待ち"
         return model.pending.isEmpty ? mac : "\(mac) ・ 未反映 \(model.pending.count)件"
+    }
+}
+
+/// Ops the Mac did not carry out — said plainly so a change never just "comes back".
+struct RejectedSection: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        Section {
+            ForEach(model.rejected) { r in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("「\(r.title ?? "タスク")」の\(r.what)").lineLimit(1)
+                    Text("反映されませんでした。\(r.why)").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Button("確認しました") { withAnimation { model.dismissRejected() } }
+        } header: { Text("Mac に反映されなかった操作") }
     }
 }
 
@@ -350,60 +371,25 @@ struct CaptureSheet: View {
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
-    @State private var picking = false
     var body: some View {
         NavigationStack {
             Form {
-                Section("Mac との連携") {
+                Section {
                     SyncLine()
-                    Button(model.linked ? "フォルダを選び直す" : "iCloud Drive の YOHALIO フォルダを選ぶ") { picking = true }
-                    Button("今すぐ同期") { Task { await model.sync() } }.disabled(!model.linked)
-                    if model.linked { Button("連携を解除", role: .destructive) { model.unlink() } }
+                    Button("今すぐ同期") { Task { await model.sync() } }.disabled(!CloudSync.iCloudAvailable)
+                } header: { Text("Mac との連携") } footer: {
+                    Text(CloudSync.iCloudAvailable ? "同じ Apple アカウントの Mac と iCloud Drive で自動的につながります。Mac の YOHALIO で 設定 > iPhone >「iPhoneと連携」をオンにしてください。"
+                         : "iPhone の 設定 > Apple アカウント > iCloud で iCloud Drive をオンにすると、自動でつながります。")
                 }
                 Section {
-                    Text("「Hey Siri、YOHALIO に追加」で、アプリを開かずにタスクを送れます。")
-                    Text("アクションボタン: 設定 > アクションボタン > ショートカット で「YOHALIOに追加」または「YOHALIOに話して追加」を選びます。")
-                    Text("ロック画面・ホーム画面・コントロールセンターに YOHALIO のウィジェットを置けます。")
-                } header: { Text("アプリを開かずに使う") }
+                    NavigationLink { GuideView() } label: { Label("使い方", systemImage: "questionmark.circle") }
+                }
                 Section {
                     Text("音声は端末の中で文字にし、整理も端末内のAI(Apple Intelligence)で行います。Mac とのやりとりはあなたの iCloud Drive だけを通ります。")
                         .font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("データ") }
             }
             .navigationTitle("設定")
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in if case .success(let url) = r { model.link(url) } }
-        }
-    }
-}
-
-struct LinkView: View {
-    @EnvironmentObject var model: AppModel
-    @State private var picking = false
-    let done: () -> Void
-    var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            Spacer()
-            Image("Symbol").resizable().scaledToFit().frame(width: 56, height: 56)
-            Text("Mac の YOHALIO とつなぐ").font(.largeTitle.bold())
-            VStack(alignment: .leading, spacing: 12) {
-                step(1, "Mac の YOHALIO で 設定 > iPhone > 「iPhoneと連携」をオンにする")
-                step(2, "下のボタンから iCloud Drive の「YOHALIO」フォルダを選ぶ")
-            }
-            if let e = model.syncError { Text(e).font(.footnote).foregroundStyle(Tone.warning) }
-            Spacer()
-            Button { picking = true } label: { Text("フォルダを選ぶ").frame(maxWidth: .infinity).padding(.vertical, 6) }
-                .buttonStyle(.borderedProminent)
-            Button("あとで(この iPhone だけで使う)") { done() }.frame(maxWidth: .infinity).foregroundStyle(.secondary)
-        }
-        .padding(24)
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in
-            if case .success(let url) = r { model.link(url); done() }
-        }
-    }
-    private func step(_ n: Int, _ s: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text("\(n)").font(.callout.bold()).frame(width: 26, height: 26).background(Circle().stroke(Color.primary))
-            Text(s)
         }
     }
 }

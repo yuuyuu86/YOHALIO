@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NotchPrefs, PlanView, TaskRow, YohalioApi } from '../shared/api';
 import { Icon } from './icons';
@@ -15,11 +16,21 @@ type Runs = Awaited<ReturnType<YohalioApi['runs']>>;
 const toMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 const isActive = (t: TaskRow) => (t.commitment === 'accepted' || t.commitment === 'not_required') && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status);
 
-/** The brand O (never a plain circle), with today's progress as a thin line around its tile. */
-function Mark({ pct, alert }: { pct: number; alert: boolean }) {
-  const C = 2 * Math.PI * 25;
+/** Blob outline flush with the edge: a bump `depth` deep with soft concave shoulders, along a 160px run. */
+const LEN = 160, THICK = 44;
+function blobPath(edge: NotchPrefs['edge'], depth: number) {
+  // a = along the edge, d = distance in from the edge
+  const pt = (a: number, d: number) => edge === 'right' ? `${THICK - d} ${a}` : edge === 'left' ? `${d} ${a}` : edge === 'top' ? `${a} ${d}` : `${a} ${THICK - d}`;
+  return `path("M${pt(0, 0)} C${pt(42, 0)} ${pt(52, depth)} ${pt(80, depth)} C${pt(108, depth)} ${pt(118, 0)} ${pt(160, 0)} Z")`;
+}
+
+/** The edge blob: a thin bump at rest that swells out ("ウニョン") under the pointer, with the brand O inside. */
+function Mark({ edge, open, alert }: { edge: NotchPrefs['edge']; open: boolean; alert: boolean }) {
+  const v = edge === 'right' || edge === 'left';
   return (<span className="yo-tile">
-    <svg className="yo-prog" viewBox="0 0 56 56" aria-hidden="true">{pct > 0 && <circle cx="28" cy="28" r="25" strokeDasharray={`${Math.min(1, pct) * C} ${C}`} transform="rotate(-90 28 28)" />}</svg>
+    <svg className="yo-blob" width={v ? THICK : LEN} height={v ? LEN : THICK} aria-hidden="true">
+      <path style={{ d: blobPath(edge, open ? 34 : 9) } as React.CSSProperties} />
+    </svg>
     <span className="yo-o" aria-hidden="true" style={{ WebkitMaskImage: 'url(./symbol-black.svg)', maskImage: 'url(./symbol-black.svg)' }} />{alert && <span className="yo-badge" aria-hidden="true" />}
   </span>);
 }
@@ -80,7 +91,6 @@ export function Notch() {
   const doneToday = tasks.filter((t) => t.status === 'completed' && t.updated_at >= today0.getTime()).length;
   const candidates = tasks.filter((t) => t.status === 'detected');
   const review = runs.filter((r) => r.status === 'review');
-  const progressPct = doneToday + active.length ? doneToday / (doneToday + active.length) : 0;
   const nextBlock = plan.placed.find((p) => toMin(p.end) > nowMin);
   const inProg = active.find((t) => t.status === 'in_progress');
   const nextTask = inProg ?? (nextBlock ? active.find((t) => t.id === nextBlock.taskId) : undefined);
@@ -121,7 +131,7 @@ export function Notch() {
           else void api().notchMoveEnd(); }}>
         <button className="yo-mark" aria-label={`YOHALIO ・ ${line}`} aria-expanded={card} title="クリックで開く ・ ドラッグで移動"
           onClick={() => { if (dragged.current) return; setCard(!card); setRevealed(true); }}>
-          <Mark pct={progressPct} alert={alert} />
+          <Mark edge={edge} open={shown} alert={alert} />
         </button>
         {shown && !card && <button className="yo-line" onClick={() => setCard(true)}>{line}</button>}
         {card && (

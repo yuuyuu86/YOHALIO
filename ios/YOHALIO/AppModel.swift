@@ -15,6 +15,33 @@ final class AppModel: ObservableObject {
     @Published var showCapture = false
     @Published var captureVoice = false
     @Published var toast: String?
+    @Published var seenRejected: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "yohalio.seenRejected") ?? [])
+    private var watcher: NSMetadataQuery?
+    private var ticker: Timer?
+
+    var rejected: [RejectedOp] { (snapshot.rejected ?? []).filter { !seenRejected.contains($0.id) } }
+    func dismissRejected() {
+        seenRejected.formUnion((snapshot.rejected ?? []).map(\.id))
+        UserDefaults.standard.set(Array(seenRejected.suffix(300)), forKey: "yohalio.seenRejected")
+    }
+
+    /// While the app is open: sync as soon as iCloud brings a new mac.json, plus a light 30 s tick.
+    func startWatching() {
+        stopWatching()
+        if CloudSync.iCloudAvailable {
+            let q = NSMetadataQuery()
+            q.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
+            q.predicate = NSPredicate(format: "%K == %@", NSMetadataItemFSNameKey, "mac.json")
+            let onChange: (Notification) -> Void = { [weak self] _ in Task { @MainActor in await self?.sync() } }
+            NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidUpdate, object: q, queue: .main, using: onChange)
+            q.start(); watcher = q
+        }
+        ticker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in Task { @MainActor in await self?.sync() } }
+    }
+    func stopWatching() {
+        if let q = watcher { q.stop(); NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: q) }
+        watcher = nil; ticker?.invalidate(); ticker = nil
+    }
 
     var today: [TaskView] { SharedStore.todayList(snapshot, pending) }
     var inbox: [TaskView] { SharedStore.inbox(snapshot, pending) }
@@ -23,6 +50,7 @@ final class AppModel: ObservableObject {
     func reloadLocal() { snapshot = SharedStore.snapshot(); pending = SharedStore.pending() }
 
     func sync() async {
+        if syncing { return }
         reloadLocal()
         guard CloudSync.isLinked else { linked = false; return }
         syncing = true; defer { syncing = false }
@@ -57,11 +85,6 @@ final class AppModel: ObservableObject {
         else { toast = "Mac に反映済みのため取り消せません" }
     }
 
-    func link(_ url: URL) {
-        do { try CloudSync.link(folder: url); linked = true; Task { await sync() } }
-        catch { syncError = "フォルダを登録できませんでした" }
-    }
-    func unlink() { CloudSync.unlink(); linked = false }
 
     // MARK: Live Activity — the task being worked on, on the Lock Screen and Dynamic Island.
 
