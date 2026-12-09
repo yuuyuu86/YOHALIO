@@ -664,7 +664,9 @@ function useTimeZoom(key: string, hoursCount: number, base: number, fill: boolea
 }
 
 function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; projects?: Project[]; caps: EditCaps; onEdit: (e: EventEdit) => void; onMove: MoveFn }) {
-  const { DAY_START, DAY_END, WORK_LIMIT, PROTECTED, hasBreak } = hoursOf(plan);
+  const { DAY_START: WORK_START, DAY_END: WORK_END, WORK_LIMIT, PROTECTED, hasBreak } = hoursOf(plan);
+  // The view always shows the whole day; working hours (Settings › 一般) are left unshaded.
+  const DAY_START = 0, DAY_END = 24 * 60;
   // ‹ › moves the day shown; 0 = today. Google events are kept from last week to the end of next week.
   const [off, setOff] = useState(0);
   const isTodayView = off === 0;
@@ -687,11 +689,11 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
   const evs = eventsOn(plan, now).filter((e) => e.end > DAY_START && e.start < DAY_END && !cal.hidden(e.eventId));
   const work = plan.placed.reduce((s, p) => s + toMin(p.end) - toMin(p.start), 0);
   // Free time = working hours minus break, planned work and Google Calendar events (overlaps counted once).
-  const busy = (() => { const sp = [...(hasBreak ? [PROTECTED] : []), ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end) })), ...todayEvents(plan)].map((x) => [Math.max(x.start, DAY_START), Math.min(x.end, DAY_END)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+  const busy = (() => { const sp = [...(hasBreak ? [PROTECTED] : []), ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end) })), ...todayEvents(plan)].map((x) => [Math.max(x.start, WORK_START), Math.min(x.end, WORK_END)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
     let t = 0, cur = -1; for (const [a, b] of sp) { if (b <= cur) continue; t += b - Math.max(a, cur); cur = b; } return t; })();
-  const free = DAY_END - DAY_START - busy;
+  const free = WORK_END - WORK_START - busy;
   // When zoomed in, open at the current time.
-  useEffect(() => { const el = tz.ref.current; if (el && el.scrollHeight > el.clientHeight + 4 && nowMin >= DAY_START && nowMin <= DAY_END) el.scrollTop = Math.max(0, px(nowMin) - el.clientHeight / 3); }, [tz.hourPx > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const el = tz.ref.current; if (el && el.scrollHeight > el.clientHeight + 4) el.scrollTop = Math.max(0, px(isTodayView && nowMin >= WORK_START - 60 ? nowMin : WORK_START) - el.clientHeight / 3); }, [tz.hourPx > 0, off]); // eslint-disable-line react-hooks/exhaustive-deps
   return (<div className="daypane">
     <div className="rp-head"><h2 className="title" style={{ fontSize: 24 }}>Calendar</h2>{Math.abs(tz.zoom - 1) > 0.01 && <button className="btn sm ghost" title="ピンチで拡大・縮小できます" onClick={tz.reset}>{Math.round(tz.zoom * 100)}% ・ 元に戻す</button>}</div>
     <div className="day-nav">
@@ -703,6 +705,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
     <div className="tl-scroll" ref={tz.ref} title="ピンチで時間軸を拡大・縮小">
     <div className={`timeline ${caps?.create ? 'creatable' : ''} ${H < 40 ? 'tight' : ''}`} style={{ height: (hours.length - 1) * H }} {...cal.colProps(0)}>
       {hours.map((h) => <div className="hour" key={h} style={{ height: h === hours[hours.length - 1] ? 0 : H }}><span>{h}:00</span></div>)}
+      <div className="offhours" style={{ top: 0, height: px(WORK_START) }} aria-hidden="true" /><div className="offhours" style={{ top: px(WORK_END), height: px(DAY_END) - px(WORK_END) }} aria-hidden="true" />
       {blocks.map((b) => (
         <div key={b.key} className={`tblock ${b.kind} ${b.end - b.start < 45 ? 'short' : ''} ${px(b.end) - px(b.start) < 24 ? 'tiny' : ''}`} style={{ top: px(b.start) + 1, height: Math.max(px(b.end) - px(b.start) - 2, 15) }} title={`${b.title} ${hm(b.start)} – ${hm(b.end)}`}>
           <b>{b.title}</b><small>{hm(b.start)} – {hm(b.end)}</small>
@@ -967,7 +970,8 @@ function ClassroomDemo({ refresh }: { refresh: () => Promise<void> }) {
 
 /* ---------------- Calendar ---------------- */
 function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: EditCaps; onEdit: (e: EventEdit) => void; onMove: MoveFn }) {
-  const { DAY_START, DAY_END, PROTECTED, hasBreak } = hoursOf(plan);
+  const { DAY_START: WORK_START, DAY_END: WORK_END, PROTECTED, hasBreak } = hoursOf(plan);
+  const DAY_START = 0, DAY_END = 24 * 60; // whole day; outside working hours is shaded
   const today = new Date();
   // ‹ › moves by a week: last week to two weeks ahead (the span YOHALIO keeps from Google Calendar).
   const [wk, setWk] = useState(0);
@@ -980,6 +984,7 @@ function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: 
   const cal = useCalDrag({ days, dayStart: DAY_START, dayEnd: DAY_END, pxPerHour: H, canCreate: !!caps?.create, canPatch: !!caps?.patch,
     onCreate: (s, e) => onEdit({ mode: 'new', startAt: s, endAt: e }), onOpen: (id) => onEdit({ mode: 'edit', eventId: id }), onChange: onMove });
   const nowM = today.getHours() * 60 + today.getMinutes();
+  useEffect(() => { const el = tz.ref.current; if (el && el.scrollHeight > el.clientHeight + 4) el.scrollTop = Math.max(0, px(WORK_START) - 30); }, [tz.hourPx > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   return (<>
     <div className="head"><div><h1 className="title">Calendar</h1><div className="day-nav">
       <button className="btn sm ghost" aria-label="前の週" title="前の週" disabled={wk <= -1} onClick={() => setWk((w) => w - 1)}>‹</button>
@@ -996,6 +1001,7 @@ function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: 
         const di = days.indexOf(d);
         return (<div className={`col ${caps?.create ? 'creatable' : ''}`} key={d.toDateString()} {...cal.colProps(di)}>
           {hours.map((h) => <div className="slot" key={h} />)}
+          <div className="offhours" style={{ top: 0, height: px(WORK_START) }} aria-hidden="true" /><div className="offhours" style={{ top: px(WORK_END), height: px(DAY_END) - px(WORK_END) }} aria-hidden="true" />
           {hasBreak && <div className="tblock protected" style={{ top: px(PROTECTED.start) + 2, height: px(PROTECTED.end) - px(PROTECTED.start) - 4 }}><b>{PROTECTED.title}</b></div>}
           
           {eventsOn(plan, d).filter((e) => e.end > DAY_START && e.start < DAY_END && !cal.hidden(e.eventId)).map((e) => { const s = Math.max(e.start, DAY_START), en = Math.min(e.end, DAY_END); return (
