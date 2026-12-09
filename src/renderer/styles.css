@@ -307,12 +307,12 @@ html.notch-root, html.notch-root body, html.notch-root #root { background: trans
 .yo.edge-top .yo-mark, .yo.edge-bottom .yo-mark { width: 160px; height: 44px; }
 .yo .yo-mark, .yo .yo-mark * { pointer-events: none; }
 .yo .yo-mark .yo-blob path { pointer-events: auto; } /* only the black shape takes the pointer */
-.yo-mark:focus-visible .yo-blob { outline: 2px solid #3B82F6; outline-offset: 2px; }
+.yo-mark:focus-visible .yo-blob path { stroke: #3B82F6; stroke-width: 2; }
 .yo-tile { position: relative; display: block; width: 100%; height: 100%; }
 .yo-blob { position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 2px 6px rgba(0,0,0,.18)); }
-.yo-blob path { fill: var(--fg); transition: d .55s cubic-bezier(.3,1.8,.45,1); }
+.yo-blob path { fill: #111; transition: d .55s cubic-bezier(.3,1.8,.45,1); }
 .yo.rest .yo-blob path { transition: d .35s cubic-bezier(.4,0,.2,1); }
-.yo-o { position: absolute; width: 18px; height: 18px; background: var(--bg); -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat;
+.yo-o { position: absolute; width: 18px; height: 18px; background: #fff; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat;
   opacity: 0; transform: scale(.4); transition: opacity .2s, transform .45s cubic-bezier(.3,1.8,.45,1); } /* image set inline: resolves against the page, not the built CSS */
 .yo.shown .yo-o { opacity: 1; transform: none; transition-delay: .08s; }
 .yo.edge-right .yo-o { right: 8px; top: 71px; } .yo.edge-left .yo-o { left: 8px; top: 71px; }
