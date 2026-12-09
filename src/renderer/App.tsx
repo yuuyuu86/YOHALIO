@@ -541,11 +541,11 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
       <div className={`now-card ${focus.status === 'in_progress' ? 'running' : ''}`} aria-label="今やること">
         <div className="nc-label">{focus.status === 'in_progress' ? '作業中' : '次にやること'}{slotOf(focus.id) && <span> ・ {slotOf(focus.id)}</span>}</div>
         <div className="nc-title">{focus.title}</div>
-        <div className="nc-meta"><ProviderTile p={providerOf(focusParent ?? focus)} />{focusParent ? `「${focusParent.title}」のサブタスク` : sourceLabel(focus)}{dueInfo(focus) && <> ・ <span className={`due ${dueInfo(focus)!.tone}`}>{dueInfo(focus)!.text}</span></>}</div>
+        <div className="nc-meta">{providerOf(focusParent ?? focus) !== 'manual' && <ProviderTile p={providerOf(focusParent ?? focus)} />}{focusParent ? `「${focusParent.title}」のサブタスク` : sourceLabel(focus)}{dueInfo(focus) && <> ・ <span className={`due ${dueInfo(focus)!.tone}`}>{dueInfo(focus)!.text}</span></>}</div>
         <div className="nc-actions">
           {focus.status !== 'in_progress' && <button className="btn primary" onClick={() => start(focus)}><Icon name="play" size={14} />開始</button>}
           <button className={`btn ${focus.status === 'in_progress' ? 'primary' : ''}`} onClick={() => completeAnimated(focus)}><Icon name="check" size={14} />完了</button>
-          <button className="btn ghost" onClick={() => a.edit(focus)}>詳細</button>
+          <button className="btn" onClick={() => a.edit(focus)}>詳細</button>
         </div>
       </div>
     ) : (
@@ -597,7 +597,7 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
               <div className="t">{t.title}</div>
               <div className="s"><span className="src">{sourceLabel(t)}</span>{t.status === 'in_progress' ? <span className="chip info"><span className="bullet" />作業中</span> : kidRun ? <span className="chip info"><span className="bullet" />作業中: {kidRun.title.slice(0, 24)}</span> : null}{dueInfo(t) && <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span>}</div>
             </div>
-            <ProviderTile p={providerOf(t)} />
+            {providerOf(t) !== 'manual' && <ProviderTile p={providerOf(t)} />}
             {nxt && nxt.status !== 'in_progress' && <button className="btn primary sm hover-act" title={nxt.id === t.id ? '' : `次のサブタスク「${nxt.title}」を開始`} onClick={() => start(nxt)}><Icon name="play" size={13} />開始</button>}
             <Menu label={`${t.title} のメニュー`} items={[{ label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
           </div>
@@ -704,11 +704,11 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
     <div className={`timeline ${caps?.create ? 'creatable' : ''} ${H < 40 ? 'tight' : ''}`} style={{ height: (hours.length - 1) * H }} {...cal.colProps(0)}>
       {hours.map((h) => <div className="hour" key={h} style={{ height: h === hours[hours.length - 1] ? 0 : H }}><span>{h}:00</span></div>)}
       {blocks.map((b) => (
-        <div key={b.key} className={`tblock ${b.kind} ${b.end - b.start < 45 ? 'short' : ''}`} style={{ top: px(b.start) + 1, height: Math.max(px(b.end) - px(b.start) - 2, 20) }}>
+        <div key={b.key} className={`tblock ${b.kind} ${b.end - b.start < 45 ? 'short' : ''} ${px(b.end) - px(b.start) < 24 ? 'tiny' : ''}`} style={{ top: px(b.start) + 1, height: Math.max(px(b.end) - px(b.start) - 2, 15) }} title={`${b.title} ${hm(b.start)} – ${hm(b.end)}`}>
           <b>{b.title}</b><small>{hm(b.start)} – {hm(b.end)}</small>
         </div>))}
       {evs.map((e) => { const s = Math.max(e.start, DAY_START), en = Math.min(e.end, DAY_END); return (
-        <div key={e.eventId} className={`tblock fixed ${en - s < 45 ? 'short' : ''} ${caps?.patch ? 'editable' : ''}`} style={{ top: px(s) + 1, height: Math.max(px(en) - px(s) - 2, 20) }} {...cal.eventProps(e, 0)}>
+        <div key={e.eventId} className={`tblock fixed ${en - s < 45 ? 'short' : ''} ${px(en) - px(s) < 24 ? 'tiny' : ''} ${caps?.patch ? 'editable' : ''}`} style={{ top: px(s) + 1, height: Math.max(px(en) - px(s) - 2, 15) }} title={`${e.title} ${hm(s)} – ${hm(en)}`} {...cal.eventProps(e, 0)}>
           <b>{e.title}</b><small>{hm(s)} – {hm(en)}</small>{caps?.patch && <i {...cal.resizeProps(e, 0)} />}
         </div>); })}
       <Ghost cal={cal} day={0} px={px} gap={1} />

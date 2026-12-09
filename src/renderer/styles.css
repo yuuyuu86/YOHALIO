@@ -478,7 +478,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .later-row { gap: 10px; }
 .later-row .tile.provider { width: 28px; height: 28px; border-radius: 7px; }
 .later-row .tile.provider svg { width: 15px; height: 15px; }
-.tl-scroll .now-line span { left: -44px; padding: 0 1px; font-size: 10.5px; }
+.tl-scroll .now-line span { left: auto; right: 2px; top: -15px; padding: 0 3px; font-size: 10.5px; border-radius: 3px; } /* inside the scroller, a label left of the axis was clipped */
 .day-nav { display: flex; align-items: center; gap: 4px; margin: -4px 0 8px; }
 .day-nav .subtitle { margin: 0; min-width: 0; }
 .day-nav em { font-style: normal; color: var(--text-3, #6B7280); }
@@ -512,3 +512,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .today-row:hover .menu-wrap, .today-row:focus-within .menu-wrap { opacity: 1; }
 .today-row .s:empty { display: none; }
 .due.warn { color: var(--text); font-weight: 600; }
+
+.tblock.tiny { padding: 0 8px; line-height: 1.2; font-size: 10px; align-items: center; }
+.tblock.tiny b { font-size: 10px; }
+.tblock.tiny small { display: none; }
