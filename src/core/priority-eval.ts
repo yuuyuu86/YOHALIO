@@ -17,7 +17,7 @@ export interface Metrics {
   perCat: Record<string, { total: number; correct: number }>;
   /** dev = cases the rules and prompt were written against; holdout = added later, never used to tune. */
   perSet: Record<string, { total: number; correct: number; severe: number }>;
-  misses: { id: string; cat: string; title: string; expected: Level; got: Level; reason: string; note?: string }[];
+  misses: { id: string; set: string; cat: string; title: string; expected: Level; got: Level; reason: string; note?: string }[];
   missing: string[]; // cases the judge gave no answer for
 }
 
@@ -51,7 +51,7 @@ export function score(judge: string, cases: EvalCase[], preds: Prediction[]): Me
     confusion[c.expected][p.level]++;
     if (p.level === c.expected) { correct++; pc.correct++; ps.correct++; continue; }
     if ((c.expected === '高' && p.level === '低') || (c.expected === '低' && p.level === '高')) { severe++; ps.severe++; }
-    misses.push({ id: c.id, cat: c.cat, title: c.title, expected: c.expected, got: p.level, reason: p.reason, note: c.note });
+    misses.push({ id: c.id, set: c.set ?? 'dev', cat: c.cat, title: c.title, expected: c.expected, got: p.level, reason: p.reason, note: c.note });
   }
   const perLevel = Object.fromEntries(LEVELS.map((l) => {
     const tp = confusion[l][l]; const predicted = LEVELS.reduce((s, e) => s + confusion[e][l], 0); const actual = LEVELS.reduce((s, g) => s + confusion[l][g], 0);
@@ -75,7 +75,7 @@ export function report(ms: Metrics[]): string {
     for (const [k, v] of Object.entries(m.perCat)) out.push(`| ${k} | ${v.correct}/${v.total} |`);
     if (m.misses.length) {
       out.push('', '外れた件', '', '| id | タイトル | 正解 | 判定 | 判定の理由 | 正解の理由 |', '|---|---|---|---|---|---|');
-      for (const x of m.misses) out.push(`| ${x.id}${x.id.startsWith('h') ? '(未見)' : ''} | ${x.title} | ${x.expected} | ${x.got} | ${x.reason} | ${x.note ?? ''} |`);
+      for (const x of m.misses) out.push(`| ${x.id}${x.set === 'holdout' ? '(未見)' : ''} | ${x.title} | ${x.expected} | ${x.got} | ${x.reason} | ${x.note ?? ''} |`);
     }
   }
   return out.join('\n') + '\n';

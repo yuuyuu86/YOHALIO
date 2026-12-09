@@ -9,9 +9,13 @@ export interface PriInput {
 }
 export interface PriResult { score: number; level: '高' | '中' | '低'; reasons: string[] }
 
-const URGENT = /至急|大至急|急ぎで|お急ぎ|今日中|本日中|すぐに|ASAP|urgent/i;
-const RELAXED = /急ぎません|急ぎではない|大至急ではない|至急ではない|いつでも|時間があれば|余裕があれば|お手すきの|任意/;
-const FYI = /FYI|共有まで|参考まで|ご参考|共有します$/im;
+/** Negated urgency (「至急ではない」) is taken out before looking for urgency, and counts as mildly relaxed. */
+const NEGATED = /(大至急|至急|急ぎ)では(ない|ありません|なく)|not urgent/gi;
+const URGENT = /至急|急ぎで|お急ぎ|なるはや|今すぐ|すぐに|今日中|本日中|今日の.{0,12}(前|まで)|ASAP|urgent|blocking|need (it|this) today/i;
+const RELAXED = /急ぎません|いつでも|時間があれば|余裕があれば|お手すき|手が空いたとき|気が向いたら|任意|締め切りは特にない|no rush|whenever/i;
+/** Something is broken or someone is hurt: urgent even without the words. */
+const IMPACT = /障害|エラーが出|止ま(る|ります)|停止|できない状態|購入できない|ログインできない|真っ白|二重(に)?請求|charged twice|怒って|クレーム|漏え?い|outage|is down/i;
+const FYI = /FYI|共有まで|参考まで|ご参考|参考情報|返信不要|no action needed|共有します$/im;
 const DAY = 86_400_000;
 
 export const levelOf = (p: number): PriResult['level'] => (p >= 70 ? '高' : p <= 30 ? '低' : '中');
@@ -32,15 +36,19 @@ export function autoPriority(t: PriInput, now = Date.now()): PriResult {
     const days = Math.floor((due - today0.getTime()) / DAY); // 0 = today, 1 = tomorrow
     if (due < now) add(35, '期限を過ぎている');
     else if (days <= 0) add(30, '今日が期限');
+    else if (days === 1 && new Date(due).getHours() < 12) add(25, '明日の午前が期限'); // has to be done today
     else if (days === 1) add(15, '明日が期限');
     else if (days <= 3) add(10, '3日以内に期限');
-    else if (days >= 14) add(-10, '期限まで2週間以上');
+    else if (days >= 14) add(-25, '期限まで2週間以上');
   }
-  const text = `${t.title}\n${t.source_text ?? ''}`;
-  // 「急ぎではない」 contains 「急ぎで」: the relaxed wording is checked first.
-  if (RELAXED.test(text)) add(-25, '急ぎではないと書かれている');
-  else if (URGENT.test(text)) add(20, '急ぎと書かれている');
-  else if (FYI.test(text)) add(-25, '共有・参考のための連絡');
+  const raw = `${t.title}\n${t.source_text ?? ''}`;
+  const negated = NEGATED.test(raw); NEGATED.lastIndex = 0;
+  const text = raw.replace(NEGATED, '');
+  if (IMPACT.test(text)) add(30, '障害や大きな影響がある');
+  if (URGENT.test(text)) add(20, '急ぎと書かれている');
+  if (RELAXED.test(text)) add(-25, '急がなくてよいと書かれている');
+  else if (negated) add(-10, '大至急ではないと書かれている');
+  if (!URGENT.test(text) && FYI.test(text)) add(-25, '共有・参考のための連絡');
   if (t.status === 'in_progress') add(5, '作業中');
   score = Math.max(5, Math.min(95, score));
   return { score, level: levelOf(score), reasons: reasons.length ? reasons : ['特に急ぐ理由はない'] };
@@ -64,6 +72,8 @@ export function aiPriorityPrompt(items: AiPriItem[], now: number): string {
     '- 低: 期限が2週間以上先、「急ぎません」「お手すきで」「任意」、FYI・共有・参考のための連絡、自分のための任意の作業。',
     '- 中: それ以外。期限が明日の昼以降〜2週間以内、手がかりがないもの。',
     '- 「大至急ではない」「急ぎではない」は急ぎではありません。期限切れでも「急ぎません」とあれば中。',
+    '- 仕事や学業でない、自分のための軽い用事(買い物・食事・運動・趣味・家事・動画や音声を見聞きする等)は重く見ない。今日が期限でも中、期限がなければ低。',
+    '- 英語の文も同じ基準で判断する(no rush = 急がない、blocking = 他の人が止まっている)。',
     '- 迷ったら中。理由は日本語20字以内で、判断の決め手を書く。',
     '',
     `現在時刻: ${nowS}`,
