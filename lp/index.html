@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YOHALIO — 管理を減らし、人生に余白を。</title>
-<meta name="description" content="メール・Slack・Classroomの依頼を拾って、今日やることをカレンダーの空き時間に置いておくMacアプリ。">
+<meta name="description" content="メール・Slack・Classroom に届いた依頼をまとめて、今日やることをカレンダーの空き時間に入れる Mac アプリ。">
 <link rel="icon" href="img/symbol-black.svg">
 <style>
   :root { --bg: #FFFFFF; --fg: #111111; --mut: #737373; --line: #E5E5E5; --soft: #F6F6F6; --max: 1080px; }
@@ -112,15 +112,11 @@
   .edge:hover .o, .edge:focus-within .o { transform: none; }
   .edge:hover .line, .edge:focus-within .line { opacity: 1; }
 
-  /* reveal on scroll */
-  /* Content is visible by default; only when the script runs does it fade in as it scrolls into view. */
-  .anim .rv:not(.in) { opacity: 0; transform: translateY(16px); }
-  .rv { transition: opacity .4s ease, transform .4s ease; }
+  /* the one entrance: the O in the hero */
   .draw path { fill: var(--fg); }
   .draw { animation: o-in .9s cubic-bezier(.2,.7,.2,1) both; }
   @keyframes o-in { from { opacity: 0; transform: rotate(-40deg) scale(.92); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) {
-    .rv { opacity: 1; transform: none; transition: none; }
     .note { transition: none; }
     .draw { animation: none; }
     .edge .o, .edge .line { transition: none; }
@@ -150,87 +146,81 @@
     <svg class="mark draw" viewBox="0 0 96.87 100" role="img" aria-label="YOHALIO"><path id="o-path" d=""/></svg>
     <h1><span class="nw">管理を減らし、</span><span class="nw">人生に余白を。</span></h1>
     <div class="en">Less management. More life.</div>
-    <p class="lead">メール・Slack・Classroom の依頼を拾って、<br class="pc">今日やることをカレンダーの空き時間に置いておく Mac アプリ。</p>
-    <div class="ctas"><a class="btn primary" href="https://github.com/yuuyuu86/YOHALIO/releases">Mac 版をダウンロード</a><a class="btn" href="https://github.com/yuuyuu86/YOHALIO">GitHub で見る →</a></div>
-    <figure class="shot rv" style="margin-bottom:0"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p class="lead">メール・Slack・Classroom に届いた依頼をまとめて、<br class="pc">今日やることをカレンダーの空き時間に入れる Mac アプリ。</p>
+    <div class="ctas"><a class="btn primary" href="https://github.com/yuuyuu86/YOHALIO/releases">Mac 版をダウンロード</a><a class="btn" href="https://github.com/yuuyuu86/YOHALIO">GitHub で見る</a></div>
+    <figure class="shot" style="margin-bottom:0"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
       <picture><source srcset="img/01_today_dark.png" media="(prefers-color-scheme: dark)"><img src="img/01_today.png" alt="YOHALIO の Today 画面。上に今やること、下に今日の流れ、右にカレンダー" width="1600" height="1000" loading="eager"></picture></figure>
   </div></section>
 
   <section class="problem"><div class="wrap">
-    <h2 class="rv">頼まれごとは、あちこちに散らばっている。</h2>
+    <h2>頼まれごとは、あちこちに散らばっている。</h2>
     <div class="notes" id="notes" aria-label="散らばった依頼の例">
       <div class="note"><small>メール</small><b>金曜までに議事録をまとめてください</b></div>
-      <div class="note"><small>Slack ・ #project</small><b>@you 見積もり、明日中にもらえますか?</b></div>
-      <div class="note"><small>Classroom</small><b>レポート課題 ・ 12/12 23:59 締切</b></div>
+      <div class="note"><small>Slack の #project</small><b>@you 見積もり、明日中にもらえますか?</b></div>
+      <div class="note"><small>Classroom</small><b>レポート課題 12/12 23:59 締切</b></div>
     </div>
-    <p class="after rv">どれを、いつやるか。考えるだけで、1日が少しずつ削られていく。</p>
+    <p class="after">どれをいつやるかを考えるだけでも、時間がかかります。</p>
   </div></section>
 
   <section id="how" style="padding-top:0"><div class="wrap">
-    <h2 class="rv">拾う、仕分ける、置く。</h2>
-    <p class="lead rv">YOHALIO がするのは、この3つだけです。</p>
-    <div class="step rv"><div><div class="no">01</div><h3>自分宛ての依頼だけを拾う</h3><p>Gmail・Slack・Classroom から、あなたに頼まれていることだけを取り込みます。お礼や雑談、全員宛ての連絡はタスクにしません。</p></div>
-      <div class="pic"><img src="img/04_calendar.png" alt="週のカレンダー" loading="lazy" width="1600" height="1000"></div></div>
-    <div class="step rv"><div><div class="no">02</div><h3>1件ずつ、スワイプで仕分ける</h3><p>右へ送ればタスクに、左なら入れない。迷うものは「あとで」。キーボードの ← → でも仕分けられます。</p></div>
+    <h2>集める、仕分ける、カレンダーに入れる。</h2>
+    <p class="lead">YOHALIO の使い方は、この3つの手順です。</p>
+    <div class="step"><div><div class="no">01</div><h3>自分宛ての依頼を Inbox に集める</h3><p>Gmail・Slack・Classroom から、あなたに頼まれていることを Inbox に取り込みます。お礼や雑談のような、依頼ではないメッセージはタスクにしません。</p></div>
+      <div class="pic"><img src="img/02_inbox.png" alt="取り込んだ依頼が並ぶ Inbox の画面" loading="lazy" width="1600" height="1000"></div></div>
+    <div class="step"><div><div class="no">02</div><h3>1件ずつ、スワイプで仕分ける</h3><p>カードを右へ動かすとタスクに追加し、左へ動かすと入れません。迷うものは「あとで」に残せます。キーボードの ← → でも仕分けられます。</p></div>
       <div class="pic"><img src="img/02b_inbox_triage.png" alt="依頼を1件ずつ仕分ける画面" loading="lazy" width="1200" height="1180"></div></div>
-    <div class="step rv"><div><div class="no">03</div><h3>「今日やる」を選べば、空き時間に入る</h3><p>Google カレンダーの予定を避けて、作業時間の中の空いているところに置きます。「12/10 14:00から」と書いてあれば、その時間に。</p></div>
+    <div class="step"><div><div class="no">03</div><h3>「今日やる」を選ぶと、空き時間に入る</h3><p>Google カレンダーの予定を避けて、作業時間の中の空いている時間に入れます。依頼に「12/10 14:00から」のように日時が書いてあれば、その時間に入れます。</p></div>
       <div class="pic"><img src="img/01_today.png" alt="今日の流れとカレンダー" loading="lazy" width="1600" height="1000"></div></div>
   </div></section>
 
   <section style="padding-top:40px"><div class="wrap">
-    <h2 class="rv">あとは、任せておける。</h2>
+    <h2>ほかの機能</h2>
     <ul class="feat">
-      <li class="rv"><b>下調べ</b><span>招待メールや依頼から、期限までにやることをサブタスクに分けます。元のメール、予定の重なり、関連するメールを確かめてから。</span></li>
-      <li class="rv"><b>日付を読む</b><span>「金曜までに」「明日14時から16時まで」を読み取り、期限や予定にします。書かれていない時刻は決めつけません。</span></li>
-      <li class="rv"><b>画面の端の O</b><span>ほかのアプリで作業していても、次にやることが1行で見えます。いまこの画面の右端にもあります。</span></li>
+      <li><b>下調べ</b><span>招待メールや依頼をもとに、期限までにやることをサブタスクに分けます。元のメール、予定の重なり、関連するメールを確認してから分けます。</span></li>
+      <li><b>日付を読む</b><span>「金曜までに」「明日14時から16時まで」を読み取り、期限や予定にします。書かれていない時刻は決めつけません。</span></li>
+      <li><b>画面の端の O</b><span>ほかのアプリで作業していても、次にやることが画面の端に1行で出ます。このページの右端にも同じものを置いています。</span></li>
     </ul>
   </div></section>
 
   <section class="trust" id="trust"><div class="wrap">
-    <h2 class="rv">勝手に送らない。勝手に消さない。</h2>
-    <p class="lead rv">YOHALIO は読むだけ。あなたの名前で何かを送ることはありません。</p>
+    <h2>送らない。ほかの予定に触れない。</h2>
+    <p class="lead">YOHALIO がカレンダーに書き込むのは、自分で入れた作業の予定だけです。あなたの名前でメールやメッセージを送ることはありません。</p>
     <ul>
-      <li class="rv"><b>送信・提出・投稿はできない設計</b><span>メールの送信、課題の提出、Slack への投稿やリアクションは、機能として持っていません。</span></li>
-      <li class="rv"><b>カレンダーに書くのは、自分の作業だけ</b><span>YOHALIO が置いた作業の予定だけを作り、動かし、消します。ほかの予定には触れません。</span></li>
-      <li class="rv"><b>キーは Mac の中に暗号化して保存</b><span>連携に使うキーは、この Mac の中だけに暗号化して置きます。</span></li>
-      <li class="rv"><b>コードは公開</b><span>オープンソース(MIT ライセンス)。何をしているかを誰でも確かめられます。</span></li>
+      <li><b>送信・提出・投稿はできない設計</b><span>メールの送信、課題の提出、Slack への投稿やリアクションは、機能として持っていません。</span></li>
+      <li><b>カレンダーで扱うのは、YOHALIO が入れた予定だけ</b><span>作業の予定を作る・動かす・消すのは、YOHALIO が入れたものだけです。ほかの予定は変えません。</span></li>
+      <li><b>キーは Mac の中に暗号化して保存</b><span>連携に使うキーは、暗号化してこの Mac の中だけに保存します。</span></li>
+      <li><b>コードは公開</b><span>オープンソース(MIT ライセンス)なので、何をしているかを誰でも確認できます。</span></li>
     </ul>
   </div></section>
 
   <section><div class="wrap">
-    <h2 class="rv">ある1日。</h2>
+    <h2>1日の使い方</h2>
     <div class="day">
-      <div class="rv"><small>朝</small><b>Inbox を仕分ける</b><span>届いた依頼を数分で、入れる・入れないに分ける。</span></div>
-      <div class="rv"><small>昼</small><b>O を見て、次を始める</b><span>画面の端に次の作業が出ている。開始して、終わったら完了。</span></div>
-      <div class="rv"><small>夕方</small><b>残りは明日へ</b><span>入りきらなかったものは、明日の「今日やる」に。</span></div>
+      <div><small>朝</small><b>Inbox を仕分ける</b><span>届いた依頼を、タスクに入れるかどうか仕分けます。</span></div>
+      <div><small>昼</small><b>次の作業を始める</b><span>画面の端の O に次の作業が出ています。開始して、終わったら完了にします。</span></div>
+      <div><small>夕方</small><b>残りは明日に回す</b><span>今日入りきらなかったものは、明日の「今日やる」に入れ直せます。</span></div>
     </div>
   </div></section>
 
   <section class="final"><div class="wrap">
-    <img class="mark on-light rv" src="img/symbol-black.svg" alt="" width="92" height="95"><img class="mark on-dark rv" src="img/symbol-white.svg" alt="" width="92" height="95">
-    <h2 class="rv">今日やることは、もう決まっている。</h2>
-    <div class="ctas rv"><a class="btn primary" href="https://github.com/yuuyuu86/YOHALIO/releases">Mac 版をダウンロード</a></div>
-    <p class="note-s rv">macOS 用。Google・Slack との連携は使いたいものだけ。</p>
+    <img class="mark on-light" src="img/symbol-black.svg" alt="" width="92" height="95"><img class="mark on-dark" src="img/symbol-white.svg" alt="" width="92" height="95">
+    <h2>今日やることを、迷わず始める。</h2>
+    <div class="ctas"><a class="btn primary" href="https://github.com/yuuyuu86/YOHALIO/releases">Mac 版をダウンロード</a></div>
+    <p class="note-s">macOS 用。Google・Slack との連携は、使うものだけオンにできます。</p>
   </div></section>
 </main>
 
-<footer><div class="wrap"><span>© YOHALIO</span><span><a href="https://github.com/yuuyuu86/YOHALIO">GitHub</a> ・ コードは MIT ライセンス(ブランド素材は対象外)</span></div></footer>
+<footer><div class="wrap"><span>© YOHALIO</span><span><a href="https://github.com/yuuyuu86/YOHALIO">GitHub</a>　コードは MIT ライセンスです。ブランド素材はライセンスの対象外です。</span></div></footer>
 
-<div class="edge" tabindex="0" aria-label="YOHALIO の端の O(例)"><div class="o"><span></span></div><div class="line">次 11:45 ・ 見積もりを作る</div></div>
+<div class="edge" tabindex="0" aria-label="YOHALIO の端の O(例)"><div class="o"><span></span></div><div class="line">次 11:45 見積もりを作る</div></div>
 
 <script>
-  // The O in the hero: the brand symbol's own outline, drawn once then filled.
+  // The O in the hero uses the brand symbol's own outline.
   fetch('img/symbol-black.svg').then((r) => r.text()).then((t) => {
     const d = /\sd="([^"]+)"/.exec(t); if (d) document.getElementById('o-path').setAttribute('d', d[1]);
   });
   const hdr = document.querySelector('header');
   addEventListener('scroll', () => hdr.classList.toggle('scrolled', scrollY > 8), { passive: true });
-  document.documentElement.classList.add('anim');
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
-  document.querySelectorAll('.rv').forEach((el) => io.observe(el));
-  // Never leave anything hidden: anything still waiting after a moment is shown.
-  setTimeout(() => document.querySelectorAll('.rv:not(.in)').forEach((el) => { if (el.getBoundingClientRect().top < innerHeight) el.classList.add('in'); }), 1200);
-  addEventListener('scroll', () => document.querySelectorAll('.rv:not(.in)').forEach((el) => { if (el.getBoundingClientRect().top < innerHeight * 0.95) el.classList.add('in'); }), { passive: true });
   const notes = document.getElementById('notes');
   new IntersectionObserver((es) => es.forEach((e) => notes.classList.toggle('tidy', e.intersectionRatio > 0.6)), { threshold: [0, 0.6, 1] }).observe(notes);
 </script>
