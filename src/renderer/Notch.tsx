@@ -105,8 +105,12 @@ export function Notch() {
           drag.current = { last: vertical ? e.screenY : e.screenX, x0: e.screenX, y0: e.screenY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
         onPointerMove={(e) => {
           const g = drag.current; if (!g) return;
+          // Only while the button is held: a lost pointerup must never leave the O following the cursor.
+          if (!(e.buttons & 1)) { drag.current = null; document.documentElement.classList.remove('yo-dragging'); if (g.moved) void api().notchMoveEnd(); return; }
           if (!g.moved) { if (Math.hypot(e.screenX - g.x0, e.screenY - g.y0) < 5) return; g.moved = true; document.documentElement.classList.add('yo-dragging'); }
           const cur = vertical ? e.screenY : e.screenX; const d = cur - g.last; if (Math.abs(d) >= 1) { g.last = cur; void api().notchMoveBy({ delta: d }); } }}
+        onPointerCancel={() => { drag.current = null; document.documentElement.classList.remove('yo-dragging'); }}
+        onLostPointerCapture={() => { if (drag.current && !drag.current.moved) drag.current = null; }}
         onPointerUp={(e) => {
           const g = drag.current; drag.current = null; if (!g?.moved) return;
           document.documentElement.classList.remove('yo-dragging'); dragged.current = true; setTimeout(() => { dragged.current = false; }, 0);
