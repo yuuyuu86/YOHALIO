@@ -20,12 +20,12 @@ const err = (code: string, message: string, retryable = false): Result<never> =>
 
 export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; source_url: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null; scheduled_at: number | null; scheduled_end: number | null; plan_on: string | null;
   /** Filled in by the service: the automatic priority and why (used when `priority` is not set by hand). */
-  auto_priority: number; priority_reasons: string[] }
+  auto_priority: number; priority_reasons: string[]; ai_priority: number | null; ai_reason: string | null }
 /** Adds the automatic priority to a row read from the database. */
 const withAuto = (t: TaskRow, now: number): TaskRow => { const a = autoPriority(t, now); return { ...t, auto_priority: a.score, priority_reasons: a.reasons }; };
 /** The priority used for ordering and planning: the user's if set, else the automatic one. */
-export const effectivePriority = (t: Pick<TaskRow, 'priority' | 'auto_priority'>) => t.priority ?? t.auto_priority ?? 50;
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,
+export const effectivePriority = (t: Pick<TaskRow, 'priority' | 'auto_priority' | 'ai_priority'>) => t.priority ?? t.ai_priority ?? t.auto_priority ?? 50;
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
   (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider,
@@ -256,6 +256,12 @@ export class Service {
     return ok(this.getTask(taskId)!);
   }
 
+  /** Store priorities judged by AI. They count for the day they were judged only (deadlines move on), and never override a priority set by hand. */
+  setAiPriorities(vs: { id: string; score: number; reason: string }[]) {
+    const st = this.db.prepare('UPDATE tasks SET ai_priority=?, ai_reason=?, ai_on=? WHERE id=? AND deleted_at IS NULL');
+    const day = localDay(); for (const v of vs) st.run(v.score, v.reason, day, v.id);
+    if (vs.length) this.audit('ai_priority', 'tasks', 'ok', String(vs.length));
+  }
   /** Nest a task under another (one level only) or take it out (parentId null). Undoable. */
   setParent(taskId: string, expectedVersion: number, parentId: string | null): Result<TaskRow> {
     const cur = this.getTask(taskId);

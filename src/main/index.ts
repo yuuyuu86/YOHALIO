@@ -10,6 +10,7 @@ import { validateGasUrl, validateApiKey } from '../core/credentials';
 import { z } from 'zod';
 import { openDb, localDay } from '../core/db';
 import { Service, effectivePriority } from '../core/service';
+import { aiPriorityPrompt, parseAiPriority, dueMs, LEVEL_SCORE } from '../core/priority';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
 import { ClassroomSync, type CwItem } from '../core/google';
@@ -77,7 +78,7 @@ async function drainPrep() {
   }
   prepRunning = false;
 }
-const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject', 'setParent', 'setToday', 'prepTask', 'setTaskSchedule']);
+const PLAN_CHANGING = new Set(['accept', 'complete', 'createTask', 'updateTask', 'deleteTask', 'undo', 'startTask', 'decline', 'setSchedule', 'setTaskProject', 'setParent', 'aiPrioritize', 'setToday', 'prepTask', 'setTaskSchedule']);
 const text = z.string().trim().min(1).max(4000);
 const idS = z.string().min(1).max(64);
 
@@ -221,6 +222,30 @@ handle('openSource', z.object({ taskId: idS }), (a) => {
   if (!u || !/^https:\/\/([a-z0-9-]+\.)+slack\.com\/archives\/[A-Z0-9]+\/p\d+$/.test(u)) return { ok: false as const, error: { code: 'NOT_FOUND', message: '元のメッセージを開けません', retryable: false } };
   void shell.openExternal(u); return { ok: true as const, data: { opened: true as const } };
 });
+/** AI priority: open tasks without a hand-set priority, judged in batches by Codex. Rules stay in effect for any it does not answer. */
+let aiPriBusy = false;
+async function aiPrioritize(): Promise<{ judged: number; skipped: number }> {
+  if (!aiPrefs().codex) throw new IntegrationError('AI_OFF', '設定で「Codexを使う」をオンにしてください');
+  if (aiPriBusy) throw new IntegrationError('BUSY', '判定中です');
+  aiPriBusy = true;
+  try {
+    const open = svc.listTasks().filter((t) => t.priority === null && (t.commitment === 'accepted' || t.commitment === 'not_required') && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status)).slice(0, 80);
+    const FROM: Record<string, string> = { int_slack: 'Slack', int_gmail_gas: 'Gmail' };
+    const fmt = (ms: number | null) => { if (!ms) return null; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}(${'日月火水木金土'[d.getDay()]}) ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    let judged = 0;
+    for (let i = 0; i < open.length; i += 16) {
+      const b = open.slice(i, i + 16);
+      const items = b.map((t) => ({ id: t.id, title: t.title, source: t.source_text, due: fmt(dueMs(t)), status: t.status, from: t.created_by === 'classroom_sync' ? 'Google Classroom の課題' : t.provider ? FROM[t.provider] ?? null : null }));
+      let raw = '';
+      for (let k = 0; ; k++) { try { raw = await codexRun(aiPriorityPrompt(items, Date.now()), 300_000); break; } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || k > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } }
+      const vs = parseAiPriority(raw, b.map((t) => t.id)) ?? [];
+      svc.setAiPriorities(vs.map((v) => ({ id: v.id, score: LEVEL_SCORE[v.level], reason: v.reason }))); judged += vs.length;
+      notifyAll();
+    }
+    return { judged, skipped: open.length - judged };
+  } finally { aiPriBusy = false; }
+}
+handle('aiPrioritize', null, () => asResult(aiPrioritize));
 handle('slackSyncNow', null, async () => ({ ok: true as const, data: await syncSlackNow() }));
 
 function readGasCred(): GasCred | null {

@@ -20,7 +20,9 @@ export function openDb(path = ':memory:'): DatabaseSync {
   // v1.4: subtasks found by 「下調べ」 (parent_id), and the state/notes of that look-up.
   for (const [c, ty] of [['parent_id', 'TEXT'], ['prep_status', 'TEXT'], ['prep_note', 'TEXT'], ['sort_order', 'INTEGER'],
     // v1.6: dates read from the task (or set by the user): a set time on the calendar, a day to do it, and a day the user took it off 今日やる.
-    ['scheduled_at', 'INTEGER'], ['scheduled_end', 'INTEGER'], ['plan_on', 'TEXT'], ['today_skip', 'TEXT']]) {
+    ['scheduled_at', 'INTEGER'], ['scheduled_end', 'INTEGER'], ['plan_on', 'TEXT'], ['today_skip', 'TEXT'],
+    // v1.7: priority judged by AI (used when the user has not set one), and why.
+    ['ai_priority', 'INTEGER'], ['ai_reason', 'TEXT'], ['ai_on', 'TEXT']]) {
     if (!(db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).some((x) => x.name === c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} ${ty}`);
   }
   return db;

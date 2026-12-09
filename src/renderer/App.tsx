@@ -255,7 +255,7 @@ export function App() {
         <div className="screen" key={screen} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         {error && <div role="alert" className="err">{error}</div>}
         {screen === 'Today' && <Today inboxCount={candidates.length} go={go} tasks={active} plan={plan} runs={runs} jobs={jobs} a={taskActions} act={act} openRun={(k, id) => { setSelected({ kind: k, id }); go('AI Agents'); }} />}
-        {screen === 'Tasks' && <TasksScreen tasks={tasks} projects={projects} a={taskActions} />}
+        {screen === 'Tasks' && <TasksScreen tasks={tasks} projects={projects} a={taskActions} act={act} />}
         {screen === 'Inbox' && <Inbox inbox={inbox} candidates={candidates} act={act} />}
         {screen === 'Projects' && <Projects projects={projects} tasks={tasks} act={act} a={taskActions} refresh={refresh} />}
         {screen === 'Calendar' && <CalendarScreen plan={plan} caps={caps} onEdit={setEvEdit} onMove={moveEvent} />}
@@ -291,12 +291,12 @@ type Act = <T>(p: Promise<Result<T>>, okMsg?: string, undo?: boolean) => Promise
 type TaskActs = { complete: (t: TaskRow) => unknown; remove: (t: TaskRow) => unknown; edit: (t: TaskRow) => void; delegate: (t: TaskRow) => unknown; today: (t: TaskRow, on: boolean) => unknown; prep: (t: TaskRow) => unknown; priority: (t: TaskRow, p: number | null) => unknown; nest: (t: TaskRow, parent: TaskRow | null) => unknown; addSub: (parent: TaskRow, title: string) => unknown };
 /** Priority in three steps (stored 0–100; unset counts as 中). */
 const PRI = [{ v: 80, l: '高' }, { v: 50, l: '中' }, { v: 20, l: '低' }] as const;
-const priOf = (t: TaskRow) => t.priority ?? t.auto_priority ?? 50;
+const priOf = (t: TaskRow) => t.priority ?? t.ai_priority ?? t.auto_priority ?? 50;
 const priLabel = (p: number) => (p >= 70 ? '高' : p <= 30 ? '低' : '中');
 /** 高/低 mark; hover tells whether it was set by hand or why it was decided automatically. */
 function PriMark({ t }: { t: TaskRow }) {
   const l = priLabel(priOf(t)); if (l === '中') return null;
-  const why = t.priority != null ? '自分で設定' : `自動: ${(t.priority_reasons ?? []).join('、')}`;
+  const why = t.priority != null ? '自分で設定' : t.ai_priority != null ? `AI: ${t.ai_reason ?? ''}` : `自動: ${(t.priority_reasons ?? []).join('、')}`;
   return <span className={`pri ${l === '高' ? 'hi' : 'lo'} ${t.priority == null ? 'auto' : ''}`} title={`優先度 ${l}(${why})`}>{l}</span>;
 }
 const priItems = (t: TaskRow, a: TaskActs) => [...PRI.map((x) => ({ label: `優先度 ${x.l}${t.priority != null && priLabel(t.priority) === x.l ? '(今)' : ''}`, icon: 'flag', onClick: () => a.priority(t, x.v) })),
@@ -761,7 +761,9 @@ function Ghost({ cal, day, px, gap }: { cal: ReturnType<typeof useCalDrag>; day:
 }
 
 /* ---------------- Tasks (all tasks) ---------------- */
-function TasksScreen({ tasks, projects, a }: { tasks: TaskRow[]; projects: Project[]; a: TaskActs }) {
+function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: Project[]; a: TaskActs; act: Act }) {
+  const [judging, setJudging] = useState(false);
+  const aiJudge = async () => { setJudging(true); const r = await act(api().aiPrioritize()); setJudging(false); if (r.ok) void act(Promise.resolve(r), r.data.judged ? `AIが${r.data.judged}件の優先度を判定しました${r.data.skipped ? `(${r.data.skipped}件は判定できず、ルールのままです)` : ''}` : '判定するタスクがありません(自分で優先度を決めたものは判定しません)'); };
   const [view, setView] = useState<'open' | 'today' | 'later' | 'done'>('open');
   const [proj, setProj] = useState('');
   const [q, setQ] = useState('');
@@ -782,7 +784,8 @@ function TasksScreen({ tasks, projects, a }: { tasks: TaskRow[]; projects: Proje
   const open = top.filter((t) => t.status !== 'completed');
   const count = { open: open.length, today: open.filter(todayish).length, later: open.filter((t) => !todayish(t)).length, done: top.length - open.length };
   return (<>
-    <div className="head"><div><h1 className="title">Tasks</h1><div className="subtitle">すべてのタスクとサブタスク。「今日やる」を押したものだけが今日のカレンダーに入ります。</div></div></div>
+    <div className="head"><div><h1 className="title">Tasks</h1><div className="subtitle">すべてのタスクとサブタスク。「今日やる」を押したものだけが今日のカレンダーに入ります。</div></div>
+      <button className="btn" disabled={judging} onClick={() => void aiJudge()} title="期限・本文の内容から、AI(Codex)が高・中・低を決めます。自分で決めた優先度は変えません">{judging ? <><span className="spin" />AIが判定中…</> : <><Icon name="sparkle" size={14} />AIで優先度を判定</>}</button></div>
     <div className="tasks-filter">
       <div className="tabs" role="tablist">
         {([['open', 'すべて'], ['today', '今日やる'], ['later', 'あとでやる'], ['done', '完了']] as const).map(([k, l]) => <button key={k} role="tab" className="tab" aria-selected={view === k} onClick={() => setView(k)}>{l} {count[k]}</button>)}

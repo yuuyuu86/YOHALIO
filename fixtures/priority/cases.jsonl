@@ -1,0 +1,32 @@
+{"id":"d01","cat":"期限","title":"経費精算を出す","due":"-1d 18:00","expected":"高","note":"期限切れ"}
+{"id":"d02","cat":"期限","title":"週報を提出","due":"+0d 17:00","expected":"高","note":"今日の夕方"}
+{"id":"d03","cat":"期限","title":"見積もりを送る","due":"+1d 12:00","expected":"中","note":"明日の昼。今日やらなくても間に合う"}
+{"id":"d04","cat":"期限","title":"発表スライドを作る","due":"+1d 09:00","source":"明日朝イチの会議で使います","expected":"高","note":"明日の朝なので今日中に必要"}
+{"id":"d05","cat":"期限","title":"アンケートに回答","due":"+3d","expected":"中"}
+{"id":"d06","cat":"期限","title":"来月の企画書","due":"+20d","expected":"低","note":"十分に先"}
+{"id":"d07","cat":"期限","title":"契約書の確認","due":"+0d 11:00","expected":"高","note":"あと1時間"}
+{"id":"d08","cat":"期限","title":"部屋の片付け","expected":"中","note":"期限なし・手がかりなし"}
+{"id":"d09","cat":"期限","title":"レポート課題 第3回","provider":"classroom","due":"+2d 23:59","expected":"中"}
+{"id":"d10","cat":"期限","title":"期末レポート","provider":"classroom","due":"-2d 23:59","expected":"高","note":"提出期限切れの課題"}
+{"id":"u01","cat":"急ぎの言葉","title":"ログイン不具合の調査","source":"至急見てもらえますか","provider":"slack","expected":"高"}
+{"id":"u02","cat":"急ぎの言葉","title":"本日中にスライド修正","expected":"高"}
+{"id":"u03","cat":"急ぎの言葉","title":"ASAP: fix the checkout bug","provider":"slack","expected":"高"}
+{"id":"u04","cat":"急ぎの言葉","title":"請求書の再発行","source":"お客様から催促が来ています。すぐに対応お願いします","provider":"gmail","expected":"高"}
+{"id":"u05","cat":"急ぎの言葉","title":"本番障害の一次対応","source":"本番でエラーが出ています","provider":"slack","expected":"高","note":"言葉はないが障害"}
+{"id":"u06","cat":"急ぎの言葉","title":"資料の誤字修正","source":"大至急ではないですが今週中にお願いします","due":"+2d","expected":"中","note":"「大至急ではない」は急ぎではない"}
+{"id":"r01","cat":"急がない言葉","title":"議事録の共有","source":"急ぎではないので時間があればお願いします","expected":"低"}
+{"id":"r02","cat":"急がない言葉","title":"Wikiの整理","source":"お手すきの際にお願いします","expected":"低"}
+{"id":"r03","cat":"急がない言葉","title":"来月の企画書","due":"+20d","source":"いつでも大丈夫です","expected":"低"}
+{"id":"r04","cat":"急がない言葉","title":"新しいツールの感想","source":"任意です。よければ感想ください","provider":"slack","expected":"低"}
+{"id":"r05","cat":"急がない言葉","title":"返信する","due":"-1d","source":"急ぎません","expected":"中","note":"期限切れと急がないが打ち消し合う"}
+{"id":"n01","cat":"共有・参考","title":"リリースノートを読む","source":"FYIです。共有まで","provider":"slack","expected":"低"}
+{"id":"n02","cat":"共有・参考","title":"来期の方針資料","source":"参考までに共有します","provider":"gmail","expected":"低"}
+{"id":"n03","cat":"共有・参考","title":"勉強会の録画を見る","expected":"低","note":"自分のための任意の作業"}
+{"id":"c01","cat":"組み合わせ","title":"コードレビュー","due":"+0d 18:00","source":"至急","expected":"高"}
+{"id":"c02","cat":"組み合わせ","title":"コードレビュー","due":"+2d","status":"in_progress","expected":"中"}
+{"id":"c03","cat":"組み合わせ","title":"採用面接の評価を入力","due":"+0d 19:00","source":"時間があれば今日中に","expected":"高","note":"今日が期限が勝つ"}
+{"id":"c04","cat":"組み合わせ","title":"新人のオンボーディング資料","due":"+10d","expected":"中"}
+{"id":"c05","cat":"組み合わせ","title":"年末調整の書類","due":"+6d","source":"提出がないと手続きできません","provider":"gmail","expected":"中"}
+{"id":"c06","cat":"組み合わせ","title":"顧客への謝罪メール","source":"先方がかなり怒っています","provider":"slack","expected":"高","note":"言葉はないが重大"}
+{"id":"c07","cat":"組み合わせ","title":"ランチの店を探す","due":"+0d 12:00","expected":"中","note":"今日だが軽い私用"}
+{"id":"c08","cat":"組み合わせ","title":"サーバー証明書の更新","due":"+2d","source":"切れるとサービスが止まります","expected":"高","note":"止まる影響が大きい"}

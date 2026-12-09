@@ -15,7 +15,7 @@
     "pack": "npm run build && electron-builder --dir -c.mac.identity=null",
     "dist": "npm run build && electron-builder",
     "install:local": "sh scripts/install-local.sh",
-    "eval:priority": "vitest run tests/priority.test.ts --reporter=verbose"
+    "eval:priority": "node -e \"process.env.EVAL_ARGS=process.argv.slice(1).join(' ');require('child_process').execFileSync('npx',['vitest','run','--config','evals/vitest.config.mts'],{stdio:'inherit',env:process.env})\""
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
