@@ -866,7 +866,7 @@ function SwipeTriage({ candidates, act, onClose }: { candidates: TaskRow[]; act:
     {t ? (<div className="tr-stage">
       <div className={`tr-card ${fly ? 'fly' : ''} ${start.current === null ? 'settle' : ''}`} key={t.id}
         style={{ transform: `translateX(${dx}px) rotate(${dx / 30}deg)`, opacity: fly ? 0 : 1 }}
-        onPointerDown={(e) => { if ((e.target as Element).closest('button,a')) return; start.current = e.clientX; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
+        onPointerDown={(e) => { if ((e.target as Element).closest('button,a')) return; e.preventDefault(); window.getSelection()?.removeAllRanges(); start.current = e.clientX; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
         onPointerMove={(e) => { if (start.current !== null && (e.buttons & 1)) { dxRef.current = e.clientX - start.current; setDx(dxRef.current); } }}
         onPointerUp={() => { const d = dxRef.current; dxRef.current = 0; start.current = null; if (d > TH) void decide('add'); else if (d < -TH) void decide('skip'); else setDx(0); }}
         onPointerCancel={() => { start.current = null; dxRef.current = 0; setDx(0); }}>
