@@ -144,8 +144,8 @@ try {
   check('working hours: saved and used by the plan', (await ev(`window.yohalio.setSchedule({dayStart:480,dayEnd:1200,breakStart:720,breakEnd:780,limit:300}).then(()=>window.yohalio.planToday()).then(p=>p.schedule.dayEnd===1200 && p.schedule.limit===300)`)) === true);
   check('no demo fixed event in the plan', (await ev(`window.yohalio.planToday().then(p=>JSON.stringify(p).includes('デモ'))`)) === false);
   check('login item is disabled outside the installed app', (await ev(`window.yohalio.setLoginItem({openAtLogin:true})`)).ok === false);
-  await ev(`document.querySelector('[aria-label="Slack"][role="switch"]').click()`); await sleep(400);
-  check('Slack switch opens the token field in the メール・チャット list', await ev(`!!document.querySelector('.slack-row .slack-panel input[type=password]')`));
+  await until(`!!document.querySelector('[aria-label="Slack"][role="switch"]')`); await ev(`document.querySelector('[aria-label="Slack"][role="switch"]').click()`);
+  check('Slack switch opens the token field in the メール・チャット list', await until(`!!document.querySelector('.slack-row .slack-panel input[type=password]')`));
   await shot('07b_settings_slack');
   await ev(`document.querySelector('[aria-label="Slack"][role="switch"]').click()`); await sleep(300);
   check('integrations list real services with live status', (await text()).includes('Google Calendar(GasAPI)') && (await text()).includes('AI(Codex / ChatGPTプラン)'));
@@ -228,25 +228,14 @@ try {
       check('hover slides the O fully out and shows one line', await nev(`(()=>{const r=document.querySelector('.yo.shown .yo-mark').getBoundingClientRect();return r.right<=innerWidth && (document.querySelector('.yo-line')?.textContent.length??0)>3})()`));
       await nshot('12b_notch_hover');
       await react('.yo-mark', 'onClick'); await sleep(400);
-      check('clicking the O opens a tabbed card', await nev(`!!document.querySelector('.yo-card[role=dialog]') && document.querySelectorAll('.yo-tabs [role=tab]').length===4`));
-      await nev(`[...document.querySelectorAll('.yo-tabs [role=tab]')].find(b=>b.textContent.startsWith('今やる')).click()`); await sleep(300);
-      check('今やる tab shows the next thing and today’s meter', await nev(`!!document.querySelector('.yo-card[aria-label="今やること"] .yo-meter')`));
+      check('clicking the O opens one small card (no tabs, no chat)', await nev(`!!document.querySelector('.yo-card[aria-label="今やること"]') && !document.querySelector('.yo-tabs,.yo-input')`));
+      check('the card offers 完了 for the next thing and a link to Today', await nev(`(()=>{const t=document.querySelector('.yo-card').innerText;return t.includes('完了') && t.includes('Todayを開く')})()`));
       await nshot('11_notch_tasks');
       await react('.yo-stack', 'onMouseLeave'); await sleep(600);
       check('a clicked card stays while the pointer is away', await nev(`!!document.querySelector('.yo-card')`));
-      await nev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(200); await react('.yo-stack', 'onMouseLeave'); await sleep(700);
-      check('Esc closes the card and the O folds back', await nev(`!!document.querySelector('.yo.rest') && !document.querySelector('.yo-card')`));
-      await react('.yo-stack', 'onMouseEnter'); await react('.yo-mark', 'onClick'); await sleep(300);
-      await nev(`[...document.querySelectorAll('.yo-tabs [role=tab]')].find(b=>b.textContent.startsWith('聞く')).click()`); await sleep(300);
-      check('聞く tab opens the ask card', await nev(`!!document.querySelector('.yo-card[aria-label="YOHALIOに質問"], .yo-card[aria-label="YOHALIOに聞く"]')`));
-      await nev(`[...document.querySelectorAll('.yo-chips button')].find(b=>b.textContent.startsWith('次は')).click()`); await sleep(600);
-      check('asking "next" answers from local data', (await nev(`document.querySelector('.yo-msg.yo .bubble')?.textContent ?? ''`)).length > 4);
-      await nev(`(()=>{const i=document.querySelector('input[aria-label="YOHALIOに質問"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'牛乳を買うを追加して');i.dispatchEvent(new Event('input',{bubbles:true}));i.closest('form').requestSubmit();})()`);
-      const nuntil = async (e, ms = 5000) => { for (let t = 0; t < ms; t += 250) { if (await nev(e)) return true; await sleep(250); } return false; };
-      check('add request proposes, does not create by itself', await nuntil(`document.body.innerText.includes('「牛乳を買う」をタスクにしますか')`));
-      await nev(`[...document.querySelectorAll('.yo-chips.acts button')].find(b=>b.textContent==='タスクに追加').click()`);
-      check('confirmed add creates the task', await until(`window.yohalio.tasks().then(t=>t.some(x=>x.title==='牛乳を買う'))`));
-      await nshot('12_notch_ask');
+      await nev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(200); await react('.yo-stack', 'onMouseLeave');
+      let folded = false; for (let i = 0; i < 12 && !folded; i++) { await sleep(250); folded = await nev(`!!document.querySelector('.yo.rest') && !document.querySelector('.yo-card')`); }
+      check('Esc closes the card and the O folds back', folded);
       const y0 = await nev('window.screenY'); await nev(`window.yohalio.notchMoveBy({delta:-80})`); await sleep(300);
       check('notch slides along its edge', (await nev('window.screenY')) < y0);
       await nev(`window.yohalio.setNotchPrefs({recenter:true})`); await sleep(200);
@@ -259,10 +248,10 @@ try {
       const bad = await nev(`window.yohalio.ask({q:'x'.repeat(600)})`);
       check('ask input is length-limited', bad && bad.ok === false);
       // peek: a finishing agent job opens the AI card for a few seconds
-      await nev(`document.querySelector('input[aria-label="YOHALIOに質問"]')?.blur()`); await nev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await react('.yo-stack', 'onMouseLeave'); await sleep(700); // pointer leaves the notch
+      await nev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await react('.yo-stack', 'onMouseLeave'); await sleep(700); // pointer leaves the notch
       await ev(`window.yohalio.jobStart()`);
-      let peeked = false; for (let i = 0; i < 30 && !peeked; i++) { await sleep(500); peeked = await nev(`!!document.querySelector('.yo-card[aria-label="AI Agents"] .yo-peek')`); }
-      check('peek opens the AI card when a job finishes', peeked);
+      let peeked = false; for (let i = 0; i < 30 && !peeked; i++) { await sleep(500); peeked = await nev(`(document.querySelector('.yo-line')?.textContent ?? '').includes('AIの作業が終わりました')`); }
+      check('peek shows one line when an AI job finishes', peeked);
       await nshot('13_notch_peek');
       let closed = false; for (let i = 0; i < 16 && !closed; i++) { await sleep(500); closed = await nev(`!!document.querySelector('.yo.rest')`); }
       check('peek closes itself after a few seconds', closed);

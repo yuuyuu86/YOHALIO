@@ -1346,7 +1346,7 @@ function NotchSetting() {
     <div className="group-label">ノッチ</div>
     <div className="list">
       <div className="row"><div className="tile"><Icon name="sparkle" /></div>
-        <div className="grow"><div className="t">画面の端にノッチを表示</div><div className="s">今日の作業量・タスク・確認待ち・AIの状態をいつでも確認し、質問できます。{st.shortcutRegistered ? `${sc} で質問を開く` : 'ショートカットは他のアプリが使用中のため無効です'}。⌥を押しながらドラッグで移動、右クリックでメニュー。</div></div>
+        <div className="grow"><div className="t">画面の端にノッチを表示</div><div className="s">画面の端にYOHALIOのOを表示します。ポインタを乗せると次にやることが1行で出て、クリックでそのタスクを開始・完了できます。{st.shortcutRegistered ? `${sc} で開く` : 'ショートカットは他のアプリが使用中のため無効です'}。Oをドラッグで移動、右クリックでメニュー。</div></div>
         <label className="switch"><input type="checkbox" role="switch" aria-label="ノッチを表示" checked={st.enabled} onChange={(e) => set({ enabled: e.target.checked })} /><span /></label></div>
       {st.enabled && <>
         <div className="row"><div className="grow"><div className="t">位置</div></div>
@@ -1356,7 +1356,7 @@ function NotchSetting() {
           <select className="text" style={{ width: 120 }} aria-label="ノッチのサイズ" value={st.scale} onChange={(e) => set({ scale: e.target.value as 'small' | 'medium' | 'large' })}><option value="small">小</option><option value="medium">中</option><option value="large">大</option></select></div>
         <div className="row"><div className="grow"><div className="t">常に表示</div><div className="s">オフにすると、ポインタが端に来たときだけ広がります</div></div>
           <label className="switch"><input type="checkbox" role="switch" aria-label="常に表示" checked={st.alwaysShow} onChange={(e) => set({ alwaysShow: e.target.checked })} /><span /></label></div>
-        <div className="row"><div className="grow"><div className="t">作業が終わったら知らせる</div><div className="s">AIの作業が終わったとき・確認が必要なときに5秒間開きます</div></div>
+        <div className="row"><div className="grow"><div className="t">作業が終わったら知らせる</div><div className="s">AIの作業が終わったときに5秒間1行で知らせます</div></div>
           <label className="switch"><input type="checkbox" role="switch" aria-label="作業が終わったら知らせる" checked={st.peek} onChange={(e) => set({ peek: e.target.checked })} /><span /></label></div>
         <div className="row"><div className="grow"><div className="t">音を鳴らす</div></div>
           <label className="switch"><input type="checkbox" role="switch" aria-label="音を鳴らす" checked={st.sound} disabled={!st.peek} onChange={(e) => set({ sound: e.target.checked })} /><span /></label></div>
@@ -1376,7 +1376,7 @@ function AiSetting({ onChange }: { onChange: () => void }) {
       {!st ? <div className="meta">確認中…</div> : <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div className="grow" style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>このMacのCodexを使う</div>
-            <div className="meta">{st.codex.detail}。「YOHALIOに聞く」で答えられない質問と、AIへの下書き依頼にCodexを使います。ChatGPTプランの利用枠を使い、追加料金はかかりません。</div></div>
+            <div className="meta">{st.codex.detail}。下調べ・Slackの依頼の判定・AIへの下書き依頼にCodexを使います。ChatGPTプランの利用枠を使い、追加料金はかかりません。</div></div>
           <label className="switch"><input type="checkbox" role="switch" aria-label="Codexを使う" disabled={!st.codex.loggedIn} checked={st.prefs.codex} onChange={async (e) => { await api().setAiPrefs({ codex: e.target.checked }); await load(); onChange(); }} /><span /></label>
         </div>
         <div className="meta" style={{ marginTop: 10 }}>送る内容: タスク名・状態・期限・今日の予定と質問文だけ。メール本文やキーは送りません。Codexはファイルを書き換えられない設定で動かします。</div>

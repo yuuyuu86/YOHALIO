@@ -322,14 +322,8 @@ html.yo-dragging .yo-line { opacity: 0; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 13px; }
 
 /* card */
-.yo-card { width: 320px; max-height: 600px; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 36px rgba(0,0,0,.18); overflow: hidden; }
-.yo.edge-top .yo-card, .yo.edge-bottom .yo-card { width: 360px; max-height: calc(100vh - var(--m) - 30px); }
-.yo-tabs { display: flex; align-items: center; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--line); }
-.yo-tabs button { all: unset; cursor: pointer; padding: 7px 10px 9px; font-size: 13px; color: var(--mut); border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 5px; }
-.yo-tabs button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--fg); }
-.yo-tabs button:focus-visible { outline: 2px solid #3B82F6; border-radius: 4px; }
-.yo-tabs .yo-x { margin-left: auto; padding: 6px; border: 0; }
-.yo-n { min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--red); color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.yo-card { width: 280px; max-height: 600px; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 36px rgba(0,0,0,.18); overflow: hidden; }
+.yo.edge-top .yo-card, .yo.edge-bottom .yo-card { width: 300px; max-height: calc(100vh - var(--m) - 30px); }
 .yo-body { padding: 14px 16px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .yo-now { padding-bottom: 4px; }
 .yo-k { font-size: 12px; color: var(--mut); font-weight: 600; }
@@ -338,43 +332,18 @@ html.yo-dragging .yo-line { opacity: 0; }
 .yo-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); font-weight: 600; font-size: 13px; }
 .yo-btn.primary { background: var(--fg); color: var(--bg) !important; border-color: var(--fg); }
 .yo-btn:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; }
-.yo-meter { height: 4px; border-radius: 2px; background: var(--soft); overflow: hidden; }
-.yo-meter i { display: block; height: 100%; background: var(--fg); border-radius: 2px; transition: width .3s; }
-.yo-meter i.over { background: var(--red); }
 .yo-sub { font-size: 12px; color: var(--mut); line-height: 1.5; }
 .yo-sub.bad { color: var(--red); font-weight: 600; }
-.yo-list { display: flex; flex-direction: column; }
-.yo-task { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); transition: opacity .3s; }
-.yo-task.done { opacity: .35; text-decoration: line-through; }
-.yo-time { width: 38px; flex: none; font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; }
-.yo .yo-check { all: unset; cursor: pointer; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--mut); display: inline-flex; align-items: center; justify-content: center; color: transparent; }
-.yo .yo-check:hover, .yo .yo-check.on { background: var(--fg); border-color: var(--fg); color: var(--bg); }
-.yo-tt { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.yo-tt small { display: block; font-size: 11px; color: var(--mut); }
 .yo-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex: none; }
-.yo-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
-.yo-muted { color: var(--mut); }
-.yo-peek { font-weight: 600; }
+.yo-now.done { opacity: .35; transition: opacity .3s; }
+.yo-waits { display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: 6px; }
+.yo .yo-wait { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; font-weight: 600; }
+.yo .yo-wait svg { margin-left: auto; color: var(--mut); }
+.yo .yo-wait:hover svg { color: var(--fg); }
 .yo-link { all: unset; cursor: pointer; align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--mut); margin-top: 4px; }
 .yo-link:hover { color: var(--fg); }
-.yo-log { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; }
-.yo-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.yo-chips button { all: unset; cursor: pointer; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; }
-.yo-chips button:hover { background: var(--soft); }
-.yo-chips.acts { margin-top: 8px; }
-.yo-msg { display: flex; } .yo-msg.me { justify-content: flex-end; }
-.yo-msg .bubble { max-width: 85%; padding: 8px 11px; border-radius: 12px; background: var(--soft); line-height: 1.5; user-select: text; }
-.yo-msg.me .bubble { background: var(--fg); color: var(--bg); }
-.yo-msg ul { margin: 4px 0 0; padding-left: 18px; }
-.yo-input { display: flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 4px 4px 4px 10px; }
-.yo-input input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--fg); font: inherit; }
-.yo-input button { all: unset; cursor: pointer; width: 26px; height: 26px; border-radius: 7px; background: var(--fg); color: var(--bg) !important; display: inline-flex; align-items: center; justify-content: center; }
-.yo-input button:disabled { opacity: .3; cursor: default; }
-.typing { display: inline-flex; gap: 4px; }
-.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--mut); }
 @media (prefers-reduced-motion: no-preference) {
   .yo-line, .yo-card { animation: yo-in .18s ease-out; }
-  .typing i { animation: blink 1s infinite ease-in-out; } .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
 }
 @media (prefers-reduced-motion: reduce) { .yo-mark { transition: none; } }
 @keyframes yo-in { from { opacity: 0; } to { opacity: 1; } }
