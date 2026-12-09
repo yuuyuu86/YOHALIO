@@ -9,7 +9,7 @@ import { mkdirSync, existsSync, writeFileSync, rmSync, readFileSync } from 'node
 import { validateGasUrl, validateApiKey } from '../core/credentials';
 import { z } from 'zod';
 import { openDb, localDay } from '../core/db';
-import { Service } from '../core/service';
+import { Service, effectivePriority } from '../core/service';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
 import { ClassroomSync, type CwItem } from '../core/google';
@@ -325,7 +325,7 @@ function computePlan(): PlanView {
     protectedSpans: sc.breakEnd > sc.breakStart ? [{ start: sc.breakStart, end: sc.breakEnd, title: '休憩' }] : [],
     workLimitMinutes: sc.limit,
     // A day has limited hours: only the top 200 candidates by priority are considered (keeps planning O(1) in backlog size).
-    tasks: [...tasks].filter((t) => !timedIds.has(t.id)).sort((a, b) => (b.priority ?? 50) - (a.priority ?? 50)).slice(0, 200).map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: t.priority ?? 50 })),
+    tasks: [...tasks].filter((t) => !timedIds.has(t.id)).sort((a, b) => effectivePriority(b) - effectivePriority(a)).slice(0, 200).map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: effectivePriority(t) })),
   });
   const title = (id: string) => tasks.find((t) => t.id === id)?.title ?? id;
   return {

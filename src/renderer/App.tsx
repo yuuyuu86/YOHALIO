@@ -211,7 +211,7 @@ export function App() {
     edit: (t: TaskRow) => setEditing(t), delegate,
     prep: (t: TaskRow) => act(api().prepTask({ taskId: t.id }), '下調べを始めました。メール・カレンダー・関連タスクを確認してサブタスクに分けます'),
     today: (t: TaskRow, on: boolean) => act(api().setToday({ taskId: t.id, expectedVersion: t.version, on }), on ? `「${t.title}」を今日やるに入れました` : `「${t.title}」を今日から外しました`, true),
-    priority: (t: TaskRow, p: number) => act(api().updateTask({ taskId: t.id, expectedVersion: t.version, priority: p }), `優先度を${priLabel(p)}にしました`),
+    priority: (t: TaskRow, p: number | null) => act(api().updateTask({ taskId: t.id, expectedVersion: t.version, priority: p }), p == null ? '優先度を自動に戻しました' : `優先度を${priLabel(p)}にしました`),
     nest: (t: TaskRow, parent: TaskRow | null) => act(api().setParent({ taskId: t.id, expectedVersion: t.version, parentId: parent?.id ?? null }), parent ? `「${parent.title}」の下に入れました` : '入れ子を外しました', true),
     addSub: (parent: TaskRow, title: string) => act(api().createTask({ title, parentId: parent.id }), 'サブタスクを追加しました') };
 
@@ -288,13 +288,19 @@ export function App() {
 }
 
 type Act = <T>(p: Promise<Result<T>>, okMsg?: string, undo?: boolean) => Promise<Result<T>>;
-type TaskActs = { complete: (t: TaskRow) => unknown; remove: (t: TaskRow) => unknown; edit: (t: TaskRow) => void; delegate: (t: TaskRow) => unknown; today: (t: TaskRow, on: boolean) => unknown; prep: (t: TaskRow) => unknown; priority: (t: TaskRow, p: number) => unknown; nest: (t: TaskRow, parent: TaskRow | null) => unknown; addSub: (parent: TaskRow, title: string) => unknown };
+type TaskActs = { complete: (t: TaskRow) => unknown; remove: (t: TaskRow) => unknown; edit: (t: TaskRow) => void; delegate: (t: TaskRow) => unknown; today: (t: TaskRow, on: boolean) => unknown; prep: (t: TaskRow) => unknown; priority: (t: TaskRow, p: number | null) => unknown; nest: (t: TaskRow, parent: TaskRow | null) => unknown; addSub: (parent: TaskRow, title: string) => unknown };
 /** Priority in three steps (stored 0–100; unset counts as 中). */
 const PRI = [{ v: 80, l: '高' }, { v: 50, l: '中' }, { v: 20, l: '低' }] as const;
-const priOf = (t: TaskRow) => t.priority ?? 50;
+const priOf = (t: TaskRow) => t.priority ?? t.auto_priority ?? 50;
 const priLabel = (p: number) => (p >= 70 ? '高' : p <= 30 ? '低' : '中');
-function PriMark({ t }: { t: TaskRow }) { const l = priLabel(priOf(t)); return l === '中' ? null : <span className={`pri ${l === '高' ? 'hi' : 'lo'}`} title={`優先度 ${l}`}>{l}</span>; }
-const priItems = (t: TaskRow, a: TaskActs) => PRI.map((x) => ({ label: `優先度 ${x.l}${priLabel(priOf(t)) === x.l ? '(今)' : ''}`, icon: 'flag', onClick: () => a.priority(t, x.v) }));
+/** 高/低 mark; hover tells whether it was set by hand or why it was decided automatically. */
+function PriMark({ t }: { t: TaskRow }) {
+  const l = priLabel(priOf(t)); if (l === '中') return null;
+  const why = t.priority != null ? '自分で設定' : `自動: ${(t.priority_reasons ?? []).join('、')}`;
+  return <span className={`pri ${l === '高' ? 'hi' : 'lo'} ${t.priority == null ? 'auto' : ''}`} title={`優先度 ${l}(${why})`}>{l}</span>;
+}
+const priItems = (t: TaskRow, a: TaskActs) => [...PRI.map((x) => ({ label: `優先度 ${x.l}${t.priority != null && priLabel(t.priority) === x.l ? '(今)' : ''}`, icon: 'flag', onClick: () => a.priority(t, x.v) })),
+  { label: `優先度 自動${t.priority == null ? `(今: ${priLabel(priOf(t))})` : ''}`, icon: 'sparkle', onClick: () => a.priority(t, null) }];
 const todayKey = () => ymd(Date.now());
 /** "12/10 14:00–15:00" for a set time, "12/12にやる" for a day. */
 const whenLabel = (t: TaskRow) => {
@@ -511,7 +517,7 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
     const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500;
     setTimeout(async () => { await a.complete(t); setCompleting((c) => { const n = new Set(c); n.delete(t.id); return n; }); }, delay);
   };
-  const order = [...doable].sort((x, y) => Number(y.status === 'in_progress') - Number(x.status === 'in_progress') || (y.priority ?? 50) - (x.priority ?? 50));
+  const order = [...doable].sort((x, y) => Number(y.status === 'in_progress') - Number(x.status === 'in_progress') || priOf(y) - priOf(x));
   const next = order[0];
   /** Where each task sits on today's calendar. */
   const placedBy = new Map(plan.placed.map((p) => [p.taskId, p]));

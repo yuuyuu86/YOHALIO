@@ -1,3 +1,4 @@
+import { autoPriority } from './priority';
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -17,7 +18,13 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: { code: stri
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
-export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; source_url: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null; scheduled_at: number | null; scheduled_end: number | null; plan_on: string | null }
+export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; source_url: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null; scheduled_at: number | null; scheduled_end: number | null; plan_on: string | null;
+  /** Filled in by the service: the automatic priority and why (used when `priority` is not set by hand). */
+  auto_priority: number; priority_reasons: string[] }
+/** Adds the automatic priority to a row read from the database. */
+const withAuto = (t: TaskRow, now: number): TaskRow => { const a = autoPriority(t, now); return { ...t, auto_priority: a.score, priority_reasons: a.reasons }; };
+/** The priority used for ordering and planning: the user's if set, else the automatic one. */
+export const effectivePriority = (t: Pick<TaskRow, 'priority' | 'auto_priority'>) => t.priority ?? t.auto_priority ?? 50;
 const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
@@ -81,10 +88,12 @@ export class Service {
   }
 
   listTasks(): TaskRow[] {
-    return this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL ORDER BY COALESCE(t.sort_order, 0), t.created_at, t.id`).all() as unknown as TaskRow[];
+    const now = Date.now();
+    return (this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL ORDER BY COALESCE(t.sort_order, 0), t.created_at, t.id`).all() as unknown as TaskRow[]).map((t) => withAuto(t, now));
   }
   getTask(taskId: string): TaskRow | undefined {
-    return this.db.prepare(`${TASK_SELECT} WHERE t.id=? AND t.deleted_at IS NULL`).get(taskId) as unknown as TaskRow | undefined;
+    const t = this.db.prepare(`${TASK_SELECT} WHERE t.id=? AND t.deleted_at IS NULL`).get(taskId) as unknown as TaskRow | undefined;
+    return t && withAuto(t, Date.now());
   }
   inbox(): { sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null; integrationId: string }[] {
     return this.db.prepare(`SELECT s.id AS sourceId, s.content, s.processing_status AS status, s.source_type AS sourceType, s.integration_id AS integrationId, s.synced_at AS syncedAt, ts.task_id AS taskId, t.status AS taskStatus

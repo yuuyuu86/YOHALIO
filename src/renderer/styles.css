@@ -561,3 +561,4 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .pri.lo { color: var(--secondary); background: var(--hover); }
 .sub-add { margin: 2px 0 8px 36px; }
 .sub-add .text { width: 100%; }
+.pri.auto { opacity: .85; }
