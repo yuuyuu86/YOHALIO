@@ -2,7 +2,7 @@
  * Evaluation harness for priority judges. A judge takes resolved cases and returns a level per case;
  * this scores it against the hand-made answers in fixtures/priority/cases.jsonl.
  */
-import { autoPriority, type PriInput, type PriResult } from './priority';
+import { autoPriority, needsWeight, type PriInput, type PriResult, type Weight } from './priority';
 
 export type Level = PriResult['level'];
 export const LEVELS: Level[] = ['高', '中', '低'];
@@ -33,10 +33,13 @@ export function resolveDue(due: string | undefined, now = EVAL_NOW): number | nu
   if (m[2]) d.setHours(Number(m[2]), Number(m[3]), 0, 0); else d.setHours(23, 59, 0, 0);
   return d.getTime();
 }
-export const toPriInput = (c: EvalCase, now = EVAL_NOW): PriInput => ({ title: c.title, source_text: c.source ?? null, due_at: resolveDue(c.due, now), status: c.status ?? 'ready', created_by: c.provider === 'classroom' ? 'classroom_sync' : null });
+export type Weights = Map<string, Weight>;
+/** The AI's answer is per title, so a variant (~pad, ~closer) uses its case's answer. */
+const wOf = (c: EvalCase, w?: Weights) => (w && needsWeight({ source_text: c.source ?? null, provider: c.provider ?? null }) ? w.get(c.id.split('~')[0]) ?? null : null);
+export const toPriInput = (c: EvalCase, now = EVAL_NOW, w?: Weights): PriInput => ({ weight: wOf(c, w), title: c.title, source_text: c.source ?? null, due_at: resolveDue(c.due, now), status: c.status ?? 'ready', created_by: c.provider === 'classroom' ? 'classroom_sync' : null });
 
-export const ruleJudge = (cases: EvalCase[], now = EVAL_NOW): Prediction[] =>
-  cases.map((c) => { const r = autoPriority(toPriInput(c, now), now); return { id: c.id, level: r.level, reason: r.reasons.join('、') }; });
+export const ruleJudge = (cases: EvalCase[], now = EVAL_NOW, w?: Weights): Prediction[] =>
+  cases.map((c) => { const r = autoPriority(toPriInput(c, now, w), now); return { id: c.id, level: r.level, reason: r.reasons.join('、') }; });
 
 export function score(judge: string, cases: EvalCase[], preds: Prediction[]): Metrics {
   const by = new Map(preds.map((p) => [p.id, p]));
@@ -86,7 +89,8 @@ export function report(ms: Metrics[]): string {
  * and should never lower priority when the deadline comes closer.
  */
 export type Judge = (cases: EvalCase[], now: number) => Prediction[] | Promise<Prediction[]>;
-/** Greetings around the message. */
+/** Greetings around the message. Only for cases that have a message: wrapping a self-made task in a mail would change what it is. */
+export const hasMessage = (c: EvalCase) => !!c.source;
 export const padded = (c: EvalCase): EvalCase => ({ ...c, id: `${c.id}~pad`, source: `お疲れさまです。\n${c.source ?? c.title}\nよろしくお願いいたします。` });
 /** Same situation three days later (deadlines move with it). */
 export const SHIFT_DAYS = 3;
@@ -110,13 +114,13 @@ export function consistencyReport(judge: string, cs: Consistency[]): string {
   for (const c of cs) out.push(`| ${c.name} | ${c.checked ? Math.round((c.held / c.checked) * 100) : 100}%(${c.held}/${c.checked}) | ${c.breaks.slice(0, 8).map((x) => `${x.id.split('~')[0]}: ${x.from}→${x.to}`).join('、')} |`);
   return out.join('\n') + '\n';
 }
-export async function ruleConsistency(cases: EvalCase[]): Promise<Consistency[]> {
-  const base = ruleJudge(cases);
-  const shifted = ruleJudge(cases, EVAL_NOW + SHIFT_DAYS * 86_400_000).map((p) => ({ ...p, id: `${p.id}~shift` }));
+export async function ruleConsistency(cases: EvalCase[], w?: Weights): Promise<Consistency[]> {
+  const base = ruleJudge(cases, EVAL_NOW, w);
+  const shifted = ruleJudge(cases, EVAL_NOW + SHIFT_DAYS * 86_400_000, w).map((p) => ({ ...p, id: `${p.id}~shift` }));
   const cl = cases.map(closer).filter((x): x is EvalCase => !!x);
   return [
-    compare('あいさつ文を前後に足す', base, ruleJudge(cases.map(padded)), 'same'),
+    compare('あいさつ文を前後に足す', base, ruleJudge(cases.filter(hasMessage).map(padded), EVAL_NOW, w), 'same'),
     compare(`${SHIFT_DAYS}日後の同じ状況(期限も一緒にずらす)`, base, shifted, 'same'),
-    compare('期限を1日早める→下がらない', base, ruleJudge(cl), 'not-lower'),
+    compare('期限を1日早める→下がらない', base, ruleJudge(cl, EVAL_NOW, w), 'not-lower'),
   ];
 }

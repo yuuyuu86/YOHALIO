@@ -10,7 +10,7 @@ import { validateGasUrl, validateApiKey } from '../core/credentials';
 import { z } from 'zod';
 import { openDb, localDay } from '../core/db';
 import { Service, effectivePriority } from '../core/service';
-import { aiPriorityPrompt, parseAiPriority, dueMs, LEVEL_SCORE } from '../core/priority';
+import { aiPriorityPrompt, parseAiPriority, dueMs, LEVEL_SCORE, aiWeightPrompt, parseAiWeight, needsWeight } from '../core/priority';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
 import { ClassroomSync, type CwItem } from '../core/google';
@@ -48,6 +48,7 @@ const bad = (m: string) => ({ ok: false as const, error: { code: 'VALIDATION', m
 function handle<S extends z.ZodType>(name: string, schema: S | null, fn: (a: z.infer<S>) => unknown) {
   ipcMain.handle(`yohalio:${name}`, (e, raw) => {
     if (!trustedSender(e)) return { ok: false as const, error: { code: 'PERMISSION_DENIED', message: 'untrusted sender', retryable: false } };
+    if (name === 'createTask' || name === 'updateTask') weighSoon();
     if (PLAN_CHANGING.has(name)) { schedulePush(); setTimeout(() => mobileTick(), 800); }
     try {
       if (!schema) return fn(undefined as never);
@@ -246,6 +247,22 @@ async function aiPrioritize(): Promise<{ judged: number; skipped: number }> {
   } finally { aiPriBusy = false; }
 }
 handle('aiPrioritize', null, () => asResult(aiPrioritize));
+/** In the background, AI tells light errands apart from work for tasks the user typed in (rules cannot). Quietly skipped when Codex is off or busy. */
+let weighing = false;
+async function weighTasks() {
+  if (!aiPrefs().codex || weighing) return;
+  const todo = svc.listTasks().filter((t) => t.weight === null && needsWeight(t) && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status)).slice(0, 40);
+  if (!todo.length) return;
+  weighing = true;
+  try {
+    const vs = parseAiWeight(await codexRun(aiWeightPrompt(todo.map((t) => ({ id: t.id, title: t.title }))), 180_000), todo.map((t) => t.id)) ?? [];
+    if (vs.length) { svc.setAiWeights(vs); notifyAll(); }
+  } catch { /* busy, offline or over the limit: the next round tries again */ } finally { weighing = false; }
+}
+let weighTimer: ReturnType<typeof setTimeout> | undefined;
+const weighSoon = () => { clearTimeout(weighTimer); weighTimer = setTimeout(() => void weighTasks(), 4000); };
+setInterval(() => void weighTasks(), 10 * 60_000);
+setTimeout(() => void weighTasks(), 20_000);
 handle('slackSyncNow', null, async () => ({ ok: true as const, data: await syncSlackNow() }));
 
 function readGasCred(): GasCred | null {

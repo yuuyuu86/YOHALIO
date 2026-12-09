@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { autoPriority, parseAiPriority, aiPriorityPrompt } from '../src/core/priority';
+import { autoPriority, parseAiPriority, aiPriorityPrompt, parseAiWeight } from '../src/core/priority';
 import { EVAL_NOW, resolveDue, ruleJudge, score, ruleConsistency, type EvalCase } from '../src/core/priority-eval';
 
 const cases: EvalCase[] = readFileSync('fixtures/priority/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -33,6 +33,21 @@ describe('recorded AI answers vs. baseline (replay, no AI call)', () => {
     const r = JSON.parse(readFileSync(path, 'utf8')) as { batches: { ids: string[]; raw: string }[] };
     const m = score('AI', cases, r.batches.flatMap((b) => parseAiPriority(b.raw, b.ids) ?? []));
     expect(m.accuracy).toBeGreaterThanOrEqual(base.ai.accuracy - 1e-9); expect(m.severe).toBeLessThanOrEqual(base.ai.severe);
+  });
+});
+
+describe('rules + AI errand check (replay)', () => {
+  const path = 'fixtures/priority/ai-replay.json';
+  it.skipIf(!existsSync(path) || !base.hybrid)('keeps its score', () => {
+    const r = JSON.parse(readFileSync(path, 'utf8')) as { weights?: { ids: string[]; raw: string } };
+    const w = new Map((parseAiWeight(r.weights!.raw, r.weights!.ids) ?? []).map((v) => [v.id, v.weight]));
+    const m = score('hybrid', cases, ruleJudge(cases, EVAL_NOW, w));
+    expect(m.accuracy).toBeGreaterThanOrEqual(base.hybrid.accuracy - 1e-9); expect(m.severe).toBeLessThanOrEqual(base.hybrid.severe);
+  });
+  it('an errand is at most 中, and 低 when nothing presses', () => {
+    expect(autoPriority({ title: 'ジム', due_at: EVAL_NOW + 3_600_000, weight: 'errand' }, EVAL_NOW).level).toBe('中');
+    expect(autoPriority({ title: 'ジム', weight: 'errand' }, EVAL_NOW).level).toBe('低');
+    expect(autoPriority({ title: '区役所', due_at: EVAL_NOW + 3_600_000, weight: 'life' }, EVAL_NOW).level).toBe('高');
   });
 });
 
