@@ -167,12 +167,14 @@ try {
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'3',metaKey:true,bubbles:true}))`); await sleep(400);
   check('⌘3 switches to Inbox', await ev(`document.querySelector('main').getAttribute('aria-label')==='Inbox'`));
   await nav('Tasks');
-  check('subtasks start folded', await ev(`!!document.querySelector('main .subtasks.folded') && !document.querySelector('main .subtasks .row.sub')`));
+  check('Tasks is one list in sections (今日 / …), no tabs, one line per task', await ev(`!!document.querySelector('main .tsec-today') && !document.querySelector('main [role=tablist]') && [...document.querySelectorAll('main .trow')].every(r=>!r.querySelector('.s'))`));
+  check('row actions stay hidden until hover', await ev(`(()=>{const a=document.querySelector('main .trow .row-acts');return !!a && getComputedStyle(a).opacity==='0'})()`));
+  check('subtasks start folded', await ev(`!!document.querySelector('main .subtasks-wrap.folded') && !document.querySelector('main .subtasks .row.sub')`));
   await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
   check('Tasks tab lists tasks with subtasks from 下調べ (open with the toggle)', await ev(`document.querySelectorAll('main .row.plain').length>0 && !!document.querySelector('main .subtasks .row.sub')`));
   await shot('08_tasks');
   await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
-  check('subtasks fold again with the toggle', await ev(`!document.querySelector('main .subtasks:not(.folded) .row.sub') || document.querySelectorAll('main .subtasks:not(.folded)').length < document.querySelectorAll('main .subtasks').length`));
+  check('subtasks fold again with the toggle', await ev(`!document.querySelector('main .subtasks .row.sub')`));
   const tid = await ev(`(()=>{const r=[...document.querySelectorAll('main .row.plain[data-task]')].find(r=>r.querySelector('.btn.sm')?.textContent.includes('今日やる'));if(!r)return null;r.querySelector('.opener').focus();return r.getAttribute('data-task')})()`);
   await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'t',bubbles:true}))`);
   check('T key puts the focused task on 今日やる', !!tid && await until(`window.yohalio.tasks().then(ts=>ts.find(t=>t.id===${JSON.stringify(tid ?? '')})?.today_on===new Date().toLocaleDateString('sv'))`));

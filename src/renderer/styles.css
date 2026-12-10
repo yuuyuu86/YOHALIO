@@ -562,3 +562,40 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .sub-add { margin: 2px 0 8px 36px; }
 .sub-add .text { width: 100%; }
 .pri.auto { opacity: .85; }
+
+/* ---- Tasks: one list in sections, one line per task ---- */
+.head-acts { display: flex; gap: 6px; align-items: center; }
+.icon-btn { width: 34px; padding: 0; justify-content: center; }
+.icon-btn.on { background: var(--hover); }
+.tasks-find { display: flex; gap: 8px; margin: -8px 0 16px; }
+.tasks-find .text:first-child { flex: 1; }
+.tasks-find select { width: 180px; }
+.tsec { margin-bottom: 22px; border-radius: 10px; transition: background .12s; }
+.tsec.drop-over { background: var(--hover); outline: 2px dashed var(--border); }
+.tsec-h { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 700; margin: 0 0 4px; padding: 4px 2px; color: var(--text); }
+.tsec-h .n { color: var(--secondary); font-weight: 600; }
+.tsec-h .hint { color: var(--secondary); font-weight: 400; font-size: 12px; margin-left: 4px; }
+.tsec-h.as-btn { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 4px 2px; color: var(--secondary); }
+.tsec-empty { font-size: 13px; color: var(--secondary); padding: 14px; border: 1px dashed var(--border); border-radius: 8px; }
+.tsec-done .trow .t { color: var(--secondary); }
+.trow { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+.trow .t, .subtasks.slim .t { min-width: 0; }
+.oneline-plain { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.trow .due, .subtasks.slim .due { font-size: 12px; color: var(--secondary); white-space: nowrap; flex: none; }
+.trow .due.warn, .subtasks.slim .due.warn { color: var(--warning, #B45309); font-weight: 600; }
+.trow .due.bad, .subtasks.slim .due.bad { color: var(--danger, #C53A2F); font-weight: 600; }
+.proj-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.run-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #3B82F6; box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
+.chip-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--secondary); padding: 2px 6px; border-radius: 6px; flex: none; }
+.chip-btn:hover, .chip-btn.open { background: var(--hover); color: var(--text); }
+.chip-btn:focus-visible { outline: 2px solid #3B82F6; }
+/* actions only under the pointer or keyboard focus */
+.trow .row-acts, .subtasks.slim .row-acts { display: inline-flex; gap: 6px; align-items: center; opacity: 0; transition: opacity .12s; }
+.trow:hover .row-acts, .trow:focus-within .row-acts, .subtasks.slim .row:hover .row-acts, .subtasks.slim .row:focus-within .row-acts { opacity: 1; }
+.subtasks.slim { margin: 0 0 6px 36px; border-left: 1px solid var(--border); padding-left: 10px; }
+.subtasks.slim .row.sub { min-height: 34px; padding-top: 3px; padding-bottom: 3px; }
+.sub-empty { font-size: 12px; color: var(--secondary); padding: 6px 0; }
+/* hidden actions take no room: the due date lines up at the right; on hover the actions cover it */
+.trow, .subtasks.slim .row.sub { position: relative; }
+.trow .row-acts, .subtasks.slim .row-acts { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: var(--bg); padding-left: 10px; box-shadow: -12px 0 12px var(--bg); }
+.trow .due, .subtasks.slim .due { margin-right: 4px; }

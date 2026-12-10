@@ -761,62 +761,111 @@ function Ghost({ cal, day, px, gap }: { cal: ReturnType<typeof useCalDrag>; day:
 }
 
 /* ---------------- Tasks (all tasks) ---------------- */
+/** Due text for a list: no "(推定)" (that stays in the tooltip). */
+const dueBrief = (t: TaskRow) => { const d = dueInfo(t); return d ? { ...d, text: d.text.replace('(推定)', '') } : null; };
+/** A slim subtask list for Tasks: check, title, due. Everything else is in the detail. */
+function SubList({ parent, kids, a, completing, complete }: { parent: TaskRow; kids: TaskRow[]; a: TaskActs; completing: Set<string>; complete: (t: TaskRow) => void }) {
+  return (<div className="subtasks slim">
+    {[...kids].sort((x, y) => priOf(y) - priOf(x)).map((k) => { const d = dueBrief(k); return (
+      <div className={`row plain sub ${completing.has(k.id) ? 'completing' : ''}`} key={k.id} {...dragProps(k)}>
+        <button className={`check ${k.status === 'completed' ? 'done' : ''}`} aria-label={`${k.title} を完了`} disabled={k.status === 'completed'} onClick={() => complete(k)}><Icon name="check" size={12} /></button>
+        <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(k)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(k); }}><div className="t pri-line"><PriMark t={k} /><span className="oneline-plain">{k.title}</span>{k.status === 'in_progress' && <span className="run-dot" title="作業中" />}</div></div>
+        {d && <span className={`due ${d.tone}`} title={`期限 ${deadline(k)}`}>{d.text}</span>}
+        <span className="row-acts"><Menu label={`${k.title} のメニュー`} items={[...priItems(k, a), { label: '入れ子を外す', icon: 'arrowLeft', onClick: () => a.nest(k, null) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(k) }]} /></span>
+      </div>); })}
+    {!kids.length && <div className="sub-empty">サブタスクはありません</div>}
+    {parent.prep_status === 'running' && <div className="prep"><span className="spin" />下調べ中…</div>}
+  </div>);
+}
+
+/**
+ * Tasks: one list in sections (今日 / 期限が近い / それ以外, 完了 folded at the bottom).
+ * Each row shows only the title and the due date; actions appear on hover; drag a row between sections to put it on 今日 or take it off.
+ */
 function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: Project[]; a: TaskActs; act: Act }) {
   const [judging, setJudging] = useState(false);
   const aiJudge = async () => { setJudging(true); const r = await act(api().aiPrioritize()); setJudging(false); if (r.ok) void act(Promise.resolve(r), r.data.judged ? `AIが${r.data.judged}件の優先度を判定しました${r.data.skipped ? `(${r.data.skipped}件は判定できず、ルールのままです)` : ''}` : '判定するタスクがありません(自分で優先度を決めたものは判定しません)'); };
-  const [view, setView] = useState<'open' | 'today' | 'later' | 'done'>('open');
+  const [finding, setFinding] = useState(false);
   const [proj, setProj] = useState('');
   const [q, setQ] = useState('');
+  const [showDone, setShowDone] = useState(false);
   const [completing, setCompleting] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<string | null>(null); // the task getting a new subtask
   const [subText, setSubText] = useState('');
+  const [openKids, setOpenKids] = useState<Set<string>>(() => readOpen());
+  const toggleKids = (id: string) => { const s = readOpen(); if (s.has(id)) s.delete(id); else s.add(id); localStorage.setItem(OPEN_KEY, JSON.stringify([...s].slice(-500))); setOpenKids(new Set(s)); };
   const complete = (t: TaskRow) => { setCompleting((c) => new Set(c).add(t.id)); setTimeout(async () => { await a.complete(t); setCompleting((c) => { const n = new Set(c); n.delete(t.id); return n; }); }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400); };
   const live = tasks.filter((t) => t.status !== 'cancelled' && t.status !== 'detected' && t.status !== 'triaged');
   const kidsOf = (id: string, done: boolean) => live.filter((x) => x.parent_id === id && (x.status === 'completed') === done).sort((x, y) => (x.due_at ?? 9e15) - (y.due_at ?? 9e15));
   const top = live.filter((t) => !t.parent_id || !live.some((p) => p.id === t.parent_id));
   const todayish = (t: TaskRow) => isToday(t) || kidsOf(t.id, false).some(isToday);
+  const dueAt = (t: TaskRow) => t.due_at ?? (t.due_date ? Date.parse(t.due_date) : 9e15);
+  const soonish = (t: TaskRow) => { const d = dueInfo(t); return !!d && (d.tone === 'bad' || d.tone === 'warn' || /^あと[1-3]日/.test(d.text)); };
   const ql = q.trim().toLowerCase();
-  const shown = top.filter((t) => (view === 'done' ? t.status === 'completed' : t.status !== 'completed'))
-    .filter((t) => view === 'today' ? todayish(t) : view === 'later' ? !todayish(t) : true)
-    .filter((t) => !proj || (proj === '-' ? !t.project_id : t.project_id === proj))
-    .filter((t) => !ql || t.title.toLowerCase().includes(ql) || kidsOf(t.id, false).some((k) => k.title.toLowerCase().includes(ql)))
-    .sort((x, y) => Number(todayish(y)) - Number(todayish(x)) || priOf(y) - priOf(x) || ((x.due_at ?? (x.due_date ? Date.parse(x.due_date) : 9e15)) - (y.due_at ?? (y.due_date ? Date.parse(y.due_date) : 9e15))));
-  const open = top.filter((t) => t.status !== 'completed');
-  const count = { open: open.length, today: open.filter(todayish).length, later: open.filter((t) => !todayish(t)).length, done: top.length - open.length };
+  const match = (t: TaskRow) => (!proj || (proj === '-' ? !t.project_id : t.project_id === proj)) && (!ql || t.title.toLowerCase().includes(ql) || kidsOf(t.id, false).some((k) => k.title.toLowerCase().includes(ql)));
+  const order = (x: TaskRow, y: TaskRow) => priOf(y) - priOf(x) || dueAt(x) - dueAt(y);
+  const open = top.filter((t) => t.status !== 'completed' && match(t));
+  const done = top.filter((t) => t.status === 'completed' && match(t));
+  const sections: { key: 'today' | 'soon' | 'rest'; label: string; hint: string; items: TaskRow[] }[] = [
+    { key: 'today', label: '今日', hint: 'ここに入れたものが今日のカレンダーに入ります', items: open.filter(todayish).sort(order) },
+    { key: 'soon', label: '期限が近い', hint: '3日以内', items: open.filter((t) => !todayish(t) && soonish(t)).sort(order) },
+    { key: 'rest', label: 'それ以外', hint: '', items: open.filter((t) => !todayish(t) && !soonish(t)).sort(order) },
+  ];
+  const all = [...sections.flatMap((x) => x.items)];
+  const byId = (id: string) => live.find((t) => t.id === id);
+  /** Drop a row on a section: 今日 puts it on today, the others take it off. */
+  const drop = (key: 'today' | 'soon' | 'rest') => ({
+    onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes(DRAG)) { e.preventDefault(); e.currentTarget.classList.add('drop-over'); } },
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) e.currentTarget.classList.remove('drop-over'); },
+    onDrop: (e: React.DragEvent) => { e.currentTarget.classList.remove('drop-over'); const t = byId(e.dataTransfer.getData(DRAG)); if (!t) return; e.preventDefault(); const on = key === 'today'; if (isToday(t) !== on) void a.today(t, on); },
+  });
+  const row = (t: TaskRow) => {
+    const ko = kidsOf(t.id, false), kd = kidsOf(t.id, true); const n = ko.length + kd.length; const unfolded = openKids.has(t.id);
+    const i = all.indexOf(t); const above = i > 0 ? all[i - 1] : undefined; // 「上のタスクの下に入れる」 like Tab in an outliner
+    const d = dueBrief(t); const projDot = t.project_id && t.project_color;
+    return (<Fragment key={t.id}>
+      <div className={`row plain trow ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
+        <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => complete(t)}><Icon name="check" size={13} /></button>
+        <div className="grow opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}>
+          <div className="t pri-line">{projDot && <span className="proj-dot" style={{ background: t.project_color! }} title={t.project_name ?? ''} />}<PriMark t={t} /><span className="oneline-plain">{t.title}</span>{(t.status === 'in_progress' || ko.some((k) => k.status === 'in_progress')) && <span className="run-dot" title="作業中" />}</div>
+        </div>
+        {n > 0 && <button className={`sub-toggle chip-btn ${unfolded ? 'open' : ''}`} aria-expanded={unfolded} aria-label={`サブタスク ${n}件(完了 ${kd.length})`} onClick={() => toggleKids(t.id)}>{kd.length}/{n}<Icon name={unfolded ? 'chevronDown' : 'chevronRight'} size={12} /></button>}
+        {d && <span className={`due ${d.tone}`} title={`期限 ${deadline(t)}`}>{d.text}</span>}
+        <span className="row-acts">
+          {t.status !== 'completed' && (isToday(t) ? <button className="btn ghost sm" onClick={() => a.today(t, false)} title="今日から外す">今日から外す</button> : <button className="btn sm" onClick={() => a.today(t, true)}>今日やる</button>)}
+          <Menu label={`${t.title} のメニュー`} items={[...priItems(t, a),
+            ...(t.status !== 'completed' ? [{ label: 'サブタスクを追加', icon: 'plus', onClick: () => { setAdding(t.id); setSubText(''); if (!openKids.has(t.id)) toggleKids(t.id); } }] : []),
+            ...(above && !n ? [{ label: `「${above.title.slice(0, 16)}」の下に入れる`, icon: 'arrowRight', onClick: () => a.nest(t, above) }] : []),
+            { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+        </span>
+      </div>
+      {n > 0 && <div className={`subtasks-wrap ${unfolded ? '' : 'folded'}`}>{unfolded && <SubList parent={t} kids={t.status === 'completed' ? kd : ko} a={a} completing={completing} complete={complete} />}</div>}
+      {adding === t.id && <form className="sub-add" onSubmit={(e) => { e.preventDefault(); const v = subText.trim(); if (v) { void a.addSub(t, v); setSubText(''); } }}>
+        <input className="text" autoFocus aria-label={`${t.title} のサブタスク`} placeholder="サブタスク名を入れて Enter(続けて追加できます)" value={subText} maxLength={200} onChange={(e) => setSubText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setAdding(null); }} onBlur={() => { if (!subText.trim()) setAdding(null); }} />
+      </form>}
+    </Fragment>);
+  };
   return (<>
-    <div className="head"><div><h1 className="title">Tasks</h1><div className="subtitle">すべてのタスクとサブタスク。「今日やる」を押したものだけが今日のカレンダーに入ります。</div></div>
-      <button className="btn" disabled={judging} onClick={() => void aiJudge()} title="期限・本文の内容から、AI(Codex)が高・中・低を決めます。自分で決めた優先度は変えません">{judging ? <><span className="spin" />AIが判定中…</> : <><Icon name="sparkle" size={14} />AIで優先度を判定</>}</button></div>
-    <div className="tasks-filter">
-      <div className="tabs" role="tablist">
-        {([['open', 'すべて'], ['today', '今日やる'], ['later', 'あとでやる'], ['done', '完了']] as const).map(([k, l]) => <button key={k} role="tab" className="tab" aria-selected={view === k} onClick={() => setView(k)}>{l} {count[k]}</button>)}
-      </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <select className="text" aria-label="プロジェクトで絞り込む" value={proj} onChange={(e) => setProj(e.target.value)} style={{ width: 170 }}><option value="">全プロジェクト</option><option value="-">プロジェクトなし</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <input className="text" aria-label="タスクを検索" placeholder="検索" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 180 }} />
-      </div>
-    </div>
-    {shown.length === 0 ? <div className="empty">{view === 'done' ? '完了したタスクはまだありません。' : q || proj ? '条件に合うタスクはありません。' : 'タスクはありません。Inboxで「タスクに追加」するか、Todayから追加できます。'}</div> : (
-      <div>{shown.slice(0, 300).map((t, i) => {
-        const open = kidsOf(t.id, false), done = kidsOf(t.id, true);
-        const above = i > 0 ? shown[i - 1] : undefined; // 「上のタスクの下に入れる」 like Tab in an outliner
-        return (<Fragment key={t.id}>
-          <div className={`row plain ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
-            <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => complete(t)}><Icon name="check" size={13} /></button>
-            <div className="grow opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t pri-line"><PriMark t={t} />{t.title}</div>
-              <div className="s">{[t.project_name ?? '個人', (open.length + done.length) ? `サブタスク ${done.length}/${open.length + done.length}` : null, t.status === 'in_progress' ? '作業中' : null].filter(Boolean).join('・')}{whenLabel(t) && <> ・ <span className="when"><Icon name="clock" size={12} />{whenLabel(t)}</span></>}{dueInfo(t) && <> ・ <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span></>}</div></div>
-            <span className="meta">{t.estimated_minutes && !open.length ? `${t.estimated_minutes}分` : ''}</span>
-            {t.status !== 'completed' && (isToday(t) ? <button className="btn ghost sm" onClick={() => a.today(t, false)} title="今日から外す">今日</button> : <button className="btn sm" onClick={() => a.today(t, true)}>今日やる</button>)}
-            <Menu label={`${t.title} のメニュー`} items={[...priItems(t, a),
-              ...(t.status !== 'completed' ? [{ label: 'サブタスクを追加', icon: 'plus', onClick: () => { setAdding(t.id); setSubText(''); } }] : []),
-              ...(above && !open.length && !done.length ? [{ label: `「${above.title.slice(0, 16)}」の下に入れる`, icon: 'arrowRight', onClick: () => a.nest(t, above) }] : []),
-              { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
-          </div>
-          <Subtasks parent={t} kids={view === 'done' ? done : open} parentToday={isToday(t)} a={a} completing={completing} complete={complete} />
-          {adding === t.id && <form className="sub-add" onSubmit={(e) => { e.preventDefault(); const v = subText.trim(); if (v) { void a.addSub(t, v); setSubText(''); } }}>
-            <input className="text" autoFocus aria-label={`${t.title} のサブタスク`} placeholder="サブタスク名を入れて Enter(続けて追加できます)" value={subText} maxLength={200} onChange={(e) => setSubText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setAdding(null); }} onBlur={() => { if (!subText.trim()) setAdding(null); }} />
-          </form>}
-        </Fragment>);
-      })}</div>)}
+    <div className="head"><div><h1 className="title">Tasks</h1></div>
+      <div className="head-acts">
+        <button className={`btn ghost icon-btn ${finding || q || proj ? 'on' : ''}`} aria-label="絞り込み・検索" aria-expanded={finding} onClick={() => setFinding(!finding)}><Icon name="search" size={16} /></button>
+        <button className="btn ghost" disabled={judging} onClick={() => void aiJudge()} title="期限・本文の内容から、AI(Codex)が高・中・低を決めます。自分で決めた優先度は変えません">{judging ? <><span className="spin" />判定中…</> : <><Icon name="sparkle" size={14} />AIで優先度</>}</button>
+      </div></div>
+    {finding && <div className="tasks-find">
+      <input className="text" autoFocus aria-label="タスクを検索" placeholder="タスクを検索" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); setFinding(false); } }} />
+      <select className="text" aria-label="プロジェクトで絞り込む" value={proj} onChange={(e) => setProj(e.target.value)}><option value="">全プロジェクト</option><option value="-">プロジェクトなし</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+    </div>}
+    {!open.length && !done.length ? <div className="empty">{q || proj ? '条件に合うタスクはありません。' : 'タスクはありません。Inboxで「タスクに追加」するか、Todayから追加できます。'}</div> : (<>
+      {sections.map((sec) => (sec.items.length || sec.key === 'today') ? (
+        <section key={sec.key} className={`tsec tsec-${sec.key}`} aria-label={sec.label} {...drop(sec.key)}>
+          <h2 className="tsec-h">{sec.label}<span className="n">{sec.items.length}</span>{sec.hint && <span className="hint">{sec.hint}</span>}</h2>
+          {sec.items.length ? sec.items.slice(0, 300).map(row) : <div className="tsec-empty">ここにタスクをドラッグすると今日やるに入ります</div>}
+        </section>) : null)}
+      {done.length > 0 && <section className="tsec tsec-done" aria-label="完了">
+        <button className="tsec-h as-btn" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}><Icon name={showDone ? 'chevronDown' : 'chevronRight'} size={14} />完了<span className="n">{done.length}</span></button>
+        {showDone && done.slice(0, 200).map(row)}
+      </section>}
+    </>)}
   </>);
 }
 
