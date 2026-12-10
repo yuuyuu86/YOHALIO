@@ -46,7 +46,7 @@ describe('下調べ: breakdown', () => {
     if (!id) { const c = s.createTask({ title: '招待: 定例 @ 2030年1月10日(木) 14:00～15:00 (JST)' }); id = c.ok ? c.data.id : ''; }
     else s.acceptTask(id, 1);
     // manual tasks have no source; give it one so the subject is read
-    const out = await runPrep(db, s, id!, { cred: null, prefs: { calendar: false, gmail: false }, ai: async () => '{"subtasks":[{"title":"資料を読む","minutes":15,"due":null}]}' });
+    const out = await runPrep(db, s, id!, { cred: null, prefs: { calendar: false, gmail: false }, ai: async () => '{"subtasks":[{"title":"資料を読む","minutes":30,"due":null},{"title":"論点をまとめる","minutes":30,"due":null}]}' });
     const kids = s.listTasks().filter((t) => t.parent_id === id);
     expect(out.count).toBe(kids.length); expect(kids.length).toBeGreaterThan(0);
     expect(s.getTask(id!)!.prep_status).toBe('done');
@@ -54,4 +54,19 @@ describe('下調べ: breakdown', () => {
     await runPrep(db, s, id!, { cred: null, prefs: { calendar: false, gmail: false }, ai: null });
     expect(s.listTasks().filter((t) => t.parent_id === id).length).toBeLessThanOrEqual(5);
   });
+});
+
+import { consolidate } from '../src/core/prep';
+describe('subtasks stay coarse', () => {
+  const st = (title: string, minutes: number) => ({ title, minutes, dueAt: null });
+  it('folds tiny steps into the next real one', () => {
+    const r = consolidate([st('フォームを開く', 5), st('アンケートに回答する', 15), st('完了画面を確認する', 5)]);
+    expect(r).toEqual([]); // 25 min in all: not worth splitting
+  });
+  it('keeps meaningful steps, folds the trivial, at most 4', () => {
+    const r = consolidate([st('リンクを確認', 5), st('資料を読む', 30), st('下書き', 90), st('見直し', 30), st('提出', 10), st('提出確認', 5), st('清書', 45)]);
+    expect(r.length).toBeLessThanOrEqual(4); expect(r.every((x) => x.minutes >= 15)).toBe(true);
+    expect(r.reduce((s, x) => s + x.minutes, 0)).toBe(215);
+  });
+  it('a single step is no split', () => { expect(consolidate([st('作る', 120)])).toEqual([]); });
 });

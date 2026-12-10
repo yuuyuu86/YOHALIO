@@ -2,7 +2,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Service, TaskRow } from '../core/service';
 import { CalendarMirror } from '../core/calendar';
-import { aiPrompt, inviteFromSubject, noteOf, parseAi, parseIcs, readMail, ruleBreakdown, type PrepContext, type Subtask } from '../core/prep';
+import { aiPrompt, consolidate, inviteFromSubject, noteOf, parseAi, parseIcs, readMail, ruleBreakdown, type PrepContext, type Subtask } from '../core/prep';
 import { gasCall, type GasCred } from './integrations';
 
 const D = 86_400_000;
@@ -81,7 +81,7 @@ export async function runPrep(db: DatabaseSync, svc: Service, taskId: string, de
     const ctx = await gatherContext(db, svc, deps.cred, t, deps.prefs, deps.now);
     let items: Subtask[] | null = null; let by: 'ai' | 'rules' = 'rules';
     if (deps.ai) { try { items = parseAi(await deps.ai(aiPrompt(ctx)), ctx); if (items) by = 'ai'; } catch { items = null; } }
-    if (!items) items = ruleBreakdown(ctx);
+    if (!items) items = consolidate(ruleBreakdown(ctx));
     svc.replaceSubtasks(taskId, items.map((i) => ({ title: i.title, minutes: i.minutes, dueAt: i.dueAt })));
     // An invitation's real deadline is the meeting itself.
     if (ctx.invite && !t.due_at) db.prepare("UPDATE tasks SET due_at=?, deadline_certainty='confirmed' WHERE id=?").run(ctx.invite.startAt, taskId);
