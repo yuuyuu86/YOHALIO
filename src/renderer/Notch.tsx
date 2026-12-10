@@ -64,7 +64,7 @@ function useWaterBlob(target: number) {
 /** The edge blob: a thin bump at rest that swells out ("ウニョン") under the pointer, with the brand O inside. */
 function Mark({ edge, open, alert }: { edge: NotchPrefs['edge']; open: boolean; alert: boolean }) {
   const v = edge === 'right' || edge === 'left';
-  const { depth, squash, sway } = useWaterBlob(open ? 34 : 9);
+  const { depth, squash, sway } = useWaterBlob(open ? 40 : 17);
   return (<span className="yo-tile">
     <svg className="yo-blob" width={v ? THICK : LEN} height={v ? LEN : THICK} aria-hidden="true">
       <path d={blobPath(edge, depth, squash, sway)} />
