@@ -728,7 +728,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
       : (plan.scheduled ?? []).filter((x) => x.startAt >= d0 && x.startAt < d0 + 86_400_000).map((x) => ({ start: Math.round((x.startAt - d0) / 60000), end: Math.round((x.endAt - d0) / 60000), title: x.title, kind: 'work timed', key: x.taskId }))),
   ].filter((b) => b.end > DAY_START && b.start < DAY_END).map((b) => ({ ...b, start: Math.max(b.start, DAY_START), end: Math.min(b.end, DAY_END) }));
   const [nowMin, setNowMin] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
-  useEffect(() => { const t = setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 60_000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 20_000); return () => clearInterval(t); }, []);
   const packed = packBlocks(blocks, px);
   const days = [now];
   const cal = useCalDrag({ days, dayStart: DAY_START, dayEnd: DAY_END, pxPerHour: H, canCreate: !!caps?.create, canPatch: !!caps?.patch,
@@ -762,6 +762,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
           <b>{e.title}</b><small>{hm(s)} – {hm(en)}</small>{caps?.patch && <i {...cal.resizeProps(e, 0)} />}
         </div>); })}
       <Ghost cal={cal} day={0} px={px} gap={1} />
+      {isTodayView && <div className="past" style={{ top: 0, height: px(nowMin) }} aria-hidden="true" />}
       {isTodayView && nowMin >= DAY_START && nowMin <= DAY_END && <div className="now-line" style={{ top: px(nowMin) }} aria-label={`現在 ${hm(nowMin)}`}><span>{hm(nowMin)}</span></div>}
     </div>
     </div>

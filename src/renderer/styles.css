@@ -483,7 +483,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .later-row { gap: 10px; }
 .later-row .tile.provider { width: 28px; height: 28px; border-radius: 7px; }
 .later-row .tile.provider svg { width: 15px; height: 15px; }
-.tl-scroll .now-line span { left: auto; right: 2px; top: -15px; padding: 0 3px; font-size: 10.5px; border-radius: 3px; } /* inside the scroller, a label left of the axis was clipped */
+.tl-scroll .now-line span { left: -44px; right: auto; top: -10px; width: 40px; box-sizing: border-box; text-align: center; padding: 2px 0; font-size: 11px; line-height: 14px; border-radius: 9px; background: var(--danger); color: #fff; } /* the time sits on the hour axis, over the hour labels */
 .day-nav { display: flex; align-items: center; gap: 4px; margin: -4px 0 8px; }
 .day-nav .subtitle { margin: 0; min-width: 0; }
 .day-nav em { font-style: normal; color: var(--text-3, #6B7280); }
@@ -622,3 +622,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 /* Today rows in the one-line style */
 .today-row.trow .tcol { flex: none; }
 .today-row.trow.next { background: var(--surface); border-radius: 10px; }
+
+/* Now is easy to find: a bold line above the blocks, its time as a red pill on the hour axis, and the hours already gone dimmed. */
+.daypane .now-line { z-index: 5; border-top-width: 2px; left: 0; box-shadow: 0 0 0 1px var(--bg); }
+.daypane .now-line::before { left: -5px; top: -6px; width: 10px; height: 10px; }
+.timeline .past { position: absolute; left: 0; right: 0; background: var(--text); opacity: .035; pointer-events: none; z-index: 1; }
