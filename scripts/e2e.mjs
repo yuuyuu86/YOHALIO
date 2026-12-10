@@ -25,7 +25,7 @@ const submit = (selector) => ev(`document.querySelector(${JSON.stringify(selecto
 const text = () => ev('document.body.innerText');
 const openTask = (title) => ev(`(()=>{const o=[...document.querySelectorAll('main .opener')].find(e=>e.querySelector('.t')?.textContent===${JSON.stringify(title)});if(o){o.click();return true}return false})()`);
 const until = async (expr, ms = 5000) => { for (let t = 0; t < ms; t += 250) { if (await ev(expr)) return true; await sleep(250); } return false; };
-const nav = async (s) => { await ev(`[...document.querySelectorAll('nav.side .nav')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(s)})).click()`); await sleep(350); };
+const nav = async (s) => { await ev(`document.querySelector('nav.side .nav[data-screen=${JSON.stringify(s)}]').click()`); await sleep(350); };
 let failed = 0; const check = (n, c) => { console.log(c ? 'PASS' : 'FAIL', n); if (!c) failed++; };
 
 try {
@@ -82,10 +82,11 @@ try {
   await ev(`[...document.querySelectorAll('.row.clickable')].find(r=>r.textContent.includes('アプリ開発')).click()`); await sleep(300);
   for (const t of ['ログイン画面の実装', 'チームへの進捗共有']) { await type('input[aria-label="アプリ開発 にタスクを追加"]', t); await submit('input[aria-label="アプリ開発 にタスクを追加"]'); await sleep(400); }
   check('tasks added to a project', (await text()).includes('ログイン画面の実装'));
-  await click('デモデータを同期'); await sleep(700);
-  const cw = await text();
-  check('classroom demo: Tokyo due shown, failed submission is unknown', cw.includes('2026/12/7 12:00') && cw.includes('不明(取得できていません)'));
   await shot('03_projects');
+  await nav('Settings'); await click('一般'); await sleep(300); await click('デモデータを同期'); await sleep(700);
+  const cw = await text();
+  check('classroom demo (Settings, developer view): due shown as 12/7 12:00, failed submission is unknown', cw.includes('12/7 12:00') && cw.includes('不明(取得できていません)'));
+  check('Projects has no Classroom demo and no stat cards', await (async () => { await nav('Projects'); return ev(`!document.querySelector('main .stats') && !document.body.innerText.includes('デモデータを同期')`); })());
 
   // Today
   await nav('Today');
@@ -104,8 +105,8 @@ try {
   await openTask('手動タスク'); await sleep(300);
   await ev(`(()=>{const sel=[...document.querySelectorAll('.modal select')][0];const o=[...sel.options].find(o=>o.text==='学校の課題');sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await submit('.modal select'); await sleep(600);
-  check('task moved to another project via editor', await ev(`[...document.querySelectorAll('.row.plain')].some(r=>r.textContent.includes('手動タスク')&&r.querySelector('.s').textContent.startsWith('学校の課題'))`));
-  check('edit saves user deadline as confirmed (no 推定)', await ev(`[...document.querySelectorAll('.due')].some(e=>e.title==='期限 2026-12-20')`));
+  check('task moved to another project via editor', await ev(`window.yohalio.tasks().then(ts=>ts.some(t=>t.title==='手動タスク'&&t.project_name==='学校の課題'))`));
+  check('edit saves user deadline as confirmed (no 推定)', await ev(`[...document.querySelectorAll('.due')].some(e=>e.title==='期限 12/20')`));
   check('relative due shown', (await text()).includes('あと14日') || (await text()).includes('12/20まで'));
   await shot('01_today');
 

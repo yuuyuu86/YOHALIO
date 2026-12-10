@@ -17,6 +17,8 @@ type Mem = R<'memories'>[number];
 type InboxItem = R<'inbox'>[number];
 
 const api = () => window.yohalio;
+/** What the user sees for each screen (the keys stay English inside the app). */
+const JA: Record<Screen, string> = { Today: '今日', Tasks: 'タスク', Inbox: '受信箱', Projects: 'プロジェクト', Calendar: 'カレンダー', 'AI Agents': 'AI', Memory: 'メモリー', Settings: '設定' };
 const NAV: { s: Screen; icon: string }[] = [
   { s: 'Today', icon: 'today' }, { s: 'Tasks', icon: 'check' }, { s: 'Inbox', icon: 'inbox' }, { s: 'Projects', icon: 'folder' },
   { s: 'Calendar', icon: 'calendar' }, { s: 'AI Agents', icon: 'sparkle' }, { s: 'Memory', icon: 'memory' },
@@ -40,7 +42,11 @@ const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0
 const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? `${m % 60}分` : ''}` : `${m}分`);
 const dayLabel = (d: Date) => `${d.getMonth() + 1}月${d.getDate()}日 ${WEEK[d.getDay()]}曜日`;
 const when = (ms: number) => { const d = new Date(ms); const t = new Date(); const time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === t.toDateString() ? `今日 ${time}` : `${d.getMonth() + 1}/${d.getDate()} ${time}`; };
-const deadline = (t: TaskRow) => (t.due_date ? `${t.due_date}${t.deadline_certainty === 'confirmed' ? '' : '(推定)'}` : t.due_at ? new Date(t.due_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null);
+/** One way to write a date everywhere: 「12/11」「12/7 12:00」, with the year only when it is not this year. */
+const md = (d: Date) => `${d.getFullYear() !== new Date().getFullYear() ? `${d.getFullYear()}/` : ''}${d.getMonth() + 1}/${d.getDate()}`;
+const fmtDate = (ms: number, withTime = true) => { const d = new Date(ms); return withTime ? `${md(d)} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : md(d); };
+const fmtDay = (ymdS: string) => { const [y, m, dd] = ymdS.split('-').map(Number); return md(new Date(y, m - 1, dd)); };
+const deadline = (t: TaskRow) => (t.due_date ? `${fmtDay(t.due_date)}${t.deadline_certainty === 'confirmed' ? '' : '(推定)'}` : t.due_at ? fmtDate(t.due_at) : null);
 /** Relative deadline with a tone: overdue / today / soon / later. Never guesses a time that is not set. */
 function dueInfo(t: TaskRow): { text: string; tone: '' | 'bad' | 'warn' } | null {
   let d: Date | null = null;
@@ -187,12 +193,14 @@ export function App() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
+  useEffect(() => { const f = () => void refresh(); window.addEventListener('yohalio-refresh', f); return () => window.removeEventListener('yohalio-refresh', f); }, [refresh]);
   useEffect(() => { const f = (e: Event) => { const d = (e as CustomEvent<{ id: string; on: boolean }>).detail; const t = tasks.find((x) => x.id === d.id); if (t && isActive(t) && isToday(t) !== d.on) void taskActions.today(t, d.on); }; window.addEventListener('yohalio-today', f); return () => window.removeEventListener('yohalio-today', f); });
   useEffect(() => window.yohalioEvents.on((e) => { if (e.type === 'synced') void refresh(); if (e.type === 'navigate' && (NAV.some((n) => n.s === e.screen) || e.screen === 'Settings')) { go(e.screen as Screen); void refresh(); } }), [refresh]);
   useEffect(() => { const f = () => void refresh(); window.addEventListener('focus', f); return () => window.removeEventListener('focus', f); }, [refresh]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
 
   /** Runs an action, shows errors inline, refreshes data. */
+  const [rightPrefs, setRightPrefs] = useState<Partial<Record<Screen, boolean>>>(() => { try { return JSON.parse(localStorage.getItem('yohalio.rightOpen') ?? '{}'); } catch { return {}; } });
   const act = useCallback(async <T,>(p: Promise<Result<T>>, okMsg?: string, undo = false): Promise<Result<T>> => {
     const r = await p;
     if (!r.ok) setError(r.error.message); else { setError(''); if (okMsg) setToast({ msg: okMsg, undo }); }
@@ -222,7 +230,11 @@ export function App() {
       <div className="splash-tag">{boot === 'loading' ? 'Less management. More life.' : '起動に失敗しました。アプリを再起動してください。データは変更されていません。'}</div>
     </div>);
 
-  const hasRight = screen !== 'Settings';
+  const rightDefault = !(screen === 'Tasks' || screen === 'Inbox' || screen === 'Projects');
+  const rightOpen = rightPrefs[screen] ?? rightDefault;
+  const setRightOpen = (on: boolean) => { const n = { ...rightPrefs, [screen]: on }; setRightPrefs(n); localStorage.setItem('yohalio.rightOpen', JSON.stringify(n)); };
+  const hasRight = screen !== 'Settings' && rightOpen;
+  const canRight = screen !== 'Settings';
   const collapsed = sideW < 120 || winW < 980;
   const sideEff = collapsed ? 64 : sideW;
   const rightAsDrawer = winW < 1180;
@@ -239,18 +251,19 @@ export function App() {
         {collapsed ? <button className="nav" title="検索(⌘K)" aria-label="検索" onClick={() => { setSideW(220); setTimeout(() => document.querySelector<HTMLInputElement>('.search input')?.focus(), 60); }}><Icon name="search" /></button>
           : <Search onOpen={(kind) => go(kind === 'task' ? 'Today' : 'Inbox')} />}
         {NAV.map(({ s, icon }, i) => (
-          <button key={s} className="nav" title={`${s}(⌘${i + 1})`} aria-label={collapsed ? s : undefined} aria-current={screen === s ? 'page' : undefined} onClick={() => go(s)} {...(s === 'Today' ? dropToday : {})}>
-            <Icon name={icon} /><span className="lbl">{s}</span>{s === 'Inbox' && candidates.length > 0 && <span className="count" aria-label={`${candidates.length}件の確認待ち`}>{candidates.length}</span>}
+          <button key={s} data-screen={s} className="nav" title={`${JA[s]}(⌘${i + 1})`} aria-label={collapsed ? JA[s] : undefined} aria-current={screen === s ? 'page' : undefined} onClick={() => go(s)} {...(s === 'Today' ? dropToday : {})}>
+            <Icon name={icon} /><span className="lbl">{JA[s]}</span>{s === 'Inbox' && candidates.length > 0 && <span className="count" aria-label={`${candidates.length}件の確認待ち`}>{candidates.length}</span>}
           </button>))}
-        <div className="side-label"><span className="lbl">PROJECTS</span></div>
+        <div className="side-label"><span className="lbl">プロジェクト</span></div>
         {projects.slice(0, 8).map((p) => <button key={p.id} className="nav proj-nav" title={p.name} aria-label={collapsed ? p.name : undefined} onClick={() => go('Projects')}><span className="swatch" style={{ background: p.color ?? '#4B5563' }} /><span className="lbl">{p.name}</span></button>)}
         <button className="nav proj-nav muted" title="新規プロジェクト" aria-label={collapsed ? '新規プロジェクト' : undefined} onClick={() => go('Projects')}><Icon name="plus" size={14} /><span className="lbl">新規プロジェクト</span></button>
         <div className="spacer" />
-        <button className="nav" title="Settings(⌘,)" aria-label={collapsed ? 'Settings' : undefined} aria-current={screen === 'Settings' ? 'page' : undefined} onClick={() => go('Settings')}><Icon name="gear" /><span className="lbl">Settings</span></button>
+        <button data-screen="Settings" className="nav" title="設定(⌘,)" aria-label={collapsed ? '設定' : undefined} aria-current={screen === 'Settings' ? 'page' : undefined} onClick={() => go('Settings')}><Icon name="gear" /><span className="lbl">設定</span></button>
         <Resizer side="left" value={sideEff} min={64} max={340} onChange={(w) => setSideW(w < 140 ? 64 : Math.max(180, w))} onReset={() => setSideW(220)} label="サイドバーの幅" />
       </nav>
 
       <main className="main" aria-label={screen}>
+        {canRight && !rightOpen && <button className="pane-open-tab" onClick={() => setRightOpen(true)} title="右にカレンダーを出す"><Icon name="calendar" size={14} />カレンダーを開く</button>}
         {hasRight && rightAsDrawer && <button className="btn drawer-toggle" aria-expanded={drawer} aria-controls="right-pane" onClick={() => setDrawer(!drawer)}><Icon name={drawer ? 'close' : 'calendar'} size={16} />{drawer ? '閉じる' : RIGHT_LABEL[screen]}</button>}
         <div className="screen" key={screen} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         {error && <div role="alert" className="err">{error}</div>}
@@ -266,6 +279,7 @@ export function App() {
       </main>
 
       {hasRight && <aside id="right-pane" className={rightCls} aria-label={RIGHT_LABEL[screen]} style={rightAsDrawer ? { width: Math.min(rightW, winW - 80) } : undefined}>
+        {!rightAsDrawer && !rightDefault && <button className="btn ghost sm pane-close" aria-label="右のパネルを閉じる" title="閉じる" onClick={() => setRightOpen(false)}><Icon name="close" size={14} /></button>}
         {!rightAsDrawer && <Resizer side="right" value={rightEff} min={260} max={Math.max(260, Math.min(560, winW - sideEff - 480))} onChange={setRightW} onReset={() => setRightW(340)} label="右パネルの幅" />}
         {(screen === 'Today' || screen === 'Tasks' || screen === 'Inbox' || screen === 'Projects') && <DayPane plan={plan} projects={screen === 'Projects' ? projects : undefined} caps={caps} onEdit={setEvEdit} onMove={moveEvent} />}
         {screen === 'Calendar' && <PlanningPane plan={plan} />}
@@ -278,7 +292,7 @@ export function App() {
       {editing && <TaskEditor task={tasks.find((x) => x.id === editing.id) ?? editing} projects={projects} onClose={() => setEditing(null)} act={act} a={taskActions} />}
       {help && <Modal title="キーボードショートカット" onClose={() => setHelp(false)}>
         <dl className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
-          {[['⌘1 〜 ⌘7', '画面を切り替え'], ['⌘,', 'Settings'], ['⌘N', 'タスクを追加'], ['⌘K', '検索'], ['⌘Z', '元に戻す'], ['ダブルクリック', 'タスク名を変更'], ['Esc', '閉じる'], ['T', '選択中のタスクを今日やる/外す'], ['ドラッグ', 'タスクを Today へ'], ['?', 'この一覧']].flatMap(([k, v]) => [<dt key={`k${k}`}><kbd className="kbd">{k}</kbd></dt>, <dd key={`v${k}`}>{v}</dd>])}
+          {[['⌘1 〜 ⌘7', '画面を切り替え'], ['⌘,', '設定'], ['⌘N', 'タスクを追加'], ['⌘K', '検索'], ['⌘Z', '元に戻す'], ['ダブルクリック', 'タスク名を変更'], ['Esc', '閉じる'], ['T', '選択中のタスクを今日やる/外す'], ['ドラッグ', 'タスクを「今日」へ'], ['?', 'この一覧']].flatMap(([k, v]) => [<dt key={`k${k}`}><kbd className="kbd">{k}</kbd></dt>, <dd key={`v${k}`}>{v}</dd>])}
         </dl>
         <div className="actions"><button className="btn primary" onClick={() => setHelp(false)}>閉じる</button></div>
       </Modal>}
@@ -544,13 +558,15 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
   const soon = later.filter((t) => dueInfo(t)).sort((x, y) => (x.due_at ?? Date.parse(x.due_date ?? '9999')) - (y.due_at ?? Date.parse(y.due_date ?? '9999'))).slice(0, 5);
   const urgent = soon.filter((t) => dueInfo(t)?.tone === 'bad').length;
   const [notesOpen, setNotesOpen] = useState(false);
+  const [openKids, setOpenKids] = useState<Set<string>>(() => readOpen());
+  const toggleKids = (id: string) => { const s2 = readOpen(); if (s2.has(id)) s2.delete(id); else s2.add(id); localStorage.setItem(OPEN_KEY, JSON.stringify([...s2].slice(-500))); setOpenKids(new Set(s2)); };
   // 2) Today's flow: Google events and today's tasks in one list, by time.
   const flow = [
     ...eventsOn(plan, now).map((e) => ({ kind: 'event' as const, key: `e${e.eventId}`, at: e.start, e })),
     ...tasks.map((t) => { const p = [t, ...kidsOf(t.id)].map((x) => placedBy.get(x.id)).filter((x): x is NonNullable<typeof x> => !!x).sort((x, y) => x.start.localeCompare(y.start))[0]; return { kind: 'task' as const, key: t.id, at: p ? toMin(p.start) : 24 * 60 + 1, t }; }),
   ].sort((x, y) => x.at - y.at);
   return (<>
-    <div className="head"><div><h1 className="title">Today</h1><div className="subtitle">{dayLabel(now)}{tasks.length ? ` ・ ${tasks.length}件 ${dur(total)}` : ''}</div></div></div>
+    <div className="head"><div><h1 className="title">{JA['Today']}</h1><div className="subtitle">{dayLabel(now)}{tasks.length ? ` ・ ${tasks.length}件 ${dur(total)}` : ''}</div></div></div>
 
     {focus ? (
       <div className={`now-card ${focus.status === 'in_progress' ? 'running' : ''}`} aria-label="今やること">
@@ -603,20 +619,24 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
               <div className="tcol">{hm(x.e.start)}</div><img src={calendarIcon} alt="" width={16} height={16} />
               <div className="grow"><div className="t">{x.e.title}</div></div><span className="meta">{hm(x.e.start)}–{hm(x.e.end)}</span>
             </div>); }
-          const t = x.t; const kids = kidsOf(t.id); const tm = rowTime(t, kids); const first = focus && (focus.id === t.id || focus.parent_id === t.id); const kidRun = kids.find((k) => k.status === 'in_progress'); const nxt = first ? focus : next && (next.id === t.id || next.parent_id === t.id) ? next : undefined;
+          const t = x.t; const kids = kidsOf(t.id); const tm = rowTime(t, kids); const first = focus && (focus.id === t.id || focus.parent_id === t.id); const nxt = first ? focus : next && (next.id === t.id || next.parent_id === t.id) ? next : undefined;
+          const ko = kids.filter((k) => k.status !== 'completed'); const n = kids.length; const unfolded = openKids.has(t.id); const d = dueBrief(t);
+          const running = t.status === 'in_progress' || ko.some((k) => k.status === 'in_progress');
           return (<Fragment key={x.key}>
-          <div className={`row plain today-row ${first ? 'next' : ''} ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
+          <div className={`row plain trow today-row ${first ? 'next' : ''} ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
             <div className={`tcol ${tm.state}`} title={tm.state === 'out' ? '今日のカレンダーに入りきりませんでした' : '右のカレンダーに入っている時間'}>{tm.label}</div>
             <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
-            <div className="grow opener" role="button" tabIndex={0} title={sourceLabel(t)} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}>
-              <div className="t pri-line"><PriMark t={t} />{t.title}</div>
-              <div className="s"><span className="src">{sourceLabel(t)}</span>{t.status === 'in_progress' ? <span className="chip info"><span className="bullet" />作業中</span> : kidRun ? <span className="chip info"><span className="bullet" />作業中: {kidRun.title.slice(0, 24)}</span> : null}{dueInfo(t) && <span className={`due ${dueInfo(t)!.tone}`} title={`期限 ${deadline(t)}`}>{dueInfo(t)!.text}</span>}</div>
+            <div className="grow opener" role="button" tabIndex={0} title={first ? '上の「今やること」に出ています' : sourceLabel(t)} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}>
+              <div className="t pri-line"><PriMark t={t} /><span className="oneline-plain">{t.title}</span>{running && <span className="run-dot" title="作業中" />}</div>
             </div>
-            {providerOf(t) !== 'manual' && <ProviderTile p={providerOf(t)} />}
-            {nxt && nxt.status !== 'in_progress' && <button className="btn primary sm hover-act" title={nxt.id === t.id ? '' : `次のサブタスク「${nxt.title}」を開始`} onClick={() => start(nxt)}><Icon name="play" size={13} />開始</button>}
-            <Menu label={`${t.title} のメニュー`} items={[...priItems(t, a), { label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+            {n > 0 && <button className={`sub-toggle chip-btn ${unfolded ? 'open' : ''}`} aria-expanded={unfolded} aria-label={`サブタスク ${n}件(完了 ${n - ko.length})`} onClick={() => toggleKids(t.id)}>{n - ko.length}/{n}<Icon name={unfolded ? 'chevronDown' : 'chevronRight'} size={12} /></button>}
+            {d && <span className={`due ${d.tone}`} title={`期限 ${deadline(t)}`}>{d.text}</span>}
+            <span className="row-acts">
+              {nxt && nxt.status !== 'in_progress' && <button className="btn primary sm" title={nxt.id === t.id ? '' : `次のサブタスク「${nxt.title}」を開始`} onClick={() => start(nxt)}><Icon name="play" size={13} />開始</button>}
+              <Menu label={`${t.title} のメニュー`} items={[...priItems(t, a), { label: '今日から外す', icon: 'undo', onClick: () => a.today(t, false) }, { label: '削除', icon: 'trash', danger: true, onClick: () => a.remove(t) }]} />
+            </span>
           </div>
-          <Subtasks parent={t} kids={kids} parentToday={isToday(t)} a={a} completing={completing} complete={completeAnimated} nextId={next?.id} slot={slotOf} start={start} />
+          {n > 0 && unfolded && <SubList parent={t} kids={ko} a={a} completing={completing} complete={completeAnimated} />}
           </Fragment>); })}
       </div>)}
     </div>
@@ -678,6 +698,17 @@ function useTimeZoom(key: string, hoursCount: number, base: number, fill: boolea
   return { ref, hourPx, zoom: z, reset: () => { setZ(1); localStorage.setItem(key, '1'); } };
 }
 
+/** Short blocks get a minimum height, so back-to-back ones would draw on top of each other: those are shown as one 「A ほかN件」 block. */
+const MIN_BLOCK = 15;
+function packBlocks<B extends { start: number; end: number; title: string; key: string; kind: string }>(bs: B[], px: (m: number) => number): (B & { all: B[] })[] {
+  const out: (B & { all: B[] })[] = [];
+  for (const b of [...bs].sort((x, y) => x.start - y.start)) {
+    const last = out[out.length - 1];
+    if (last && last.kind === b.kind && px(b.start) < px(last.start) + Math.max(px(last.end) - px(last.start), MIN_BLOCK) - 1) { last.all.push(b); last.end = Math.max(last.end, b.end); continue; }
+    out.push({ ...b, all: [b] });
+  }
+  return out;
+}
 function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; projects?: Project[]; caps: EditCaps; onEdit: (e: EventEdit) => void; onMove: MoveFn }) {
   const { DAY_START: WORK_START, DAY_END: WORK_END, WORK_LIMIT, PROTECTED, hasBreak } = hoursOf(plan);
   // The view always shows the whole day; working hours (Settings › 一般) are left unshaded.
@@ -698,6 +729,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
   ].filter((b) => b.end > DAY_START && b.start < DAY_END).map((b) => ({ ...b, start: Math.max(b.start, DAY_START), end: Math.min(b.end, DAY_END) }));
   const [nowMin, setNowMin] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
   useEffect(() => { const t = setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 60_000); return () => clearInterval(t); }, []);
+  const packed = packBlocks(blocks, px);
   const days = [now];
   const cal = useCalDrag({ days, dayStart: DAY_START, dayEnd: DAY_END, pxPerHour: H, canCreate: !!caps?.create, canPatch: !!caps?.patch,
     onCreate: (s, e) => onEdit({ mode: 'new', startAt: s, endAt: e }), onOpen: (id) => onEdit({ mode: 'edit', eventId: id }), onChange: onMove });
@@ -710,7 +742,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
   // When zoomed in, open at the current time.
   useEffect(() => { const el = tz.ref.current; if (el && el.scrollHeight > el.clientHeight + 4) el.scrollTop = Math.max(0, px(isTodayView && nowMin >= WORK_START - 60 ? nowMin : WORK_START) - el.clientHeight / 3); }, [tz.hourPx > 0, off]); // eslint-disable-line react-hooks/exhaustive-deps
   return (<div className="daypane">
-    <div className="rp-head"><h2 className="title" style={{ fontSize: 24 }}>Calendar</h2>{Math.abs(tz.zoom - 1) > 0.01 && <button className="btn sm ghost" title="ピンチで拡大・縮小できます" onClick={tz.reset}>{Math.round(tz.zoom * 100)}% ・ 元に戻す</button>}</div>
+    <div className="rp-head"><h2 className="title" style={{ fontSize: 24 }}>カレンダー</h2>{Math.abs(tz.zoom - 1) > 0.01 && <button className="btn sm ghost" title="ピンチで拡大・縮小できます" onClick={tz.reset}>{Math.round(tz.zoom * 100)}% ・ 元に戻す</button>}</div>
     <div className="day-nav">
       <button className="btn sm ghost" aria-label="前の日" title="前の日" disabled={off <= -7} onClick={() => setOff((o) => o - 1)}>‹</button>
       <span className="subtitle" aria-live="polite">{dayLabel(now)}{!isTodayView && <em> ・ {off < 0 ? `${-off}日前` : `${off}日後`}</em>}</span>
@@ -721,9 +753,9 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
     <div className={`timeline ${caps?.create ? 'creatable' : ''} ${H < 40 ? 'tight' : ''}`} style={{ height: (hours.length - 1) * H }} {...cal.colProps(0)}>
       {hours.map((h) => <div className="hour" key={h} style={{ height: h === hours[hours.length - 1] ? 0 : H }}><span>{h}:00</span></div>)}
       <div className="offhours" style={{ top: 0, height: px(WORK_START) }} aria-hidden="true" /><div className="offhours" style={{ top: px(WORK_END), height: px(DAY_END) - px(WORK_END) }} aria-hidden="true" />
-      {blocks.map((b) => (
-        <div key={b.key} className={`tblock ${b.kind} ${b.end - b.start < 45 ? 'short' : ''} ${px(b.end) - px(b.start) < 24 ? 'tiny' : ''}`} style={{ top: px(b.start) + 1, height: Math.max(px(b.end) - px(b.start) - 2, 15) }} title={`${b.title} ${hm(b.start)} – ${hm(b.end)}`}>
-          <b>{b.title}</b><small>{hm(b.start)} – {hm(b.end)}</small>
+      {packed.map((b) => (
+        <div key={b.key} className={`tblock ${b.kind} ${b.end - b.start < 45 ? 'short' : ''} ${px(b.end) - px(b.start) < 24 ? 'tiny' : ''}`} style={{ top: px(b.start) + 1, height: Math.max(px(b.end) - px(b.start) - 2, 15) }} title={b.all.map((x) => `${x.title} ${hm(x.start)} – ${hm(x.end)}`).join('\n')}>
+          <b>{b.all.length > 1 ? `${b.title} ほか${b.all.length - 1}件` : b.title}</b><small>{hm(b.start)} – {hm(b.end)}</small>
         </div>))}
       {evs.map((e) => { const s = Math.max(e.start, DAY_START), en = Math.min(e.end, DAY_END); return (
         <div key={e.eventId} className={`tblock fixed ${en - s < 45 ? 'short' : ''} ${px(en) - px(s) < 24 ? 'tiny' : ''} ${caps?.patch ? 'editable' : ''}`} style={{ top: px(s) + 1, height: Math.max(px(en) - px(s) - 2, 15) }} title={`${e.title} ${hm(s)} – ${hm(en)}`} {...cal.eventProps(e, 0)}>
@@ -846,7 +878,7 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
     </Fragment>);
   };
   return (<>
-    <div className="head"><div><h1 className="title">Tasks</h1></div>
+    <div className="head"><div><h1 className="title">{JA['Tasks']}</h1></div>
       <div className="head-acts">
         <button className={`btn ghost icon-btn ${finding || q || proj ? 'on' : ''}`} aria-label="絞り込み・検索" aria-expanded={finding} onClick={() => setFinding(!finding)}><Icon name="search" size={16} /></button>
         <button className="btn ghost" disabled={judging} onClick={() => void aiJudge()} title="期限・本文の内容から、AI(Codex)が高・中・低を決めます。自分で決めた優先度は変えません">{judging ? <><span className="spin" />判定中…</> : <><Icon name="sparkle" size={14} />AIで優先度</>}</button>
@@ -994,17 +1026,10 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
   const LABEL: Record<string, string> = { candidate: 'タスク候補にしました', review: '要確認として残しました(宛先・担当が不明)', ignore: '依頼ではないため無視しました', review_update: '既存の予定・タスクの更新の可能性があります' };
   return (<>
     <div className="head">
-      <div><h1 className="title">Inbox</h1><div className="subtitle">取り込んだ依頼を確認します。タスクに追加しても、Todayで「今日やる」を選ぶまで予定には入りません。</div></div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        {candidates.length > 0 && <button className="btn primary" onClick={() => setTriage(true)}><Icon name="inbox" size={14} />{candidates.length}件を仕分ける</button>}
-        <button className={`btn ${candidates.length ? '' : 'primary'}`} onClick={() => composer.current?.focus()}><Icon name="plus" size={14} />新規</button>
-      </div>
+      <div><h1 className="title">{JA['Inbox']}</h1><div className="subtitle">{candidates.length ? `確認待ち ${candidates.length}件` : '確認待ちはありません'}。タスクに追加しても、「今日」に入れるまで予定には入りません。</div></div>
+      {candidates.length > 0 && <button className="btn primary" onClick={() => setTriage(true)}><Icon name="inbox" size={14} />{candidates.length}件を仕分ける</button>}
     </div>
     {triage && <SwipeTriage candidates={candidates} act={act} onClose={() => setTriage(false)} />}
-    <div className="banner">
-      <Icon name="sparkle" size={22} />
-      <div><div className="b-title">{inbox.length}件のメッセージを整理しました</div><div className="b-text">{candidates.length ? `${candidates.length}件の確認が必要です。` : '確認が必要なものはありません。'}依頼かどうかの判定はこのMacの中で行い、タスクに追加しても、Todayで「今日やる」を選ぶまで予定には入りません。</div></div>
-    </div>
     {candidates.length === 0 ? <div className="empty">確認待ちの依頼はありません。</div> : (
       <>
       {picked.length > 0 && <div className="bulkbar">
@@ -1020,14 +1045,14 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
           <div className="grow">
             <div className="t">{t.title}</div>
             {t.source_text && <button className={`src-snippet ${expanded === t.id ? 'open' : ''}`} aria-expanded={expanded === t.id} title={expanded === t.id ? '閉じる' : '原文を全部見る'} onClick={() => setExpanded(expanded === t.id ? null : t.id)}>{expanded === t.id ? t.source_text : t.source_text.replace(/\s+/g, ' ').slice(0, 140)}</button>}
-            <div className="s">{PROVIDERS[providerOf(t)].name}{whenLabel(t) ? `・${whenLabel(t)}` : ''}・期限 {deadline(t) ?? '未定'}{t.source_url && <> ・ <button className="link" onClick={() => void act(api().openSource({ taskId: t.id }))}>{PROVIDERS[providerOf(t)].name}で開く</button></>}</div>
+            <div className="s">{PROVIDERS[providerOf(t)].name}{whenLabel(t) ? `・${whenLabel(t)}` : ''}{dueBrief(t) ? <>・<span title={`期限 ${deadline(t)}`}>{dueBrief(t)!.text}</span></> : '・期限なし'}{t.source_url && <> ・ <button className="link" onClick={() => void act(api().openSource({ taskId: t.id }))}>{PROVIDERS[providerOf(t)].name}で開く</button></>}</div>
           </div>
           <div className="row-acts">
             <button className="btn sm" title="見送る" onClick={() => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true)}><Icon name="close" size={13} />見送る</button>
             <button className="btn primary sm" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは Today で選べます')}><Icon name="check" size={13} />タスクに追加</button>
           </div>
         </div>))}</div></>)}
-    {done.length > 0 && <button className="link hist-toggle" onClick={() => setHist(!hist)}>{hist ? '処理済みを隠す' : `処理済み ${done.length}件を見る`}</button>}
+    {done.length > 0 && <button className="tsec-h as-btn hist-toggle" aria-expanded={hist} onClick={() => setHist(!hist)}><Icon name={hist ? 'chevronDown' : 'chevronRight'} size={14} />処理済み<span className="n">{done.length}</span></button>}
     {hist && (
       <div className="list" style={{ marginTop: 8 }}>{done.map((i) => (
         <div className="row" key={i.sourceId}>
@@ -1061,45 +1086,36 @@ function Projects({ projects, tasks, act, a, refresh }: { projects: Project[]; t
   const remaining = projects.reduce((s, p) => s + p.remainingMinutes, 0);
   return (<>
     <div className="head">
-      <div><h1 className="title">Projects</h1><div className="subtitle">プロジェクトの進捗と残り作業を確認します。</div></div>
+      <div><h1 className="title">{JA['Projects']}</h1><div className="subtitle">{[projects.length ? `${projects.length}件` : '', remaining ? `残り ${dur(remaining)}` : '', projects.reduce((x, p) => x + p.candidates, 0) ? `確認待ち ${projects.reduce((x, p) => x + p.candidates, 0)}件` : ''].filter(Boolean).join(' ・ ') || 'プロジェクトはまだありません'}</div></div>
       <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={14} />新規プロジェクト</button>
     </div>
-    <div className="stats three">
-      <div className="stat"><div><div className="k">進行中</div><div className="v">{projects.filter((p) => p.status === 'active').length}</div></div></div>
-      <div className="stat"><div><div className="k">判断が必要</div><div className="v">{projects.reduce((s, p) => s + p.candidates, 0)}</div></div></div>
-      <div className="stat"><div><div className="k">残りの作業</div><div className="v">{(remaining / 60).toFixed(1)}<small>h</small></div></div></div>
-    </div>
-    <div className="section">進行中のプロジェクト<span className="pill">{projects.length}</span></div>
     {projects.length === 0 ? <div className="empty">プロジェクトはまだありません。</div> : (
-      <div className="list">{projects.map((p) => {
+      <div className="plist">{projects.map((p) => {
         const pct = p.total ? Math.round((p.completed / p.total) * 100) : 0;
-        const ptasks = tasks.filter((t) => t.project_id === p.id && t.status !== 'cancelled');
-        return (<div key={p.id}>
-          <div className="row clickable" onClick={() => setOpen(open === p.id ? null : p.id)} aria-expanded={open === p.id}>
-            <div className="tile" style={{ color: p.color ?? undefined }}><Icon name="folder" /></div>
-            <div className="grow" style={{ flex: '0 0 30%' }}><div className="t">{p.name}</div><div className="s">完了 {p.completed} / {p.total} 件</div></div>
-            <div style={{ flex: 1 }}><div className="bar" aria-label={`進捗 ${pct}%`}><i style={{ width: `${pct}%` }} /></div></div>
-            <div style={{ width: 52, textAlign: 'right', fontWeight: 600 }}>{pct}%</div>
-            <span className={`chip ${p.candidates ? 'warn' : p.total ? 'ok' : ''}`} style={{ width: 76, justifyContent: 'center' }}>{p.candidates ? '確認待ち' : p.total === 0 ? 'タスクなし' : p.completed === p.total ? '完了' : '進行中'}</span>
-            <div className="meta" style={{ width: 80, textAlign: 'right' }}>残り {dur(p.remainingMinutes)}</div>
-            <Icon name={open === p.id ? 'chevronDown' : 'chevronRight'} size={16} />
+        const ptasks = tasks.filter((t) => t.project_id === p.id && t.status !== 'cancelled' && t.status !== 'detected' && t.status !== 'triaged' && !t.parent_id)
+          .sort((x, y) => Number(x.status === 'completed') - Number(y.status === 'completed') || priOf(y) - priOf(x));
+        return (<div key={p.id} className="pblock">
+          <div className="row clickable prow" onClick={() => setOpen(open === p.id ? null : p.id)} aria-expanded={open === p.id}>
+            <Icon name={open === p.id ? 'chevronDown' : 'chevronRight'} size={14} />
+            <span className="proj-dot" style={{ background: p.color ?? '#4B5563' }} />
+            <div className="grow"><div className="t">{p.name}</div></div>
+            <div className="pbar"><div className="bar" aria-label={`進捗 ${pct}%(${p.completed}/${p.total}件)`} title={`完了 ${p.completed}/${p.total}件`}><i style={{ width: `${pct}%` }} /></div></div>
+            <div className="meta pleft">{p.total === 0 ? 'タスクなし' : p.completed === p.total ? '完了' : `残り ${dur(p.remainingMinutes)}`}</div>
           </div>
-          {open === p.id && <div style={{ padding: '0 14px 12px 66px', background: 'var(--surface)' }}>
-            {ptasks.map((t) => (
-              <div className="row plain" key={t.id} style={{ background: 'transparent', minHeight: 44 }} {...dragProps(t)}>
-                <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed' || t.status === 'detected'} onClick={() => a.complete(t)}><Icon name="check" size={13} /></button>
-                <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t" style={{ fontWeight: 500 }}>{t.title}</div></div>
-                <span className="meta">{t.estimated_minutes ? `${t.estimated_minutes}分` : ''}</span>
-                {isActive(t) && (isToday(t) ? <span className="chip info">今日</span> : <button className="btn" onClick={() => a.today(t, true)}>今日やる</button>)}
-              </div>))}
-            <form style={{ display: 'flex', gap: 8, marginTop: 8 }} onSubmit={async (e) => { e.preventDefault(); if (!newTask.trim()) return; const r = await act(api().createTask({ title: newTask.trim(), projectId: p.id, estimatedMinutes: 30 }), 'タスクを追加しました', true); if (r.ok) setNewTask(''); }}>
-              <input className="text" aria-label={`${p.name} にタスクを追加`} placeholder="タスクを追加(30分)" value={newTask} onChange={(e) => setNewTask(e.target.value)} />
-              <button className="btn" type="submit">追加</button>
+          {open === p.id && <div className="pkids">
+            {ptasks.map((t) => { const d = dueBrief(t); return (
+              <div className={`row plain trow ${t.status === 'completed' ? 'done' : ''}`} key={t.id} {...dragProps(t)}>
+                <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => a.complete(t)}><Icon name="check" size={13} /></button>
+                <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t pri-line"><PriMark t={t} /><span className="oneline-plain">{t.title}</span>{isToday(t) && t.status !== 'completed' && <span className="today-tag">今日</span>}</div></div>
+                {d && t.status !== 'completed' && <span className={`due ${d.tone}`} title={`期限 ${deadline(t)}`}>{d.text}</span>}
+                <span className="row-acts">{isActive(t) && (isToday(t) ? <button className="btn ghost sm" onClick={() => a.today(t, false)}>今日から外す</button> : <button className="btn sm" onClick={() => a.today(t, true)}>今日やる</button>)}</span>
+              </div>); })}
+            <form className="padd" onSubmit={async (e) => { e.preventDefault(); if (!newTask.trim()) return; const r = await act(api().createTask({ title: newTask.trim(), projectId: p.id, estimatedMinutes: 30 }), 'タスクを追加しました', true); if (r.ok) setNewTask(''); }}>
+              <Icon name="plus" size={14} /><input aria-label={`${p.name} にタスクを追加`} placeholder="タスクを追加" value={newTask} onChange={(e) => setNewTask(e.target.value)} />
             </form>
           </div>}
         </div>);
       })}</div>)}
-    {isDev() && <ClassroomDemo refresh={refresh} />}
     {creating && <Modal title="新規プロジェクト" onClose={() => setCreating(false)}>
       <form className="form" onSubmit={async (e) => { e.preventDefault(); const r = await act(api().createProject({ name }), 'プロジェクトを作成しました'); if (r.ok) { setName(''); setCreating(false); } }}>
         <label className="field">プロジェクト名<input aria-label="プロジェクト名" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoFocus /></label>
@@ -1125,7 +1141,7 @@ function ClassroomDemo({ refresh }: { refresh: () => Promise<void> }) {
     {items.length === 0 ? <div className="empty">課題はありません。</div> : <div className="list">{items.map((i) => (
       <div className="row" key={i.courseworkId}>
         <div className="tile"><Icon name="doc" /></div>
-        <div className="grow"><div className="t">{i.title}</div><div className="s">期限: {i.dueAt ? new Date(i.dueAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : i.dueDate ? `${i.dueDate}(時刻は要確認)` : '未定'}</div></div>
+        <div className="grow"><div className="t">{i.title}</div><div className="s">{i.dueAt ? `${fmtDate(i.dueAt)} まで` : i.dueDate ? `${fmtDay(i.dueDate)} まで(時刻は要確認)` : '期限なし'}</div></div>
         <span className={`chip ${SUB[i.submissionState]?.[1] ?? ''}`}>{i.submissionState === 'unknown' ? '提出状態: 不明(取得できていません)' : SUB[i.submissionState]?.[0]}</span>
       </div>))}</div>}
   </>);
@@ -1149,7 +1165,7 @@ function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: 
   const nowM = today.getHours() * 60 + today.getMinutes();
   useEffect(() => { const el = tz.ref.current; if (el && el.scrollHeight > el.clientHeight + 4) el.scrollTop = Math.max(0, px(WORK_START) - 30); }, [tz.hourPx > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   return (<>
-    <div className="head"><div><h1 className="title">Calendar</h1><div className="day-nav">
+    <div className="head"><div><h1 className="title">{JA['Calendar']}</h1><div className="day-nav">
       <button className="btn sm ghost" aria-label="前の週" title="前の週" disabled={wk <= -1} onClick={() => setWk((w) => w - 1)}>‹</button>
       <span className="subtitle" aria-live="polite">{days[0].getMonth() + 1}月{days[0].getDate()}日 – {days[6].getMonth() + 1}月{days[6].getDate()}日{wk !== 0 && <em> ・ {wk < 0 ? '先週' : wk === 1 ? '来週' : '再来週'}</em>}</span>
       <button className="btn sm ghost" aria-label="次の週" title="次の週" disabled={wk >= 2} onClick={() => setWk((w) => w + 1)}>›</button>
@@ -1215,7 +1231,7 @@ function Agents({ runs, jobs, tasks, selected, setSelected, act, refresh }: { ru
   const show = (k: typeof tab) => tab === 'all' || tab === k;
   return (<>
     <div className="head">
-      <div><h1 className="title">AI Agents</h1><div className="subtitle">AIに任せた作業の進み具合と成果物を確認します。 <Demo /></div></div>
+      <div><h1 className="title">{JA['AI Agents']}</h1><div className="subtitle">AIに任せた作業の進み具合と成果物を確認します。 <Demo /></div></div>
       <button className="btn primary" onClick={() => setAsking(true)}><Icon name="plus" size={14} />AIに依頼</button>
     </div>
     <div className="stats">
@@ -1340,7 +1356,7 @@ function MemoryScreen({ setError }: { setError: (m: string) => void }) {
   useEffect(() => { setDetail(document.getElementById('memory-detail')); }, []);
   return (<>
     <div className="head">
-      <div><h1 className="title">Memory</h1><div className="subtitle">AIがあなたの作業に合わせるための記憶です。許可したものだけが使われます。</div></div>
+      <div><h1 className="title">{JA['Memory']}</h1><div className="subtitle">AIがあなたの作業に合わせるための記憶です。許可したものだけが使われます。</div></div>
       <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={14} />記憶を追加</button>
     </div>
     <div className="banner"><Icon name="lightbulb" size={22} /><div><div className="b-title">AIに渡される記憶</div><div className="b-text">使用中 {count('active')}件・確認待ち {count('pending')}件・無効 {count('disabled')}件。無効・確認待ち・削除した記憶はAIに渡しません。</div></div></div>
@@ -1401,7 +1417,7 @@ function Settings() {
   ];
   const byId = useMemo(() => Object.fromEntries(items.map((i) => [i.id, i])), [items]);
   return (<>
-    <div className="head"><div><h1 className="title">Settings</h1></div></div>
+    <div className="head"><div><h1 className="title">{JA['Settings']}</h1></div></div>
     <div className="settings">
       <div className="subnav" role="tablist" aria-label="設定の項目">
         {([['general', 'gear', '一般'], ['integrations', 'link', '連携'], ['permissions', 'sparkle', 'AI'], ['notch', 'today', 'ノッチ'], ['privacy', 'database', 'プライバシーとデータ']] as const).map(([k, ic, l]) => <button key={k} role="tab" aria-selected={sec === k} className="nav" aria-current={sec === k ? 'page' : undefined} onClick={() => setSec(k)}><Icon name={ic} size={16} />{l}</button>)}
@@ -1456,6 +1472,7 @@ function Settings() {
           <LoginItemSetting />
           <MobileSyncSetting />
           <DevSetting />
+          {isDev() && <div style={{ marginTop: 16 }}><ClassroomDemo refresh={async () => { window.dispatchEvent(new Event('yohalio-refresh')); }} /></div>}
         </>}
         {sec === 'notch' && <>
           <div style={{ fontSize: 18, fontWeight: 600 }}>ノッチ</div>
