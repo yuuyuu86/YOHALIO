@@ -1152,7 +1152,8 @@ function ClassroomDemo({ refresh }: { refresh: () => Promise<void> }) {
 function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: EditCaps; onEdit: (e: EventEdit) => void; onMove: MoveFn }) {
   const { DAY_START: WORK_START, DAY_END: WORK_END, PROTECTED, hasBreak } = hoursOf(plan);
   const DAY_START = 0, DAY_END = 24 * 60; // whole day; outside working hours is shaded
-  const today = new Date();
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setToday(new Date()), 20000); return () => clearInterval(t); }, []);
   // ‹ › moves by a week: last week to two weeks ahead (the span YOHALIO keeps from Google Calendar).
   const [wk, setWk] = useState(0);
   const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7) + wk * 7);
@@ -1175,7 +1176,7 @@ function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: 
     <div className="week" role="grid" aria-label="1週間の予定" ref={tz.ref} title="ピンチで時間軸を拡大・縮小" style={{ ['--hour' as string]: `${H}px` }}>
       <div />
       {days.map((d) => <div key={d.toDateString()} className={`dh ${d.toDateString() === today.toDateString() ? 'today' : ''}`}>{WEEK[d.getDay()]}<b>{d.getDate()}</b></div>)}
-      <div className="hours">{hours.map((h) => <div key={h}>{h}:00</div>)}</div>
+      <div className="hours">{hours.map((h) => <div key={h}>{h}:00</div>)}{wk === 0 && <span className="now-pill" style={{ top: px(nowM) }} aria-label={`現在 ${hm(nowM)}`}>{hm(nowM)}</span>}</div>
       {days.map((d) => {
         const isToday = d.toDateString() === today.toDateString();
         const di = days.indexOf(d);
@@ -1188,7 +1189,8 @@ function CalendarScreen({ plan, caps, onEdit, onMove }: { plan: PlanView; caps: 
             <div key={e.eventId} className={`tblock fixed ${en - s < 45 ? 'short' : ''} ${caps?.patch ? 'editable' : ''}`} {...cal.eventProps(e, di)} style={{ top: px(s) + 2, height: Math.max(px(en) - px(s) - 4, 18) }}>
               <b>{e.title}</b>{en - s >= 45 && <small>{hm(s)}–{hm(en)}</small>}{caps?.patch && <i {...cal.resizeProps(e, di)} />}</div>); })}
           <Ghost cal={cal} day={di} px={px} gap={2} />
-          {isToday && nowM >= DAY_START && nowM <= DAY_END && <div className="now-line" style={{ top: px(nowM) }} aria-hidden="true" />}
+          {(isToday || d < today) && <div className="past" style={{ top: 0, height: isToday ? px(nowM) : px(DAY_END) }} aria-hidden="true" />}
+          {wk === 0 && <div className={`now-line ${isToday ? '' : 'faint'}`} style={{ top: px(nowM) }} aria-hidden="true" />}
           {!isToday && (plan.scheduled ?? []).filter((x) => new Date(x.startAt).toDateString() === d.toDateString()).map((x) => { const d0 = new Date(d); d0.setHours(0, 0, 0, 0); const s0 = Math.round((x.startAt - d0.getTime()) / 60000), e0 = Math.round((x.endAt - d0.getTime()) / 60000); if (e0 <= DAY_START || s0 >= DAY_END) return null; const s1 = Math.max(s0, DAY_START), e1 = Math.min(e0, DAY_END);
             return <div key={`s${x.taskId}`} className="tblock timed" style={{ top: px(s1) + 2, height: Math.max(px(e1) - px(s1) - 4, 18) }} title={`${x.title} ${hm(s0)}–${hm(e0)}`}><b>{x.title}</b>{e1 - s1 >= 45 && <small>{hm(s0)}–{hm(e0)}</small>}</div>; })}
           {isToday && plan.placed.map((p) => <div key={p.taskId} className={`tblock ${p.fixed ? 'timed' : ''}`} style={{ top: px(toMin(p.start)) + 2, height: Math.max(px(toMin(p.end)) - px(toMin(p.start)) - 4, 20) }}><b>{p.title}</b><small>{p.start}–{p.end}</small></div>)}

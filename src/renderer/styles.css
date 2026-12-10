@@ -627,3 +627,12 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .daypane .now-line { z-index: 5; border-top-width: 2px; left: 0; box-shadow: 0 0 0 1px var(--bg); }
 .daypane .now-line::before { left: -5px; top: -6px; width: 10px; height: 10px; }
 .timeline .past { position: absolute; left: 0; right: 0; background: var(--text); opacity: .035; pointer-events: none; z-index: 1; }
+
+/* week view: where "now" is */
+.week .hours { position: relative; }
+.week .now-pill { position: absolute; right: 4px; width: 40px; transform: translateY(-50%); text-align: center; padding: 2px 0; font-size: 11px; line-height: 14px; font-weight: 600; border-radius: 9px; background: var(--danger); color: #fff; z-index: 3; pointer-events: none; }
+.week .col .past { position: absolute; left: 0; right: 0; background: var(--text); opacity: .035; pointer-events: none; z-index: 1; }
+.week .col .now-line { z-index: 3; box-shadow: 0 0 0 1px var(--bg); }
+.week .col .now-line::before { left: -5px; top: -6px; width: 10px; height: 10px; }
+.week .col .now-line.faint { border-top: 1px dashed var(--danger); opacity: .4; box-shadow: none; }
+.week .col .now-line.faint::before { display: none; }
