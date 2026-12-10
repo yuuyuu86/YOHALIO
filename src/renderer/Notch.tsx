@@ -16,20 +16,58 @@ type Runs = Awaited<ReturnType<YohalioApi['runs']>>;
 const toMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 const isActive = (t: TaskRow) => (t.commitment === 'accepted' || t.commitment === 'not_required') && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status);
 
-/** Blob outline flush with the edge: a bump `depth` deep with soft concave shoulders, along a 160px run. */
-const LEN = 160, THICK = 44;
-function blobPath(edge: NotchPrefs['edge'], depth: number) {
+/** Blob outline flush with the edge: a bump `depth` deep with soft concave shoulders, along a 160px run.
+ *  `squash` > 1 widens and < 1 narrows the bump; `sway` tips it along the edge — together they make it slosh like water. */
+const LEN = 160, THICK = 44, MID = 80;
+function blobPath(edge: NotchPrefs['edge'], depth: number, squash = 1, sway = 0) {
   // a = along the edge, d = distance in from the edge
-  const pt = (a: number, d: number) => edge === 'right' ? `${THICK - d} ${a}` : edge === 'left' ? `${d} ${a}` : edge === 'top' ? `${a} ${d}` : `${a} ${THICK - d}`;
-  return `path("M${pt(0, 0)} C${pt(42, 0)} ${pt(52, depth)} ${pt(80, depth)} C${pt(108, depth)} ${pt(118, 0)} ${pt(160, 0)} Z")`;
+  const pt = (a: number, d: number) => { a = +a.toFixed(2); d = +d.toFixed(2); return edge === 'right' ? `${THICK - d} ${a}` : edge === 'left' ? `${d} ${a}` : edge === 'top' ? `${a} ${d}` : `${a} ${THICK - d}`; };
+  const w1 = Math.min(MID, 38 * squash), w2 = 28 * squash, tip = MID + sway, lean = sway * 0.6;
+  return `M${pt(0, 0)} C${pt(MID - w1, 0)} ${pt(MID - w2 + lean, depth)} ${pt(tip, depth)} C${pt(MID + w2 + lean, depth)} ${pt(MID + w1, 0)} ${pt(LEN, 0)} Z`;
+}
+
+/** Damped springs, stepped every frame: depth overshoots and wobbles a few times; width follows the overshoot
+ *  inversely (stretching out makes it thinner), and a sideways slosh is kicked on every change. */
+function useWaterBlob(target: number) {
+  const st = useRef({ d: target, v: 0, s: 0, sv: 0 });
+  const [, tick] = useState(0);
+  const raf = useRef(0);
+  const prev = useRef(target);
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const o = st.current;
+    if (reduce) { o.d = target; o.v = 0; o.s = 0; o.sv = 0; tick((n) => n + 1); return; }
+    const opening = target > prev.current; prev.current = target;
+    o.v += opening ? 140 : -60;            // a little push so it bulges before settling
+    o.sv += (opening ? 1 : -1) * 70;       // slosh sideways
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      // depth spring: underdamped (k 300, c 9 → ~3 visible wobbles)
+      o.v += (300 * (target - o.d) - 9 * o.v) * dt; o.d += o.v * dt;
+      // slosh spring: softer and slower to die out
+      o.sv += (-160 * o.s - 5 * o.sv) * dt; o.s += o.sv * dt;
+      tick((n) => n + 1);
+      if (Math.abs(target - o.d) < 0.05 && Math.abs(o.v) < 0.5 && Math.abs(o.s) < 0.05 && Math.abs(o.sv) < 0.5) { o.d = target; o.v = 0; o.s = 0; o.sv = 0; tick((n) => n + 1); return; }
+      raf.current = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf.current);
+  }, [target]);
+  const o = st.current;
+  const depth = Math.max(2, Math.min(THICK, o.d));
+  const squash = Math.max(0.75, Math.min(1.3, 1 - (o.d - target) / 40 - o.v / 2500));
+  return { depth, squash, sway: Math.max(-10, Math.min(10, o.s)) };
 }
 
 /** The edge blob: a thin bump at rest that swells out ("ウニョン") under the pointer, with the brand O inside. */
 function Mark({ edge, open, alert }: { edge: NotchPrefs['edge']; open: boolean; alert: boolean }) {
   const v = edge === 'right' || edge === 'left';
+  const { depth, squash, sway } = useWaterBlob(open ? 34 : 9);
   return (<span className="yo-tile">
     <svg className="yo-blob" width={v ? THICK : LEN} height={v ? LEN : THICK} aria-hidden="true">
-      <path style={{ d: blobPath(edge, open ? 34 : 9) } as React.CSSProperties} />
+      <path d={blobPath(edge, depth, squash, sway)} />
     </svg>
     <span className="yo-o" aria-hidden="true" style={{ WebkitMaskImage: 'url(./symbol-black.svg)', maskImage: 'url(./symbol-black.svg)' }} />{alert && <span className="yo-badge" aria-hidden="true" />}
   </span>);

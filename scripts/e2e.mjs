@@ -235,7 +235,8 @@ try {
       const react = (sel, fn) => nev(`(()=>{const el=document.querySelector(${JSON.stringify(sel)});const k=Object.keys(el).find(k=>k.startsWith('__reactProps'));el[k].${fn}();})()`);
       await sleep(3000);
       for (let i = 0; i < 20 && !(await nev(`!!document.querySelector('.yo.rest')`)); i++) await sleep(500); // a peek from the earlier demo job may still be open
-      check('mark rests as a thin blob flush with the edge', await nev(`(()=>{const r=document.querySelector('.yo.rest .yo-blob path').getBoundingClientRect();return r.right>=innerWidth-1 && r.width<16})()`));
+      let thin = false; for (let i = 0; i < 10 && !thin; i++) { thin = await nev(`(()=>{const r=document.querySelector('.yo.rest .yo-blob path')?.getBoundingClientRect();return !!r && r.right>=innerWidth-1 && r.width<16})()`); if (!thin) await sleep(300); } // the water wobble settles first
+      check('mark rests as a thin blob flush with the edge', thin);
       check('mark uses the brand O symbol', (await nev(`getComputedStyle(document.querySelector('.yo-o')).webkitMaskImage`)).includes('symbol-black.svg'));
       await nshot('10b_notch_rest');
       await react('.yo-stack', 'onMouseEnter'); await sleep(500);
