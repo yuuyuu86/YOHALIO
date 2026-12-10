@@ -20,3 +20,24 @@ describe('nesting and priority', () => {
     const r = s.updateTask(a.data.id, a.data.version, { priority: 80 }); expect(r.ok && r.data.priority).toBe(80);
   });
 });
+
+import { fitSubtaskDues } from '../src/core/service';
+describe('subtask deadlines and priority', () => {
+  const H = 3_600_000, now = new Date(2026, 11, 10, 10, 7).getTime();
+  it('moves past steps to the next half hour, in order, not past the parent deadline', () => {
+    const r = fitSubtaskDues([now - 3 * H, now - H, now + 5 * H, null], now, now + 8 * H);
+    expect(new Date(r[0]!).getHours() * 60 + new Date(r[0]!).getMinutes()).toBe(10 * 60 + 30);
+    expect(r[1]).toBe(r[0]! + H / 2); expect(r[2]).toBe(now + 5 * H); expect(r[3]).toBeNull();
+    expect(fitSubtaskDues([now - H], now, now + 10 * 60_000)[0]).toBe(now + 10 * 60_000);
+  });
+  it('a subtask takes its parent priority unless set by hand', () => {
+    const s = new Service(openDb(':memory:')); const p = s.createTask({ title: 'キャンプ' }); if (!p.ok) throw new Error();
+    s.updateTask(p.data.id, p.data.version, { priority: 20 });
+    const k = s.createTask({ title: '日時を確認', parentId: p.data.id }); if (!k.ok) throw new Error();
+    s.setAiPriorities([{ id: k.data.id, score: 80, reason: '今日' }]);
+    expect(s.getTask(k.data.id)!.auto_priority).toBe(20); expect(s.getTask(k.data.id)!.ai_priority).toBeNull();
+    expect(s.listTasks().find((t) => t.id === k.data.id)!.auto_priority).toBe(20);
+    const kk = s.getTask(k.data.id)!; s.updateTask(kk.id, kk.version, { priority: 80 });
+    expect(s.getTask(k.data.id)!.priority).toBe(80);
+  });
+});

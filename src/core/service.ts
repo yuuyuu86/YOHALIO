@@ -1,4 +1,15 @@
-import { autoPriority, type Weight } from './priority';
+import { autoPriority, dueMs, type Weight } from './priority';
+/**
+ * Steps planned in the past are moved to the next half hour, keeping their order (30 min apart), never after the parent's deadline.
+ * A new step should never start out overdue.
+ */
+export function fitSubtaskDues(dues: (number | null)[], now: number, parentDue: number | null): (number | null)[] {
+  const STEP = 30 * 60_000; let next = Math.ceil(now / STEP) * STEP;
+  return dues.map((d) => {
+    if (d === null || d >= now) { if (d !== null) next = Math.max(next, d + STEP); return d; }
+    const v = parentDue !== null && parentDue > now ? Math.min(next, parentDue) : next; next = v + STEP; return v;
+  });
+}
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -25,6 +36,19 @@ export interface TaskRow { id: string; title: string; updated_at: number; descri
   weight: Weight | null }
 /** Adds the automatic priority to a row read from the database. */
 const withAuto = (t: TaskRow, now: number): TaskRow => { const a = autoPriority(t, now); return { ...t, auto_priority: a.score, priority_reasons: a.reasons }; };
+/**
+ * A subtask is a step of its parent, so it has the parent's priority (unless the user set one on the subtask itself).
+ * Without this, a step with an invented near deadline could rank above everything while its parent is 低.
+ */
+export function inheritPriority(rows: TaskRow[]): TaskRow[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return rows.map((r) => {
+    const p = r.parent_id ? byId.get(r.parent_id) : undefined;
+    if (!p || r.priority !== null) return r;
+    const pe = effectivePriority(p);
+    return { ...r, ai_priority: null, ai_reason: null, auto_priority: pe, priority_reasons: [`親タスク「${p.title.slice(0, 20)}」と同じ`] };
+  });
+}
 /** The priority used for ordering and planning: the user's if set, else the automatic one. */
 export const effectivePriority = (t: Pick<TaskRow, 'priority' | 'auto_priority' | 'ai_priority'>) => t.priority ?? t.ai_priority ?? t.auto_priority ?? 50;
 const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
@@ -91,11 +115,13 @@ export class Service {
 
   listTasks(): TaskRow[] {
     const now = Date.now();
-    return (this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL ORDER BY COALESCE(t.sort_order, 0), t.created_at, t.id`).all() as unknown as TaskRow[]).map((t) => withAuto(t, now));
+    return inheritPriority((this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL ORDER BY COALESCE(t.sort_order, 0), t.created_at, t.id`).all() as unknown as TaskRow[]).map((t) => withAuto(t, now)));
   }
   getTask(taskId: string): TaskRow | undefined {
     const t = this.db.prepare(`${TASK_SELECT} WHERE t.id=? AND t.deleted_at IS NULL`).get(taskId) as unknown as TaskRow | undefined;
-    return t && withAuto(t, Date.now());
+    if (!t) return undefined;
+    const p = t.parent_id ? this.db.prepare(`${TASK_SELECT} WHERE t.id=? AND t.deleted_at IS NULL`).get(t.parent_id) as unknown as TaskRow | undefined : undefined;
+    return inheritPriority([withAuto(t, Date.now()), ...(p ? [withAuto(p, Date.now())] : [])])[0];
   }
   inbox(): { sourceId: string; content: string; status: string; syncedAt: number; taskId: string | null; taskStatus: string | null; integrationId: string }[] {
     return this.db.prepare(`SELECT s.id AS sourceId, s.content, s.processing_status AS status, s.source_type AS sourceType, s.integration_id AS integrationId, s.synced_at AS syncedAt, ts.task_id AS taskId, t.status AS taskStatus
@@ -302,7 +328,8 @@ export class Service {
     try {
       this.db.prepare("UPDATE tasks SET deleted_at=?, version=version+1 WHERE parent_id=? AND created_by='prep' AND status NOT IN ('completed','in_progress') AND deleted_at IS NULL").run(t, parentId);
       const ins = this.db.prepare("INSERT INTO tasks(id,workspace_id,project_id,title,status,commitment,execution_type,estimated_minutes,due_at,deadline_certainty,created_by,created_at,updated_at,parent_id,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
-      items.forEach((it, i) => ins.run(id('task'), WS, parent.project_id, it.title, 'ready', 'not_required', 'human', it.minutes, it.dueAt, it.dueAt ? 'inferred' : 'unknown', 'prep', t, t, parentId, i + 1));
+      const dues = fitSubtaskDues(items.map((it) => it.dueAt), t, dueMs(parent));
+      items.forEach((it, i) => ins.run(id('task'), WS, parent.project_id, it.title, 'ready', 'not_required', 'human', it.minutes, dues[i], dues[i] ? 'inferred' : 'unknown', 'prep', t, t, parentId, i + 1));
       this.db.exec('COMMIT');
     } catch (e) { this.db.exec('ROLLBACK'); throw e; }
     this.audit('prep_subtasks', parentId, 'ok', `${items.length} subtasks`);
