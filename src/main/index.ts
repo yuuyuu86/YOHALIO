@@ -10,6 +10,7 @@ import { validateGasUrl, validateApiKey } from '../core/credentials';
 import { z } from 'zod';
 import { openDb, localDay } from '../core/db';
 import { Service, effectivePriority } from '../core/service';
+import { runTriage, suggestions, type Ask, type TriageRunResult } from '../core/triage-run';
 import { aiPriorityPrompt, parseAiPriority, dueMs, LEVEL_SCORE, aiWeightPrompt, parseAiWeight, needsWeight } from '../core/priority';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
@@ -86,7 +87,7 @@ const idS = z.string().min(1).max(64);
 handle('tasks', null, () => { svc.autoToday(); return svc.listTasks(); });
 svc.backfillWhen(); // read dates from earlier tasks once per start (only fills empty fields)
 handle('inbox', null, () => svc.inbox());
-handle('ingest', z.object({ externalId: idS, text, recipient: z.enum(['self', 'other', 'unknown']) }), (a) => svc.ingest(a));
+handle('ingest', z.object({ externalId: idS, text, recipient: z.enum(['self', 'other', 'unknown']) }), (a) => { const r = svc.ingest(a); triageSoon(); return r; });
 handle('accept', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => { const r = svc.acceptTask(a.taskId, a.expectedVersion); if (r.ok) enqueuePrep(a.taskId); return r; });
 handle('prepTask', z.object({ taskId: idS }), (a) => { if (!svc.getTask(a.taskId)) return { ok: false as const, error: { code: 'NOT_FOUND', message: 'タスクがありません', retryable: false } }; enqueuePrep(a.taskId); return { ok: true as const, data: { queued: true } }; });
 handle('complete', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.completeTask(a.taskId, a.expectedVersion));
@@ -203,7 +204,7 @@ async function syncSlackNow(): Promise<SlackStatus> {
     } : ruleJudge;
     try { const r = await syncSlack(db, svc, cred, p, Date.now(), judge); st = { ...prev, at: Date.now(), ok: true, count: r.count, message: undefined }; }
     catch (e) { st = { ...prev, at: Date.now(), ok: false, message: errMsg(e) }; }
-    putSetting('slack_status', st); notifyAll();
+    putSetting('slack_status', st); notifyAll(); triageSoon();
     return st;
   } finally { slackSyncing = false; }
 }
@@ -247,6 +248,30 @@ async function aiPrioritize(): Promise<{ judged: number; skipped: number }> {
   } finally { aiPriBusy = false; }
 }
 handle('aiPrioritize', null, () => asResult(aiPrioritize));
+/* Inbox triage: judge new candidates in the background. Clear ones are handled automatically only when the user turned that on; otherwise they become one-click suggestions. */
+const triagePrefs = () => getSetting<{ auto: boolean }>('triage_prefs', { auto: false });
+let triaging = false;
+async function triageNow(): Promise<TriageRunResult | null> {
+  if (triaging) return null;
+  triaging = true;
+  try {
+    const ai: Ask | null = aiPrefs().codex ? async (p) => { for (let i = 0; ; i++) { try { return await codexRun(p, 180_000); } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } } } : null;
+    const r = await runTriage(svc, { ai, auto: triagePrefs().auto });
+    if (r.judged) notifyAll();
+    return r;
+  } catch { return null; } finally { triaging = false; }
+}
+let triageTimer: ReturnType<typeof setTimeout> | undefined;
+const triageSoon = () => { clearTimeout(triageTimer); triageTimer = setTimeout(() => void triageNow(), 1500); };
+setInterval(() => void triageNow(), 5 * 60_000);
+setTimeout(() => void triageNow(), 8000);
+handle('triageState', null, () => ({ prefs: triagePrefs(), ai: aiPrefs().codex, pending: svc.triageQueue(200).length, busy: triaging, auto: svc.autoTriaged(), suggested: svc.triageSuggested(), suggestions: suggestions(svc), rules: svc.triageRules().filter((r) => r.action !== 'ask') }));
+handle('setTriagePrefs', z.object({ auto: z.boolean() }), (a) => { putSetting('triage_prefs', a); triageSoon(); return { ok: true as const, data: a }; });
+handle('triageUndo', z.object({ taskId: idS }), (a) => svc.undoTriage(a.taskId));
+handle('triageConfirm', z.object({ taskIds: z.array(idS).max(200) }), (a) => { let n = 0; for (const t of a.taskIds) if (svc.confirmTriage(t).ok) n++; return { ok: true as const, data: { confirmed: n } }; });
+handle('triageApply', z.object({ taskIds: z.array(idS).max(200) }), (a) => svc.applySuggested(a.taskIds));
+handle('setTriageRule', z.object({ key: z.string().min(3).max(200), label: z.string().max(200), action: z.enum(['accept', 'decline', 'ask']).nullable() }), (a) => { const r = svc.setTriageRule(a.key, a.label, a.action); triageSoon(); return r; });
+handle('triageRun', null, async () => { const r = await triageNow(); return r ? { ok: true as const, data: r } : { ok: false as const, error: { code: 'BUSY', message: '仕分け中です', retryable: true } }; });
 /** In the background, AI tells light errands apart from work for tasks the user typed in (rules cannot). Quietly skipped when Codex is off or busy. */
 let weighing = false;
 async function weighTasks() {
@@ -283,7 +308,7 @@ async function syncAll(): Promise<SyncStatus> {
     await run('calendar', () => syncCalendar(db, cred));
     await run('classroom', () => syncClassroom(db, cred));
     await run('gmail', () => syncGmail(db, svc, cred));
-    putSetting('gas_status', st);
+    putSetting('gas_status', st); triageSoon();
     for (const w of [mainWindow, notchWindow]) w?.webContents.send('yohalio:event', { type: 'synced' });
     return st;
   } finally { syncing = false; }

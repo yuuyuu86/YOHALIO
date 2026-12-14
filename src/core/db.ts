@@ -24,9 +24,12 @@ export function openDb(path = ':memory:'): DatabaseSync {
     // v1.7: priority judged by AI (used when the user has not set one), and why.
     ['ai_priority', 'INTEGER'], ['ai_reason', 'TEXT'], ['ai_on', 'TEXT'],
     // v1.8: what kind of task (work / errand / life), judged by AI from the title it was judged for.
-    ['ai_weight', 'TEXT'], ['ai_weight_title', 'TEXT']]) {
+    ['ai_weight', 'TEXT'], ['ai_weight_title', 'TEXT'],
+    // v1.9: inbox triage. triage_auto: what the app did by itself (accepted / declined / merged / confirmed); triage_at: when it was judged.
+    ['triage_auto', 'TEXT'], ['triage_by', 'TEXT'], ['triage_reason', 'TEXT'], ['triage_kind', 'TEXT'], ['triage_conf', 'REAL'], ['triage_at', 'INTEGER'], ['merged_into', 'TEXT'], ['triage_dup', 'TEXT']]) {
     if (!(db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).some((x) => x.name === c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} ${ty}`);
   }
+  db.exec("CREATE TABLE IF NOT EXISTS triage_rules (key TEXT PRIMARY KEY, label TEXT NOT NULL, action TEXT NOT NULL CHECK (action IN ('accept','decline','ask')), created_at INTEGER NOT NULL)");
   return db;
 }
 

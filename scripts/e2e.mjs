@@ -60,9 +60,15 @@ try {
   check('select all marks every candidate', (await text()).includes('2件を選択中'));
   await click('2件をタスクに追加'); await sleep(800);
   check('bulk add empties the pending tab', (await text()).includes('確認待ちの依頼はありません'));
+  // inbox triage: the auto switch needs AI (off here); the keyboard handles one request
+  check('auto-triage switch is shown and off without AI', await ev(`(()=>{const i=document.querySelector('.auto-toggle input');return !!i && i.disabled && !i.checked})()`));
+  await type('input[aria-label="依頼の本文"]', '資料を作ってください。'); await submit('input[aria-label="依頼の本文"]'); await sleep(700);
+  check('keyboard hint shown with a candidate', (await text()).includes('A 追加') || await ev(`!!document.querySelector('.kb-hint')`));
+  await ev(`(()=>{const r=document.querySelector('.inbox-list .row');r.focus();r.dispatchEvent(new KeyboardEvent('keydown',{key:'d',bubbles:true}));})()`); await sleep(800);
+  check('D declines the focused request', (await text()).includes('確認待ちの依頼はありません'));
   // swipe triage (Slack catch-up style)
   for (const m of ['今週中に請求書を送ってください。', '明後日までにアンケートに回答してください。']) { await type('input[aria-label="依頼の本文"]', m); await submit('input[aria-label="依頼の本文"]'); await sleep(500); }
-  await click('2件を仕分ける'); await sleep(300);
+  await click('1件ずつ仕分ける'); await sleep(300);
   check('triage shows one request at a time', await ev(`document.querySelectorAll('.triage .tr-card').length===1 && document.querySelector('.tr-count').textContent==='残り 2件'`));
   await shot('02b_inbox_triage');
   await ev(`(()=>{const c=document.querySelector('.tr-card');const r=c.getBoundingClientRect();const o=(x,b)=>({bubbles:true,pointerId:3,button:0,buttons:b,clientX:x,clientY:r.top+40});const x=r.left+200;c.dispatchEvent(new PointerEvent('pointerdown',o(x,1)));c.dispatchEvent(new PointerEvent('pointermove',o(x-80,1)));c.dispatchEvent(new PointerEvent('pointermove',o(x-180,1)));c.dispatchEvent(new PointerEvent('pointerup',o(x-180,0)));})()`);
@@ -107,7 +113,7 @@ try {
   await submit('.modal select'); await sleep(600);
   check('task moved to another project via editor', await ev(`window.yohalio.tasks().then(ts=>ts.some(t=>t.title==='手動タスク'&&t.project_name==='学校の課題'))`));
   check('edit saves user deadline as confirmed (no 推定)', await ev(`[...document.querySelectorAll('.due')].some(e=>e.title==='期限 12/20')`));
-  check('relative due shown', (await text()).includes('あと14日') || (await text()).includes('12/20まで'));
+  check('relative due shown', /あと\d+日|12\/20まで/.test(await text()));
   await shot('01_today');
 
   // AI Agents: delegate, review, approval-gated send, demo job pause/resume

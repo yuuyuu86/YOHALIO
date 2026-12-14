@@ -636,3 +636,14 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .week .col .now-line::before { left: -5px; top: -6px; width: 10px; height: 10px; }
 .week .col .now-line.faint { border-top: 1px dashed var(--danger); opacity: .4; box-shadow: none; }
 .week .col .now-line.faint::before { display: none; }
+
+/* inbox triage */
+.auto-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary); }
+.triage-suggest, .triage-learn { margin: 0 0 12px; }
+.chip.ai-sugg { margin-left: 8px; font-weight: 500; vertical-align: 1px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.inbox-list .row.kb:focus-visible, .inbox-list .row:focus { outline: 2px solid var(--focus, var(--info)); outline-offset: -2px; }
+.kb-hint { margin: 8px 0 0; }
+.kb-hint kbd { font: inherit; font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; margin: 0 2px; background: var(--bg); }
+.triage-rules { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 0; }
+.triage-rules .link { border: 0; background: none; color: var(--secondary); cursor: pointer; padding: 0 0 0 6px; font-size: 13px; }
+.auto-list .row { align-items: center; }

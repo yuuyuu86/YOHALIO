@@ -1,0 +1,50 @@
+/** Runs inbox triage over the candidates not judged yet. AI when given; otherwise the rules (which only act on exact duplicates and sender rules). */
+import type { Service } from './service';
+import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, senderOf, senderSuggestions, type TriageItem, type TriageVerdict, type TriageExample } from './triage';
+
+export type Ask = (prompt: string) => Promise<string>;
+export interface TriageRunResult { judged: number; accepted: number; declined: number; merged: number; kept: number }
+
+const FROM: Record<string, string> = { int_slack: 'Slack', int_gmail_gas: 'Gmail', int_mock: '手入力' };
+const body = (text: string) => text.split('\n').slice(1).join('\n').replace(/\n— [^\n]*$/, '').trim() || text;
+const who = (text: string) => /\n— ([^\n]*)$/.exec(text)?.[1] ?? null;
+
+export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: boolean; now?: number }): Promise<TriageRunResult> {
+  const now = opts.now ?? Date.now();
+  const res: TriageRunResult = { judged: 0, accepted: 0, declined: 0, merged: 0, kept: 0 };
+  const queue = svc.triageQueue();
+  if (!queue.length) return res;
+  const rules = new Map(svc.triageRules().filter((r) => r.action !== 'ask').map((r) => [r.key, r.action as 'accept' | 'decline']));
+  const open = svc.listTasks().filter((t) => !t.parent_id && !['completed', 'cancelled', 'archived'].includes(t.status) && t.commitment !== 'declined').map((t) => ({ id: t.id, title: t.title }));
+  const examples: TriageExample[] = svc.triageHistory(20).map((h) => ({ title: h.title, text: body(h.text), from: h.integrationId ? FROM[h.integrationId] ?? null : null, decision: h.decision }));
+  for (let i = 0; i < queue.length; i += 16) {
+    const batch = queue.slice(i, i + 16);
+    const items: TriageItem[] = batch.map((q) => ({ id: q.id, title: q.title, text: body(q.text), from: q.integrationId ? FROM[q.integrationId] ?? null : null, sender: who(q.text) }));
+    // Candidates in the same batch can be duplicates of each other too: the earlier one is the original.
+    const pool = [...open.filter((o) => !batch.some((b) => b.id === o.id)), ...batch.map((b) => ({ id: b.id, title: b.title }))];
+    let vs: TriageVerdict[] | null = null;
+    if (opts.ai) { try { vs = parseAiTriage(await opts.ai(aiTriagePrompt(items, examples, pool, now)), items.map((x) => x.id), pool.map((p) => p.id)); } catch { vs = null; } }
+    const rulesV = new Map(ruleTriage(items, pool).map((v) => [v.id, v]));
+    const byId = new Map((vs ?? []).map((v) => [v.id, v]));
+    for (const q of batch) {
+      // A duplicate must point at something older than itself.
+      let v = byId.get(q.id) ?? rulesV.get(q.id)!;
+      if (v.dupOf) { const bi = batch.findIndex((b) => b.id === v.dupOf); if (bi >= batch.indexOf(q)) v = { ...v, dupOf: null }; }
+      if (!opts.ai && v.dupOf === null && v.confidence >= 0.85) v = { ...v, confidence: 0.6 }; // the rules alone never act, except on exact duplicates
+      const s = senderOf(q.integrationId, q.externalId, q.text);
+      const d = decide(v, s ? rules.get(s.key) ?? null : null, opts.auto || !!(s && rules.get(s.key)));
+      const r = svc.applyTriage(q.id, { ...d, reason: d.reason });
+      if (!r.ok) continue;
+      res.judged++;
+      if (d.action === 'accept') res.accepted++; else if (d.action === 'decline') res.declined++; else if (d.action === 'merge') res.merged++; else res.kept++;
+    }
+  }
+  return res;
+}
+
+/** "This sender is always declined: do that automatically?" — from the user's own last decisions, once per sender. */
+export function suggestions(svc: Service) {
+  const skip = new Set(svc.triageRules().map((r) => r.key));
+  const hist = svc.triageHistory(200).flatMap((h) => { const s = senderOf(h.integrationId, h.externalId, h.text); return s ? [{ ...s, decision: h.decision }] : []; });
+  return senderSuggestions(hist, skip).slice(0, 2);
+}

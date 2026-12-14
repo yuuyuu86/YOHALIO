@@ -30,6 +30,7 @@ const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
 export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; source_url: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null; scheduled_at: number | null; scheduled_end: number | null; plan_on: string | null;
+  triage_auto: string | null; triage_by: string | null; triage_reason: string | null; triage_kind: string | null; triage_conf: number | null; triage_at: number | null; merged_into: string | null; triage_dup: string | null;
   /** Filled in by the service: the automatic priority and why (used when `priority` is not set by hand). */
   auto_priority: number; priority_reasons: string[]; ai_priority: number | null; ai_reason: string | null;
   /** work / errand / life, judged by AI for the current title (null if not judged). */
@@ -51,7 +52,7 @@ export function inheritPriority(rows: TaskRow[]): TaskRow[] {
 }
 /** The priority used for ordering and planning: the user's if set, else the automatic one. */
 export const effectivePriority = (t: Pick<TaskRow, 'priority' | 'auto_priority' | 'ai_priority'>) => t.priority ?? t.ai_priority ?? t.auto_priority ?? 50;
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,t.triage_auto,t.triage_by,t.triage_reason,t.triage_kind,t.triage_conf,t.triage_at,t.merged_into,t.triage_dup,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
   (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider,
@@ -146,6 +147,97 @@ export class Service {
     return ok(this.getTask(taskId)!);
   }
 
+  /* ---------------- inbox triage ---------------- */
+  /** Candidates not judged yet, with what is needed to judge them. */
+  triageQueue(limit = 48): { id: string; title: string; text: string; integrationId: string | null; externalId: string | null; version: number }[] {
+    return this.db.prepare(`SELECT t.id, t.title, t.version, s.content AS text, s.integration_id AS integrationId, s.external_id AS externalId
+      FROM tasks t LEFT JOIN task_sources ts ON ts.task_id=t.id LEFT JOIN source_items s ON s.id=ts.source_id
+      WHERE t.deleted_at IS NULL AND t.status='detected' AND t.triage_at IS NULL GROUP BY t.id ORDER BY t.created_at LIMIT ?`).all(limit).map((r) => ({ ...(r as object), text: (r as { text: string | null }).text ?? '' })) as never;
+  }
+  /** Record a judgement and act on it. accept / decline / merge are done by the app and can be undone from the Inbox. */
+  applyTriage(taskId: string, d: { action: 'accept' | 'decline' | 'merge' | 'keep'; by: string; reason: string; confidence: number; kind: string; dupOf?: string | null }): Result<TaskRow> {
+    const t = this.getTask(taskId);
+    if (!t || t.status !== 'detected') return err('CONFLICT', '仕分けできる状態ではありません', true);
+    const at = now();
+    this.db.exec('BEGIN');
+    try {
+      const meta = this.db.prepare('UPDATE tasks SET triage_by=?, triage_reason=?, triage_kind=?, triage_conf=?, triage_at=?, updated_at=? WHERE id=?');
+      meta.run(d.by, d.reason.slice(0, 60), d.kind, d.confidence, at, at, taskId);
+      this.db.prepare('UPDATE tasks SET triage_dup=? WHERE id=?').run(d.dupOf ?? null, taskId);
+      if (d.action === 'accept') this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', triage_auto='accepted', version=version+1 WHERE id=?").run(taskId);
+      else if (d.action === 'decline') this.db.prepare("UPDATE tasks SET commitment='declined', status='cancelled', triage_auto='declined', version=version+1 WHERE id=?").run(taskId);
+      else if (d.action === 'merge') {
+        const target = d.dupOf ? this.getTask(d.dupOf) : undefined;
+        if (!target || target.id === taskId) throw new Error('no target');
+        this.db.prepare('INSERT OR IGNORE INTO task_sources(task_id,source_id) SELECT ?, source_id FROM task_sources WHERE task_id=?').run(target.id, taskId);
+        this.db.prepare("UPDATE tasks SET commitment='declined', status='cancelled', triage_auto='merged', merged_into=?, version=version+1 WHERE id=?").run(target.id, taskId);
+      }
+      this.db.exec('COMMIT');
+    } catch { this.db.exec('ROLLBACK'); return err('INTERNAL', '仕分けに失敗しました'); }
+    this.audit('triage', taskId, 'ok', `${d.action} by ${d.by}: ${d.reason}`.slice(0, 120));
+    return ok(this.getTask(taskId)!);
+  }
+  /** Put an automatically handled item back in the Inbox (it is not judged again). */
+  undoTriage(taskId: string): Result<TaskRow> {
+    const t = this.getTask(taskId);
+    if (!t || !t.triage_auto || t.triage_auto === 'confirmed') return err('CONFLICT', '元に戻せる状態ではありません', true);
+    if (t.triage_auto === 'accepted' && t.status !== 'ready') return err('CONFLICT', 'もう手を付けたタスクです。タスク画面から見送ってください', true);
+    this.db.exec('BEGIN');
+    try {
+      if (t.merged_into) this.db.prepare('DELETE FROM task_sources WHERE task_id=? AND source_id IN (SELECT source_id FROM task_sources WHERE task_id=?)').run(t.merged_into, taskId);
+      this.db.prepare("UPDATE tasks SET status='detected', commitment='proposed', triage_auto=NULL, triage_by='user', merged_into=NULL, today_on=NULL, version=version+1, updated_at=? WHERE id=?").run(now(), taskId);
+      this.db.exec('COMMIT');
+    } catch { this.db.exec('ROLLBACK'); return err('INTERNAL', '元に戻せませんでした'); }
+    this.audit('triage_undo', taskId, 'ok', 'user put it back in the inbox');
+    return ok(this.getTask(taskId)!);
+  }
+  /** Candidates the judge was sure about but left for the user (suggest-only mode): what one click would do. */
+  triageSuggested(min = 0.85): TaskRow[] {
+    return (this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL AND t.status='detected' AND t.triage_at IS NOT NULL AND t.triage_conf >= ? AND (t.triage_kind IN ('task','not') OR t.triage_dup IS NOT NULL) AND COALESCE(t.triage_by,'') <> 'user'`).all(min) as unknown as TaskRow[]).map((t) => withAuto(t, Date.now()));
+  }
+  /** The user takes the judge's suggestions in one go. These are the user's own decisions (not marked as automatic). */
+  applySuggested(ids: string[]): Result<{ accepted: number; declined: number; merged: number }> {
+    const want = new Set(ids); const n = { accepted: 0, declined: 0, merged: 0 };
+    for (const t of this.triageSuggested()) {
+      if (!want.has(t.id)) continue;
+      const dup = t.triage_dup ? this.getTask(t.triage_dup) : undefined;
+      if (dup && !['cancelled'].includes(dup.status)) { const r = this.applyTriage(t.id, { action: 'merge', by: 'user', reason: t.triage_reason ?? '', confidence: t.triage_conf ?? 1, kind: t.triage_kind ?? 'task', dupOf: dup.id }); if (r.ok) { this.confirmTriage(t.id); n.merged++; } }
+      else if (t.triage_kind === 'task') { if (this.acceptTask(t.id, t.version).ok) n.accepted++; }
+      else if (t.triage_kind === 'not') { if (this.declineTask(t.id, t.version).ok) n.declined++; }
+    }
+    return ok(n);
+  }
+  /** The user checked an automatically added task: it is theirs now (AI may run it). */
+  confirmTriage(taskId: string): Result<TaskRow> {
+    const r = this.db.prepare("UPDATE tasks SET triage_auto='confirmed', version=version+1, updated_at=? WHERE id=? AND triage_auto IN ('accepted','declined','merged')").run(now(), taskId);
+    if (r.changes === 0) return err('CONFLICT', '確認できる状態ではありません', true);
+    return ok(this.getTask(taskId)!);
+  }
+  /** What the app handled by itself recently (newest first), for the Inbox. */
+  autoTriaged(days = 7): TaskRow[] {
+    const since = now() - days * 86_400_000;
+    return (this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL AND t.triage_auto IN ('accepted','declined','merged') AND t.triage_at >= ? ORDER BY t.triage_at DESC LIMIT 100`).all(since) as unknown as TaskRow[]).map((t) => withAuto(t, Date.now()));
+  }
+  /** The user's own decisions on inbox items (newest first): examples for the AI and the source of sender suggestions. */
+  triageHistory(limit = 200): { title: string; text: string; integrationId: string | null; externalId: string | null; decision: 'accept' | 'decline' }[] {
+    return this.db.prepare(`SELECT t.title, COALESCE(s.content,'') AS text, s.integration_id AS integrationId, s.external_id AS externalId,
+      CASE WHEN t.commitment='declined' THEN 'decline' ELSE 'accept' END AS decision
+      FROM tasks t JOIN task_sources ts ON ts.task_id=t.id JOIN source_items s ON s.id=ts.source_id
+      WHERE t.deleted_at IS NULL AND t.created_by='mock_extractor' AND (t.triage_auto IS NULL OR t.triage_auto='confirmed') AND t.merged_into IS NULL
+        AND (t.commitment='declined' OR t.commitment='accepted') AND s.integration_id IN ('int_slack','int_gmail_gas','int_mock')
+      GROUP BY t.id ORDER BY t.updated_at DESC LIMIT ?`).all(limit) as never;
+  }
+  triageRules(): { key: string; label: string; action: 'accept' | 'decline' | 'ask'; created_at: number }[] {
+    return this.db.prepare('SELECT key, label, action, created_at FROM triage_rules ORDER BY created_at DESC').all() as never;
+  }
+  /** 'ask' records "do not suggest this again" without a rule. */
+  setTriageRule(key: string, label: string, action: 'accept' | 'decline' | 'ask' | null): Result<{ key: string }> {
+    if (action === null) this.db.prepare('DELETE FROM triage_rules WHERE key=?').run(key);
+    else this.db.prepare('INSERT INTO triage_rules(key,label,action,created_at) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET action=excluded.action, label=excluded.label').run(key, label.slice(0, 120), action, now());
+    this.audit('triage_rule', key, 'ok', String(action));
+    return ok({ key });
+  }
+
   completeTask(taskId: string, expectedVersion: number): Result<TaskRow> {
     const prev = this.getTask(taskId);
     const r = this.db.prepare("UPDATE tasks SET status='completed', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status NOT IN ('completed','cancelled','detected')").run(now(), taskId, expectedVersion);
@@ -163,6 +255,7 @@ export class Service {
     const task = this.getTask(taskId);
     if (!task) return err('NOT_FOUND', 'タスクがありません');
     if (!(task.commitment === 'accepted' || task.commitment === 'not_required') || ['detected', 'triaged', 'completed', 'cancelled'].includes(task.status)) return err('PERMISSION_DENIED', 'まだタスクに追加していない・完了済みのタスクはAIに実行させません');
+    if (task.triage_auto === 'accepted') return err('PERMISSION_DENIED', '自動で追加したタスクです。受信箱の「自動で仕分けた」で確認してから、AIに任せてください');
     const runId = id('run');
     const t = now();
     const content = generated?.content ?? `# ${task.title}\n\n${MOCK_NOTICE}\n\n指示: ${instruction}\n\n- 下書きの構成案(モック生成)\n- 確認が必要な事項は Inbox に集約`;

@@ -124,7 +124,7 @@ export async function syncGmail(db: DatabaseSync, svc: Service, cred: GasCred): 
   const d = await gasCall<{ items?: MailSummary[] }>(cred, 'gmail.messages.list', { q: 'is:unread newer_than:3d -category:promotions -category:social -category:updates', includeSummary: true, pageSize: 20 });
   let n = 0;
   for (const m of d.items ?? []) {
-    const text = [m.subject ?? '(件名なし)', (m.snippet ?? '').slice(0, 200)].filter(Boolean).join('\n');
+    const text = [m.subject ?? '(件名なし)', (m.snippet ?? '').slice(0, 200), m.from ? `— ${m.from.replace(/[\r\n]+/g, ' ').slice(0, 120)}` : ''].filter(Boolean).join('\n');
     const r = svc.ingest({ externalId: `gmail:${m.id}`, text, recipient: 'self' }, 'int_gmail_gas');
     if (r.ok && !r.data.duplicate) n++;
   }
