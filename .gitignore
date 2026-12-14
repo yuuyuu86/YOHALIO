@@ -15,3 +15,6 @@ coverage/
 playwright-report/
 test-results/
 YOHALIO.xcodeproj/
+
+# real inbox data for triage training: never commit
+fixtures/triage/private/
