@@ -1,5 +1,5 @@
 {
- "at": "2026-12-14T05:49:35.750Z",
+ "at": "2026-12-14T06:23:28.188Z",
  "bar": {
   "precision": 0.95,
   "costly": 0
@@ -73,22 +73,44 @@
    "coverage": 0
   },
   {
+   "judge": "ルール",
+   "set": "final2",
+   "total": 30,
+   "handled": 0,
+   "right": 0,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0
+  },
+  {
    "judge": "AI(Codex)",
    "set": "dev",
    "total": 30,
-   "handled": 22,
-   "right": 20,
-   "wrong": 2,
+   "handled": 21,
+   "right": 21,
+   "wrong": 0,
    "costly": 0,
-   "precision": 0.9090909090909091,
-   "coverage": 0.6666666666666666
+   "precision": 1,
+   "coverage": 0.7
   },
   {
    "judge": "AI(Codex)",
    "set": "holdout",
    "total": 16,
-   "handled": 12,
-   "right": 12,
+   "handled": 11,
+   "right": 11,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0.6875
+  },
+  {
+   "judge": "AI(Codex)",
+   "set": "fresh",
+   "total": 12,
+   "handled": 9,
+   "right": 9,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
@@ -96,36 +118,25 @@
   },
   {
    "judge": "AI(Codex)",
-   "set": "fresh",
-   "total": 12,
-   "handled": 10,
-   "right": 10,
+   "set": "train",
+   "total": 70,
+   "handled": 46,
+   "right": 46,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.8333333333333334
-  },
-  {
-   "judge": "AI(Codex)",
-   "set": "train",
-   "total": 70,
-   "handled": 50,
-   "right": 48,
-   "wrong": 2,
-   "costly": 0,
-   "precision": 0.96,
-   "coverage": 0.6857142857142857
+   "coverage": 0.6571428571428571
   },
   {
    "judge": "AI(Codex)",
    "set": "hard",
    "total": 36,
-   "handled": 23,
-   "right": 23,
+   "handled": 21,
+   "right": 21,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.6388888888888888
+   "coverage": 0.5833333333333334
   },
   {
    "judge": "AI(Codex)",
@@ -137,6 +148,17 @@
    "costly": 0,
    "precision": 1,
    "coverage": 0.7
+  },
+  {
+   "judge": "AI(Codex)",
+   "set": "final2",
+   "total": 30,
+   "handled": 18,
+   "right": 18,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0.6
   }
  ]
 }
