@@ -134,4 +134,11 @@ describe('triage: suggest-only, one click', () => {
     expect(s.getTask(c)!.status).toBe('detected');
     expect(s.autoTriaged()).toHaveLength(0);
   });
+  it('turning auto on handles the suggestions left from before', async () => {
+    const s = mk(); const a = cand(s, 'a', '請求書を送ってください');
+    await runTriage(s, { ai: fakeAi({ 請求書: { kind: 'task', confidence: 0.97 } }), auto: false });
+    expect(s.getTask(a)!.status).toBe('detected');
+    expect((await runTriage(s, { ai: null, auto: true })).accepted).toBe(1);
+    expect(s.getTask(a)).toMatchObject({ status: 'ready', triage_auto: 'accepted' });
+  });
 });

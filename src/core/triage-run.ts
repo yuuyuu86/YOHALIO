@@ -12,6 +12,12 @@ const who = (text: string) => /\n— ([^\n]*)$/.exec(text)?.[1] ?? null;
 export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: boolean; now?: number }): Promise<TriageRunResult> {
   const now = opts.now ?? Date.now();
   const res: TriageRunResult = { judged: 0, accepted: 0, declined: 0, merged: 0, kept: 0 };
+  // Turning auto on also handles what was judged earlier and left as a suggestion.
+  if (opts.auto) for (const t of svc.triageSuggested()) {
+    const d = decide({ id: t.id, kind: (t.triage_kind ?? 'unsure') as TriageVerdict['kind'], confidence: t.triage_conf ?? 0, reason: t.triage_reason ?? '', dupOf: t.triage_dup }, null, true);
+    if (d.action === 'keep' || !svc.applyTriage(t.id, d).ok) continue;
+    res.judged++; if (d.action === 'accept') res.accepted++; else if (d.action === 'decline') res.declined++; else res.merged++;
+  }
   const queue = svc.triageQueue();
   if (!queue.length) return res;
   const rules = new Map(svc.triageRules().filter((r) => r.action !== 'ask').map((r) => [r.key, r.action as 'accept' | 'decline']));

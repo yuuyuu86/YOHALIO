@@ -249,7 +249,7 @@ async function aiPrioritize(): Promise<{ judged: number; skipped: number }> {
 }
 handle('aiPrioritize', null, () => asResult(aiPrioritize));
 /* Inbox triage: judge new candidates in the background. Clear ones are handled automatically only when the user turned that on; otherwise they become one-click suggestions. */
-const triagePrefs = () => getSetting<{ auto: boolean }>('triage_prefs', { auto: false });
+const triagePrefs = () => getSetting<{ auto: boolean }>('triage_prefs', { auto: true });
 let triaging = false;
 async function triageNow(): Promise<TriageRunResult | null> {
   if (triaging) return null;
