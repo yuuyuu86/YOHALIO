@@ -34,7 +34,7 @@ export function aiTriagePrompt(items: TriageItem[], examples: TriageExample[], o
     '本人が出席・対応する予定が決まった知らせ(面接・診察・試験・集合などの日時確定)は、その予定に行く必要があるのでtask。本人に関係しない予定の変更・中止・終了の連絡はnot。',
     '本人が対象かどうか、本人が確かめないと分からない連絡(「対象者は」「ご自身でない場合は」「心当たりがあれば」、警告やエラーの自動通知)はunsure。',
     '確信度 confidence は0〜1。読み違えると困るので、はっきりしているときだけ0.85以上にする。迷ったらunsureにする。',
-    '<open> は既にあるタスクです。同じ用件(同じ課題・同じ依頼の再送やリマインド)なら dupOf にそのidを入れる。似ているだけの別件には入れない。',
+    '<open> は既にあるタスクです。同じ作業をもう一度頼んでいる(リマインド・再送・催促)ときだけ、kind を task にして dupOf にそのidを入れる。似ているだけの別件には入れない。既存タスクが終わった・受け取った・不要になった・中止になったという連絡は dupOf にそのidを入れ、kind は not にする。',
     '<example> はユーザーが過去にした判断です。同じような送り主・内容なら、その判断に合わせてください。',
     '理由 reason は日本語20字以内で、決め手を書く。',
     '',
@@ -88,6 +88,9 @@ export function decide(v: TriageVerdict, senderRule: 'accept' | 'decline' | null
   const base = { confidence: v.confidence, dupOf: v.dupOf, kind: v.kind };
   if (senderRule) return { ...base, action: senderRule, by: 'sender', reason: senderRule === 'accept' ? 'この送り主はいつも追加' : 'この送り主はいつも見送り' };
   if (!auto) return { ...base, action: 'keep', by: 'ai', reason: v.reason };
+  // A message about an existing task that says it is done, received or no longer needed is news about that task, not a copy of it:
+  // merging would hide it while the task stays open. Leave it for the user.
+  if (v.dupOf && v.kind !== 'task') return { ...base, action: 'keep', by: 'ai', reason: `既存タスクの更新かも: ${v.reason}`.slice(0, 40) };
   if (v.dupOf && v.confidence >= THRESHOLDS.merge) return { ...base, action: 'merge', by: 'dup', reason: v.reason };
   if (v.kind === 'task' && !v.dupOf && v.confidence >= THRESHOLDS.accept) return { ...base, action: 'accept', by: 'ai', reason: v.reason };
   if (v.kind === 'not' && !v.dupOf && v.confidence >= THRESHOLDS.decline) return { ...base, action: 'decline', by: 'ai', reason: v.reason };

@@ -25,6 +25,7 @@ describe('triage: pure parts', () => {
     expect(decide({ ...v, kind: 'not' }, null, true).action).toBe('decline');
     expect(decide({ ...v, kind: 'unsure', confidence: 0.99 }, null, true).action).toBe('keep');
     expect(decide({ ...v, dupOf: 'b' }, null, true).action).toBe('merge');
+    expect(decide({ ...v, kind: 'not', dupOf: 'b' }, null, true).action).toBe('keep'); // 'done / no longer needed' news is never merged away
     expect(decide({ ...v, confidence: 0.1 }, 'decline', false)).toMatchObject({ action: 'decline', by: 'sender' });
   });
   it('reads the AI answer strictly', () => {

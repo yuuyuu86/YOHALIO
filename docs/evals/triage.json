@@ -1,5 +1,5 @@
 {
- "at": "2026-12-14T02:46:24.067Z",
+ "at": "2026-12-14T05:49:35.750Z",
  "bar": {
   "precision": 0.95,
   "costly": 0
@@ -52,6 +52,17 @@
   },
   {
    "judge": "ルール",
+   "set": "hard",
+   "total": 36,
+   "handled": 0,
+   "right": 0,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0
+  },
+  {
+   "judge": "ルール",
    "set": "final",
    "total": 30,
    "handled": 0,
@@ -66,11 +77,11 @@
    "set": "dev",
    "total": 30,
    "handled": 22,
-   "right": 22,
-   "wrong": 0,
+   "right": 20,
+   "wrong": 2,
    "costly": 0,
-   "precision": 1,
-   "coverage": 0.7333333333333333
+   "precision": 0.9090909090909091,
+   "coverage": 0.6666666666666666
   },
   {
    "judge": "AI(Codex)",
@@ -98,12 +109,23 @@
    "judge": "AI(Codex)",
    "set": "train",
    "total": 70,
-   "handled": 52,
-   "right": 51,
-   "wrong": 1,
+   "handled": 50,
+   "right": 48,
+   "wrong": 2,
    "costly": 0,
-   "precision": 0.9807692307692307,
-   "coverage": 0.7285714285714285
+   "precision": 0.96,
+   "coverage": 0.6857142857142857
+  },
+  {
+   "judge": "AI(Codex)",
+   "set": "hard",
+   "total": 36,
+   "handled": 23,
+   "right": 23,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0.6388888888888888
   },
   {
    "judge": "AI(Codex)",
