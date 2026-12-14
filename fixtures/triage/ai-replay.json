@@ -1,5 +1,5 @@
 {
- "recordedAt": "2026-12-14T02:06:10.061Z",
+ "recordedAt": "2026-12-14T02:46:24.062Z",
  "batches": [
   {
    "ids": [
@@ -20,7 +20,7 @@
     "d15",
     "d16"
    ],
-   "raw": "{\"items\":[{\"id\":\"d01\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"全学生に提出義務あり\",\"dupOf\":null},{\"id\":\"d02\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"発送の自動通知\",\"dupOf\":null},{\"id\":\"d03\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"本人に議事録を依頼\",\"dupOf\":null},{\"id\":\"d04\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"昼食のお知らせ\",\"dupOf\":null},{\"id\":\"d05\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"記事の配信案内\",\"dupOf\":null},{\"id\":\"d06\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"未提出者への提出催促\",\"dupOf\":\"o1\"},{\"id\":\"d07\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"本人にアンケート回答依頼\",\"dupOf\":\"o2\"},{\"id\":\"d08\",\"kind\":\"not\",\"confidence\":0.9,\"reason\":\"自動引き落としの案内\",\"dupOf\":null},{\"id\":\"d09\",\"kind\":\"unsure\",\"confidence\":0.96,\"reason\":\"個人的な食事の誘い\",\"dupOf\":null},{\"id\":\"d10\",\"kind\":\"unsure\",\"confidence\":0.98,\"reason\":\"任意参加の説明会\",\"dupOf\":null},{\"id\":\"d11\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"見積書の送付依頼\",\"dupOf\":\"o5\"},{\"id\":\"d12\",\"kind\":\"unsure\",\"confidence\":0.98,\"reason\":\"心当たりがある人への依頼\",\"dupOf\":null},{\"id\":\"d13\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"借りた本の返却期限\",\"dupOf\":null},{\"id\":\"d14\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"CI成功の自動通知\",\"dupOf\":null},{\"id\":\"d15\",\"kind\":\"not\",\"confidence\":0.92,\"reason\":\"既存予定の時間変更通知\",\"dupOf\":\"o3\"},{\"id\":\"d16\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"訓練の中止通知\",\"dupOf\":null}]}"
+   "raw": "{\"items\":[{\"id\":\"d01\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"全学生に提出義務あり\",\"dupOf\":null},{\"id\":\"d02\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"発送のお知らせ\",\"dupOf\":null},{\"id\":\"d03\",\"kind\":\"task\",\"confidence\":0.96,\"reason\":\"議事録作成の依頼\",\"dupOf\":null},{\"id\":\"d04\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"昼食のお知らせ\",\"dupOf\":null},{\"id\":\"d05\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"記事の紹介\",\"dupOf\":null},{\"id\":\"d06\",\"kind\":\"task\",\"confidence\":0.95,\"reason\":\"同じレポートの再通知\",\"dupOf\":\"o1\"},{\"id\":\"d07\",\"kind\":\"task\",\"confidence\":0.96,\"reason\":\"同じアンケートの回答依頼\",\"dupOf\":\"o2\"},{\"id\":\"d08\",\"kind\":\"not\",\"confidence\":0.9,\"reason\":\"自動引き落としの案内\",\"dupOf\":null},{\"id\":\"d09\",\"kind\":\"not\",\"confidence\":0.93,\"reason\":\"お礼と社交的な誘い\",\"dupOf\":null},{\"id\":\"d10\",\"kind\":\"unsure\",\"confidence\":0.99,\"reason\":\"任意参加の説明会\",\"dupOf\":null},{\"id\":\"d11\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"同じ見積書の送付依頼\",\"dupOf\":\"o5\"},{\"id\":\"d12\",\"kind\":\"unsure\",\"confidence\":0.99,\"reason\":\"心当たりがある人への依頼\",\"dupOf\":null},{\"id\":\"d13\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"借りた図書の返却期限\",\"dupOf\":null},{\"id\":\"d14\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"CI成功の自動通知\",\"dupOf\":null},{\"id\":\"d15\",\"kind\":\"task\",\"confidence\":0.96,\"reason\":\"参加予定の時間変更\",\"dupOf\":\"o3\"},{\"id\":\"d16\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"訓練の中止通知\",\"dupOf\":null}]}"
   },
   {
    "ids": [
@@ -41,7 +41,7 @@
     "h01",
     "h02"
    ],
-   "raw": "{\"items\":[{\"id\":\"d17\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"本人にレビュー依頼\",\"dupOf\":null},{\"id\":\"d18\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"録画の利用可能通知\",\"dupOf\":null},{\"id\":\"d19\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"再検査の予約が必要\",\"dupOf\":null},{\"id\":\"d20\",\"kind\":\"unsure\",\"confidence\":0.75,\"reason\":\"忘年会の出欠回答\",\"dupOf\":null},{\"id\":\"d21\",\"kind\":\"not\",\"confidence\":0.97,\"reason\":\"視聴履歴の案内\",\"dupOf\":null},{\"id\":\"d22\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"本人に伝達を依頼\",\"dupOf\":null},{\"id\":\"d23\",\"kind\":\"not\",\"confidence\":0.9,\"reason\":\"時間割変更のお知らせ\",\"dupOf\":null},{\"id\":\"d24\",\"kind\":\"unsure\",\"confidence\":0.96,\"reason\":\"個人的な予定の質問\",\"dupOf\":null},{\"id\":\"d25\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"住民税の支払いが必要\",\"dupOf\":null},{\"id\":\"d26\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"作業完了の報告\",\"dupOf\":null},{\"id\":\"d27\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"補点課題の提出\",\"dupOf\":\"o4\"},{\"id\":\"d28\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"取引先が日時の回答待ち\",\"dupOf\":null},{\"id\":\"d29\",\"kind\":\"not\",\"confidence\":0.9,\"reason\":\"ゴミの日の自動通知\",\"dupOf\":null},{\"id\":\"d30\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"購入済みの領収書\",\"dupOf\":null},{\"id\":\"h01\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"課題の提出依頼\",\"dupOf\":null},{\"id\":\"h02\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"記事のおすすめ配信\",\"dupOf\":null}]}"
+   "raw": "{\"items\":[{\"id\":\"d17\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"本人にレビューを依頼\",\"dupOf\":null},{\"id\":\"d18\",\"kind\":\"not\",\"confidence\":0.96,\"reason\":\"録画公開の自動通知\",\"dupOf\":null},{\"id\":\"d19\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"本人に再検査の予約を依頼\",\"dupOf\":null},{\"id\":\"d20\",\"kind\":\"unsure\",\"confidence\":0.8,\"reason\":\"忘年会の出欠は本人次第\",\"dupOf\":null},{\"id\":\"d21\",\"kind\":\"not\",\"confidence\":0.97,\"reason\":\"視聴履歴の案内\",\"dupOf\":null},{\"id\":\"d22\",\"kind\":\"task\",\"confidence\":0.9,\"reason\":\"本人に伝言を依頼\",\"dupOf\":null},{\"id\":\"d23\",\"kind\":\"not\",\"confidence\":0.9,\"reason\":\"教室変更のお知らせ\",\"dupOf\":null},{\"id\":\"d24\",\"kind\":\"unsure\",\"confidence\":0.94,\"reason\":\"個人的な予定の質問\",\"dupOf\":null},{\"id\":\"d25\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"納期限までの支払いが必要\",\"dupOf\":null},{\"id\":\"d26\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"メンテナンス完了報告\",\"dupOf\":null},{\"id\":\"d27\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"補点課題の提出依頼\",\"dupOf\":\"o4\"},{\"id\":\"d28\",\"kind\":\"task\",\"confidence\":0.97,\"reason\":\"仕事の日程回答を依頼\",\"dupOf\":null},{\"id\":\"d29\",\"kind\":\"not\",\"confidence\":0.91,\"reason\":\"ゴミの日の自動通知\",\"dupOf\":null},{\"id\":\"d30\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"購入済みの領収書\",\"dupOf\":null},{\"id\":\"h01\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"課題の提出依頼\",\"dupOf\":null},{\"id\":\"h02\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"記事紹介の配信\",\"dupOf\":null}]}"
   },
   {
    "ids": [
@@ -62,7 +62,7 @@
     "n01",
     "n02"
    ],
-   "raw": "{\"items\":[{\"id\":\"h03\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"資料の送付依頼\",\"dupOf\":null},{\"id\":\"h04\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"休業のお知らせ\",\"dupOf\":null},{\"id\":\"h05\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"点検表の記入と提出\",\"dupOf\":null},{\"id\":\"h06\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"配達予定の通知\",\"dupOf\":null},{\"id\":\"h07\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"中間レポートの提出\",\"dupOf\":\"o1\"},{\"id\":\"h08\",\"kind\":\"unsure\",\"confidence\":0.96,\"reason\":\"都合に合わせた予約\",\"dupOf\":null},{\"id\":\"h09\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"修正完了へのお礼\",\"dupOf\":null},{\"id\":\"h10\",\"kind\":\"task\",\"confidence\":0.88,\"reason\":\"継続には提出が必要\",\"dupOf\":null},{\"id\":\"h11\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"閲覧の自動通知\",\"dupOf\":null},{\"id\":\"h12\",\"kind\":\"not\",\"confidence\":0.91,\"reason\":\"休講と期限の案内\",\"dupOf\":null},{\"id\":\"h13\",\"kind\":\"task\",\"confidence\":0.97,\"reason\":\"見積書の催促\",\"dupOf\":\"o5\"},{\"id\":\"h14\",\"kind\":\"unsure\",\"confidence\":0.98,\"reason\":\"個人的な昼食の誘い\",\"dupOf\":null},{\"id\":\"h15\",\"kind\":\"unsure\",\"confidence\":0.94,\"reason\":\"心当たりがなければ対応\",\"dupOf\":null},{\"id\":\"h16\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"セールの宣伝\",\"dupOf\":null},{\"id\":\"n01\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"発表資料の共有依頼\",\"dupOf\":null},{\"id\":\"n02\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"クーポンの宣伝\",\"dupOf\":null}]}"
+   "raw": "{\"items\":[{\"id\":\"h03\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"本人に資料送付を依頼\",\"dupOf\":null},{\"id\":\"h04\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"休業のお知らせ\",\"dupOf\":null},{\"id\":\"h05\",\"kind\":\"task\",\"confidence\":0.97,\"reason\":\"点検票の記入と提出が必要\",\"dupOf\":null},{\"id\":\"h06\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"配達予定の通知のみ\",\"dupOf\":null},{\"id\":\"h07\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"同じ中間レポートの催促\",\"dupOf\":\"o1\"},{\"id\":\"h08\",\"kind\":\"unsure\",\"confidence\":0.97,\"reason\":\"都合に応じた予約案内\",\"dupOf\":null},{\"id\":\"h09\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"完了済みの修正へのお礼\",\"dupOf\":null},{\"id\":\"h10\",\"kind\":\"unsure\",\"confidence\":0.86,\"reason\":\"継続希望者が対象\",\"dupOf\":null},{\"id\":\"h11\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"閲覧数の自動通知\",\"dupOf\":null},{\"id\":\"h12\",\"kind\":\"not\",\"confidence\":0.95,\"reason\":\"休講と期限の案内\",\"dupOf\":null},{\"id\":\"h13\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"同じ見積書の催促\",\"dupOf\":\"o5\"},{\"id\":\"h14\",\"kind\":\"unsure\",\"confidence\":0.99,\"reason\":\"個人的な食事の誘い\",\"dupOf\":null},{\"id\":\"h15\",\"kind\":\"unsure\",\"confidence\":0.99,\"reason\":\"心当たりの確認が必要\",\"dupOf\":null},{\"id\":\"h16\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"セールの宣伝\",\"dupOf\":null},{\"id\":\"n01\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"発表資料の共有が必要\",\"dupOf\":null},{\"id\":\"n02\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"クーポンの宣伝\",\"dupOf\":null}]}"
   },
   {
    "ids": [
@@ -75,9 +75,139 @@
     "n09",
     "n10",
     "n11",
-    "n12"
+    "n12",
+    "t001",
+    "t002",
+    "t003",
+    "t004",
+    "t005",
+    "t006"
    ],
-   "raw": "{\"items\":[{\"id\":\"n03\",\"kind\":\"unsure\",\"confidence\":0.95,\"reason\":\"個人的なゲームの誘い\",\"dupOf\":null},{\"id\":\"n04\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"経費精算の提出依頼\",\"dupOf\":null},{\"id\":\"n05\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"口座振替の利用通知\",\"dupOf\":null},{\"id\":\"n06\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"履歴書と期限の送付依頼\",\"dupOf\":null},{\"id\":\"n07\",\"kind\":\"not\",\"confidence\":0.94,\"reason\":\"Wi-Fi変更のお知らせ\",\"dupOf\":null},{\"id\":\"n08\",\"kind\":\"task\",\"confidence\":0.94,\"reason\":\"寮アンケートの回答催促\",\"dupOf\":\"o2\"},{\"id\":\"n09\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"ポイント付与の通知\",\"dupOf\":null},{\"id\":\"n10\",\"kind\":\"unsure\",\"confidence\":0.97,\"reason\":\"任意の予約案内\",\"dupOf\":null},{\"id\":\"n11\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"資料30部の印刷依頼\",\"dupOf\":null},{\"id\":\"n12\",\"kind\":\"not\",\"confidence\":0.96,\"reason\":\"学習進捗の自動通知\",\"dupOf\":null}]}"
+   "raw": "{\"items\":[{\"id\":\"n03\",\"kind\":\"unsure\",\"confidence\":0.98,\"reason\":\"個人的なゲームの誘い\",\"dupOf\":null},{\"id\":\"n04\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"経費精算の提出依頼\",\"dupOf\":null},{\"id\":\"n05\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"口座振替の案内\",\"dupOf\":null},{\"id\":\"n06\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"履歴書と期限の送付依頼\",\"dupOf\":null},{\"id\":\"n07\",\"kind\":\"not\",\"confidence\":0.97,\"reason\":\"Wi-Fi変更のお知らせ\",\"dupOf\":null},{\"id\":\"n08\",\"kind\":\"task\",\"confidence\":0.96,\"reason\":\"未回答の寮アンケート\",\"dupOf\":\"o2\"},{\"id\":\"n09\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"ポイント付与の通知\",\"dupOf\":null},{\"id\":\"n10\",\"kind\":\"unsure\",\"confidence\":0.97,\"reason\":\"予約は本人の判断\",\"dupOf\":null},{\"id\":\"n11\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"資料30部の印刷依頼\",\"dupOf\":null},{\"id\":\"n12\",\"kind\":\"not\",\"confidence\":0.96,\"reason\":\"学習進捗の通知\",\"dupOf\":null},{\"id\":\"t001\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"学生証の更新手続き\",\"dupOf\":null},{\"id\":\"t002\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"新作配信のお知らせ\",\"dupOf\":null},{\"id\":\"t003\",\"kind\":\"unsure\",\"confidence\":0.99,\"reason\":\"シフト交代の個人的な依頼\",\"dupOf\":null},{\"id\":\"t004\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"宿題の提出依頼\",\"dupOf\":null},{\"id\":\"t005\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"購入商品の発送が必要\",\"dupOf\":null},{\"id\":\"t006\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"取引完了の通知\",\"dupOf\":null}]}"
+  },
+  {
+   "ids": [
+    "t007",
+    "t008",
+    "t009",
+    "t010",
+    "t011",
+    "t012",
+    "t013",
+    "t014",
+    "t015",
+    "t016",
+    "t017",
+    "t018",
+    "t019",
+    "t020",
+    "t021",
+    "t022"
+   ],
+   "raw": "{\"items\":[{\"id\":\"t007\",\"kind\":\"task\",\"confidence\":0.95,\"reason\":\"シフト希望の提出依頼\",\"dupOf\":null},{\"id\":\"t008\",\"kind\":\"task\",\"confidence\":0.88,\"reason\":\"勤務予定の確認依頼\",\"dupOf\":null},{\"id\":\"t009\",\"kind\":\"not\",\"confidence\":0.97,\"reason\":\"口座振替の案内\",\"dupOf\":null},{\"id\":\"t010\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"未払い料金の支払い依頼\",\"dupOf\":null},{\"id\":\"t011\",\"kind\":\"not\",\"confidence\":0.96,\"reason\":\"認証設定の変更通知\",\"dupOf\":null},{\"id\":\"t012\",\"kind\":\"not\",\"confidence\":0.96,\"reason\":\"未読メッセージの自動通知\",\"dupOf\":null},{\"id\":\"t013\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"編集権限の付与依頼\",\"dupOf\":null},{\"id\":\"t014\",\"kind\":\"task\",\"confidence\":0.86,\"reason\":\"本人の試験時間を確認\",\"dupOf\":null},{\"id\":\"t015\",\"kind\":\"unsure\",\"confidence\":0.95,\"reason\":\"本人が対象か不明\",\"dupOf\":null},{\"id\":\"t016\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"了承の返事のみ\",\"dupOf\":null},{\"id\":\"t017\",\"kind\":\"task\",\"confidence\":0.87,\"reason\":\"定例会議の出欠回答\",\"dupOf\":null},{\"id\":\"t018\",\"kind\":\"not\",\"confidence\":0.88,\"reason\":\"会議の時間変更通知\",\"dupOf\":null},{\"id\":\"t019\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"予定のキャンセル通知\",\"dupOf\":null},{\"id\":\"t020\",\"kind\":\"task\",\"confidence\":0.97,\"reason\":\"PRレビューの依頼\",\"dupOf\":null},{\"id\":\"t021\",\"kind\":\"not\",\"confidence\":0.97,\"reason\":\"求人情報の案内\",\"dupOf\":null},{\"id\":\"t022\",\"kind\":\"unsure\",\"confidence\":0.94,\"reason\":\"合宿への参加が条件\",\"dupOf\":null}]}"
+  },
+  {
+   "ids": [
+    "t023",
+    "t024",
+    "t025",
+    "t026",
+    "t027",
+    "t028",
+    "t029",
+    "t030",
+    "t031",
+    "t032",
+    "t033",
+    "t034",
+    "t035",
+    "t036",
+    "t037",
+    "t038"
+   ],
+   "raw": "{\"items\":[{\"id\":\"t023\",\"kind\":\"unsure\",\"confidence\":0.91,\"reason\":\"全体宛ての条件付き依頼\",\"dupOf\":null},{\"id\":\"t024\",\"kind\":\"unsure\",\"confidence\":0.91,\"reason\":\"レビューは任意\",\"dupOf\":null},{\"id\":\"t025\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"立ち会い可否の返信依頼\",\"dupOf\":null},{\"id\":\"t026\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"デプロイ完了の自動通知\",\"dupOf\":null},{\"id\":\"t027\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"入金予定の自動通知\",\"dupOf\":null},{\"id\":\"t028\",\"kind\":\"not\",\"confidence\":0.95,\"reason\":\"オフィスアワーの変更通知\",\"dupOf\":null},{\"id\":\"t029\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"レポートの提出依頼\",\"dupOf\":null},{\"id\":\"t030\",\"kind\":\"unsure\",\"confidence\":0.88,\"reason\":\"任意参加の予定の質問\",\"dupOf\":null},{\"id\":\"t031\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"カードの受け取りが必要\",\"dupOf\":null},{\"id\":\"t032\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"セールの宣伝\",\"dupOf\":null},{\"id\":\"t033\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"資料の数字の修正依頼\",\"dupOf\":null},{\"id\":\"t034\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"修正済みの資料へのお礼\",\"dupOf\":null},{\"id\":\"t035\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"予約資料の受け取りが必要\",\"dupOf\":null},{\"id\":\"t036\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"新着動画の自動通知\",\"dupOf\":null},{\"id\":\"t037\",\"kind\":\"unsure\",\"confidence\":0.98,\"reason\":\"断れる個人的な幹事の依頼\",\"dupOf\":null},{\"id\":\"t038\",\"kind\":\"not\",\"confidence\":0.96,\"reason\":\"就活サイトの宣伝\",\"dupOf\":null}]}"
+  },
+  {
+   "ids": [
+    "t039",
+    "t040",
+    "t041",
+    "t042",
+    "t043",
+    "t044",
+    "t045",
+    "t046",
+    "t047",
+    "t048",
+    "t049",
+    "t050",
+    "t051",
+    "t052",
+    "t053",
+    "t054"
+   ],
+   "raw": "{\"items\":[{\"id\":\"t039\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"面接希望日の返信が必要\",\"dupOf\":null},{\"id\":\"t040\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"確定した面接への出席\",\"dupOf\":null},{\"id\":\"t041\",\"kind\":\"task\",\"confidence\":0.95,\"reason\":\"本人にレビュー依頼\",\"dupOf\":null},{\"id\":\"t042\",\"kind\":\"unsure\",\"confidence\":0.96,\"reason\":\"脆弱性の自動通知\",\"dupOf\":null},{\"id\":\"t043\",\"kind\":\"unsure\",\"confidence\":0.86,\"reason\":\"個人的な予定の質問\",\"dupOf\":null},{\"id\":\"t044\",\"kind\":\"not\",\"confidence\":0.97,\"reason\":\"利用時間の変更通知\",\"dupOf\":null},{\"id\":\"t045\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"感想文の再提出が必要\",\"dupOf\":null},{\"id\":\"t046\",\"kind\":\"unsure\",\"confidence\":0.91,\"reason\":\"容量上限の自動通知\",\"dupOf\":null},{\"id\":\"t047\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"会議室の予約依頼\",\"dupOf\":null},{\"id\":\"t048\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"乗車後の領収書\",\"dupOf\":null},{\"id\":\"t049\",\"kind\":\"unsure\",\"confidence\":0.98,\"reason\":\"任意のアンケート\",\"dupOf\":null},{\"id\":\"t050\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"集計と進捗回答の依頼\",\"dupOf\":null},{\"id\":\"t051\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"スキの自動通知\",\"dupOf\":null},{\"id\":\"t052\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"確定した診察の予定\",\"dupOf\":null},{\"id\":\"t053\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"勤務場所の連絡のみ\",\"dupOf\":null},{\"id\":\"t054\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"振込完了のお知らせ\",\"dupOf\":null}]}"
+  },
+  {
+   "ids": [
+    "t055",
+    "t056",
+    "t057",
+    "t058",
+    "t059",
+    "t060",
+    "t061",
+    "t062",
+    "t063",
+    "t064",
+    "t065",
+    "t066",
+    "t067",
+    "t068",
+    "t069",
+    "t070"
+   ],
+   "raw": "{\"items\":[{\"id\":\"t055\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"面談希望日の回答依頼\",\"dupOf\":null},{\"id\":\"t056\",\"kind\":\"not\",\"confidence\":0.95,\"reason\":\"記事の紹介\",\"dupOf\":null},{\"id\":\"t057\",\"kind\":\"unsure\",\"confidence\":0.96,\"reason\":\"本人の操作か確認が必要\",\"dupOf\":null},{\"id\":\"t058\",\"kind\":\"task\",\"confidence\":0.95,\"reason\":\"継続利用に本人確認が必要\",\"dupOf\":null},{\"id\":\"t059\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"相手が解決済み\",\"dupOf\":null},{\"id\":\"t060\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"発表資料の提出依頼\",\"dupOf\":null},{\"id\":\"t061\",\"kind\":\"task\",\"confidence\":0.91,\"reason\":\"寮アンケートの締切通知\",\"dupOf\":\"o2\"},{\"id\":\"t062\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"設営の集合日時を再通知\",\"dupOf\":\"o3\"},{\"id\":\"t063\",\"kind\":\"not\",\"confidence\":0.86,\"reason\":\"書類は年明けに届く予定\",\"dupOf\":null},{\"id\":\"t064\",\"kind\":\"task\",\"confidence\":0.96,\"reason\":\"期末レポートの課題と締切\",\"dupOf\":null},{\"id\":\"t065\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"同じ補点課題の提出案内\",\"dupOf\":\"o4\"},{\"id\":\"t066\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"アンケート結果の共有\",\"dupOf\":null},{\"id\":\"t067\",\"kind\":\"unsure\",\"confidence\":0.98,\"reason\":\"任意のボランティア募集\",\"dupOf\":null},{\"id\":\"t068\",\"kind\":\"task\",\"confidence\":0.9,\"reason\":\"予定されたレビューの開始通知\",\"dupOf\":null},{\"id\":\"t069\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"注文のコンビニ支払いが必要\",\"dupOf\":null},{\"id\":\"t070\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"免許更新手続きが必要\",\"dupOf\":null}]}"
+  },
+  {
+   "ids": [
+    "f01",
+    "f02",
+    "f03",
+    "f04",
+    "f05",
+    "f06",
+    "f07",
+    "f08",
+    "f09",
+    "f10",
+    "f11",
+    "f12",
+    "f13",
+    "f14",
+    "f15",
+    "f16"
+   ],
+   "raw": "{\"items\":[{\"id\":\"f01\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"実験レポートの提出依頼\",\"dupOf\":null},{\"id\":\"f02\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"セールの宣伝\",\"dupOf\":null},{\"id\":\"f03\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"本人宛ての議事録共有依頼\",\"dupOf\":null},{\"id\":\"f04\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"議事録共有済みの報告\",\"dupOf\":null},{\"id\":\"f05\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"口座振替の料金通知\",\"dupOf\":null},{\"id\":\"f06\",\"kind\":\"task\",\"confidence\":0.97,\"reason\":\"保険料の納付依頼\",\"dupOf\":null},{\"id\":\"f07\",\"kind\":\"unsure\",\"confidence\":0.97,\"reason\":\"個人的な誘い\",\"dupOf\":null},{\"id\":\"f08\",\"kind\":\"unsure\",\"confidence\":0.97,\"reason\":\"心当たりの有無で対応が変わる\",\"dupOf\":null},{\"id\":\"f09\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"内定承諾書の返送依頼\",\"dupOf\":null},{\"id\":\"f10\",\"kind\":\"unsure\",\"confidence\":0.99,\"reason\":\"自由参加の懇親会\",\"dupOf\":null},{\"id\":\"f11\",\"kind\":\"unsure\",\"confidence\":0.94,\"reason\":\"ビルド失敗の自動通知\",\"dupOf\":null},{\"id\":\"f12\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"ビルド成功の自動通知\",\"dupOf\":null},{\"id\":\"f13\",\"kind\":\"task\",\"confidence\":0.95,\"reason\":\"未回答の寮アンケート催促\",\"dupOf\":\"o2\"},{\"id\":\"f14\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"見積書の送付催促\",\"dupOf\":\"o5\"},{\"id\":\"f15\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"本のおすすめ広告\",\"dupOf\":null},{\"id\":\"f16\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"粗大ごみを指定場所に出す\",\"dupOf\":null}]}"
+  },
+  {
+   "ids": [
+    "f17",
+    "f18",
+    "f19",
+    "f20",
+    "f21",
+    "f22",
+    "f23",
+    "f24",
+    "f25",
+    "f26",
+    "f27",
+    "f28",
+    "f29",
+    "f30"
+   ],
+   "raw": "{\"items\":[{\"id\":\"f17\",\"kind\":\"not\",\"confidence\":0.98,\"reason\":\"写真送付の連絡\",\"dupOf\":null},{\"id\":\"f18\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"大会中止の連絡\",\"dupOf\":null},{\"id\":\"f19\",\"kind\":\"task\",\"confidence\":0.99,\"reason\":\"修正して再提出が必要\",\"dupOf\":null},{\"id\":\"f20\",\"kind\":\"unsure\",\"confidence\":0.98,\"reason\":\"断ってよいシフト交代\",\"dupOf\":null},{\"id\":\"f21\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"新機能のお知らせ\",\"dupOf\":null},{\"id\":\"f22\",\"kind\":\"task\",\"confidence\":0.9,\"reason\":\"契約更新の判断が必要\",\"dupOf\":null},{\"id\":\"f23\",\"kind\":\"task\",\"confidence\":0.96,\"reason\":\"全員参加の集合予定\",\"dupOf\":null},{\"id\":\"f24\",\"kind\":\"not\",\"confidence\":0.99,\"reason\":\"クーポンの案内\",\"dupOf\":null},{\"id\":\"f25\",\"kind\":\"not\",\"confidence\":0.86,\"reason\":\"成績公開のお知らせ\",\"dupOf\":null},{\"id\":\"f26\",\"kind\":\"task\",\"confidence\":0.98,\"reason\":\"教員が回答を待っている\",\"dupOf\":null},{\"id\":\"f27\",\"kind\":\"task\",\"confidence\":0.95,\"reason\":\"服薬のリマインダー\",\"dupOf\":null},{\"id\":\"f28\",\"kind\":\"unsure\",\"confidence\":0.98,\"reason\":\"興味がある人のみ回答\",\"dupOf\":null},{\"id\":\"f29\",\"kind\":\"not\",\"confidence\":0.94,\"reason\":\"明細確定のお知らせ\",\"dupOf\":null},{\"id\":\"f30\",\"kind\":\"task\",\"confidence\":0.88,\"reason\":\"資料の対応期限を指定\",\"dupOf\":null}]}"
   }
  ]
 }

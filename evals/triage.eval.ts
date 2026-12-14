@@ -9,8 +9,11 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, type TriageVerdict, type TriageItem } from '../src/core/triage';
 import { codexRun } from '../src/main/integrations';
 
-type Case = { id: string; set: 'dev' | 'holdout' | 'fresh'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
-const cases: Case[] = readFileSync('fixtures/triage/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
+const all: Case[] = readFileSync('fixtures/triage/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+/** The final set is sealed: it is only asked and scored with `-- final`, once tuning is over. */
+const SEALED = !(process.env.EVAL_ARGS ?? '').includes('final');
+const cases = SEALED ? all.filter((c) => c.set !== 'final') : all;
 const open: { id: string; title: string }[] = JSON.parse(readFileSync('fixtures/triage/open.json', 'utf8'));
 const REPLAY = 'fixtures/triage/ai-replay.json';
 const NOW = Date.parse('2026-12-14T09:00:00+09:00');
@@ -46,6 +49,15 @@ function metrics(judge: string, set: string, cs: Case[], vs: TriageVerdict[]): {
   return { m: { judge, set, total: cs.length, handled, right, wrong, costly, precision: handled ? right / handled : 1, coverage: right / cs.length }, rows };
 }
 
+function calib(vs: TriageVerdict[]): string[] {
+  const by = new Map(cases.filter((c) => c.set !== 'final').map((c) => [c.id, c]));
+  const ok = (v: TriageVerdict, c: Case) => v.dupOf ? c.dup === v.dupOf : v.kind === 'task' ? c.want === 'task' && !c.dup : v.kind === 'not' ? c.want === 'not' : false;
+  return (['task', 'not', 'dup'] as const).map((k) => {
+    const sel = vs.filter((v) => by.has(v.id) && (k === 'dup' ? !!v.dupOf : !v.dupOf && v.kind === k));
+    const cell = (t: number) => { const xs = sel.filter((v) => v.confidence >= t); return xs.length ? `${Math.round(100 * xs.filter((v) => ok(v, by.get(v.id)!)).length / xs.length)}% (${xs.length})` : '-'; };
+    return `| ${k === 'task' ? '追加' : k === 'not' ? '見送り' : 'まとめる'} | ${cell(0.8)} | ${cell(0.85)} | ${cell(0.9)} | ${cell(0.95)} |`;
+  });
+}
 async function aiLive(): Promise<{ raw: string; ids: string[] }[]> {
   const out: { raw: string; ids: string[] }[] = [];
   for (let i = 0; i < cases.length; i += 16) { const b = cases.slice(i, i + 16); out.push({ ids: b.map((c) => c.id), raw: await codexRun(aiTriagePrompt(items(b), [], open, NOW), 300_000) }); }
@@ -56,22 +68,27 @@ describe('triage judges', () => {
   it('scores rules and AI on dev and holdout', async () => {
     const judges: [string, TriageVerdict[]][] = [['ルール', ruleTriage(items(cases), open)]];
     let rec: { raw: string; ids: string[] }[] | null = null;
-    if (args.includes('ai')) { rec = await aiLive(); writeFileSync(REPLAY, JSON.stringify({ recordedAt: new Date().toISOString(), batches: rec }, null, 1) + '\n'); }
+    if (args.includes('ai')) { rec = await aiLive(); if (SEALED && existsSync(REPLAY)) { const old = JSON.parse(readFileSync(REPLAY, 'utf8')).batches as { raw: string; ids: string[] }[]; rec.push(...old.filter((b) => b.ids.every((id) => all.find((c) => c.id === id)?.set === 'final'))); } writeFileSync(REPLAY, JSON.stringify({ recordedAt: new Date().toISOString(), batches: rec }, null, 1) + '\n'); }
     else if (existsSync(REPLAY)) rec = JSON.parse(readFileSync(REPLAY, 'utf8')).batches;
     if (rec) judges.push(['AI(Codex)', rec.flatMap((b) => parseAiTriage(b.raw, b.ids, open.map((o) => o.id)) ?? [])]);
     const ms: M[] = []; const bad: string[] = [];
-    for (const [name, vs] of judges) for (const set of ['dev', 'holdout', 'fresh'] as const) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
+    for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train'] : ['dev', 'holdout', 'fresh', 'train', 'final']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
     const ai = ms.filter((m) => m.judge.startsWith('AI'));
-    const pass = ai.length === 3 && ai.every((m) => m.precision >= BAR.precision && m.costly <= BAR.costly);
+    // Only the sealed final set decides (the others were looked at while tuning).
+    const fin = ai.find((m) => m.set === 'final');
+    const pass = !!fin && fin.precision >= BAR.precision && fin.costly <= BAR.costly;
     const pct = (x: number) => `${Math.round(x * 100)}%`;
     mkdirSync('docs/evals', { recursive: true });
     writeFileSync('docs/evals/triage.json', JSON.stringify({ at: new Date().toISOString(), bar: BAR, pass, metrics: ms }, null, 1) + '\n');
     writeFileSync('docs/evals/triage.md', [
       '# 受信箱の自動仕分け: 評価', '',
       `基準: 自動で仕分けたものの正しさ ${pct(BAR.precision)} 以上、本当のタスクを見送った件数 ${BAR.costly} 件。両方のセットで満たしたときだけ、自動仕分けを最初からオンにする。`, '',
-      `結果: **${pass ? '基準を満たした(自動仕分けを既定でオン)' : '基準に届かない(提案だけ)'}**`, '',
+      `結果: **${SEALED ? 'final セットは未採点(調整中)' : pass ? 'final セットで基準を満たした' : 'final セットで基準に届かない'}**`, '',
       '| 判定 | セット | 件数 | 自動で仕分け | 正しい | 間違い | タスクを見送った | 正しさ | 自動で片付いた割合 |', '|---|---|---|---|---|---|---|---|---|',
       ...ms.map((m) => `| ${m.judge} | ${m.set} | ${m.total} | ${m.handled} | ${m.right} | ${m.wrong} | ${m.costly} | ${pct(m.precision)} | ${pct(m.coverage)} |`), '',
+      '## 確信度ごとの正しさ(final 以外)', '', '判定ごとに、この確信度以上だけを仕分けたときの正しさ。基準値の決め方に使う。', '',
+      '| 判定 | 0.8 | 0.85 | 0.9 | 0.95 |', '|---|---|---|---|---|',
+      ...calib(judges.find((j) => j[0].startsWith('AI'))?.[1] ?? []), '',
       '## 間違えた例', '', '| 判定 | id | 件名 | 正解 | した処理 | 理由 |', '|---|---|---|---|---|---|', ...bad, '',
     ].join('\n'));
     for (const m of ms.filter((m) => m.judge === 'ルール')) expect(m.costly).toBe(0); // the rules never throw a task away

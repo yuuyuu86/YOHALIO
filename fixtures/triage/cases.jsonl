@@ -56,3 +56,103 @@
 {"id":"n10","set":"fresh","from":"Gmail","sender":"美容院 <salon@hair.example>","title":"前回のご来店から2か月が経ちました","text":"ご都合のよい時にぜひご予約ください","want":"unsure"}
 {"id":"n11","set":"fresh","from":"Slack","sender":"教頭","title":"@you 保護者会の資料、印刷を30部お願いします","text":"@you 明日の保護者会の資料、印刷を30部お願いします","want":"task"}
 {"id":"n12","set":"fresh","from":"Gmail","sender":"Coursera <no-reply@coursera.example>","title":"You're making progress!","text":"You completed 40% of the course. Keep going!","want":"not"}
+{"id":"t001","set":"train","from":"Gmail","sender":"学生課 <gakusei@school.example>","title":"【期限厳守】学生証の更新手続き","text":"学生証の有効期限が切れます。12月25日までに学生課窓口で更新手続きをしてください。","want":"task"}
+{"id":"t002","set":"train","from":"Gmail","sender":"Netflix <info@netflix.example>","title":"新作が配信されました","text":"あなたへのおすすめ作品が追加されました。","want":"not"}
+{"id":"t003","set":"train","from":"Slack","sender":"岡田","title":"@you 今日のシフト代わってくれない?","text":"@you 今日のシフト代わってくれない?急に用事が入っちゃって","want":"unsure"}
+{"id":"t004","set":"train","from":"Gmail","sender":"英語Ⅱ <eigo@school.example>","title":"Unit 7 の宿題","text":"Unit 7 の練習問題を解いて、次回の授業の最初に提出してください。","want":"task"}
+{"id":"t005","set":"train","from":"Gmail","sender":"メルカリ <no-reply@mercari.example>","title":"商品が購入されました。発送してください","text":"出品した「ワイヤレスイヤホン」が購入されました。3日以内に発送してください。","want":"task"}
+{"id":"t006","set":"train","from":"Gmail","sender":"メルカリ <no-reply@mercari.example>","title":"取引が完了しました","text":"購入者が受け取り評価をしました。売上金が反映されました。","want":"not"}
+{"id":"t007","set":"train","from":"Slack","sender":"西村","title":"@channel 来月のシフト希望を金曜までにフォームで出してください","text":"@channel 来月のシフト希望を金曜までにフォームで出してください","want":"task"}
+{"id":"t008","set":"train","from":"Slack","sender":"西村","title":"@channel シフト表を共有しました","text":"@channel 来月のシフト表を共有しました。確認しておいてください","want":"not"}
+{"id":"t009","set":"train","from":"Gmail","sender":"電力会社 <info@denki.example>","title":"12月分の電気料金のお知らせ","text":"12月分のご請求額は6,820円です。口座振替日は1月5日です。","want":"not"}
+{"id":"t010","set":"train","from":"Gmail","sender":"携帯会社 <billing@mobile.example>","title":"お支払いが確認できません","text":"11月分の料金のお支払いが確認できていません。12月20日までにお支払いください。","want":"task"}
+{"id":"t011","set":"train","from":"Gmail","sender":"Google <no-reply@accounts.example>","title":"2段階認証プロセスが有効になりました","text":"あなたのアカウントで2段階認証プロセスが有効になりました。","want":"not"}
+{"id":"t012","set":"train","from":"Gmail","sender":"Slack <feedback@slack.example>","title":"未読のメッセージがあります","text":"ワークスペースに3件の未読メッセージがあります。","want":"not"}
+{"id":"t013","set":"train","from":"Slack","sender":"森","title":"@you 共有ドライブのアクセス権ください","text":"@you 共有ドライブのアクセス権ください!編集権限で","want":"task"}
+{"id":"t014","set":"train","from":"Gmail","sender":"教務課 <kyomu@school.example>","title":"後期試験の時間割を掲載しました","text":"後期試験の時間割をポータルに掲載しました。","want":"not"}
+{"id":"t015","set":"train","from":"Gmail","sender":"教務課 <kyomu@school.example>","title":"【要対応】履修登録の確認","text":"履修登録に不備がある学生がいます。対象者は12/19までに修正してください。対象者一覧はポータルで確認できます。","want":"unsure"}
+{"id":"t016","set":"train","from":"Slack","sender":"松本","title":"@you 了解です!","text":"@you 了解です!","want":"not"}
+{"id":"t017","set":"train","from":"Gmail","sender":"Google カレンダー <calendar-notification@google.example>","title":"招待: 定例MTG - 毎週月曜 10:00","text":"山口さんから定例MTGに招待されました。出席しますか? はい / いいえ / 未定","want":"task"}
+{"id":"t018","set":"train","from":"Gmail","sender":"Google カレンダー <calendar-notification@google.example>","title":"更新された招待: 定例MTG","text":"開始時間が10:30に変更されました。","want":"not"}
+{"id":"t019","set":"train","from":"Gmail","sender":"Google カレンダー <calendar-notification@google.example>","title":"キャンセルされた予定: 1on1","text":"この予定はキャンセルされました。","want":"not"}
+{"id":"t020","set":"train","from":"Slack","sender":"石井","title":"@you PR見てもらえますか?急ぎではないです","text":"@you PR見てもらえますか?急ぎではないです","want":"task"}
+{"id":"t021","set":"train","from":"Gmail","sender":"Indeed <alert@indeed.example>","title":"新着求人 5件","text":"あなたの条件に合う求人が見つかりました","want":"not"}
+{"id":"t022","set":"train","from":"Gmail","sender":"部活 顧問 <komon@school.example>","title":"合宿の参加届","text":"冬合宿に参加する人は参加届と保護者の同意書を12/18までに提出すること。","want":"task"}
+{"id":"t023","set":"train","from":"Slack","sender":"清水","title":"@channel 誰かホチキス持ってませんか","text":"@channel 誰かホチキス持ってませんか","want":"not"}
+{"id":"t024","set":"train","from":"Gmail","sender":"Airbnb <automated@airbnb.example>","title":"ホストを評価しましょう","text":"滞在はいかがでしたか?レビューを書いてください。","want":"not"}
+{"id":"t025","set":"train","from":"Gmail","sender":"大家さん <ooya@apart.example>","title":"水道工事の立ち会いのお願い","text":"12/17の10時から水道工事があります。室内に入るので、立ち会いができるかご返信ください。","want":"task"}
+{"id":"t026","set":"train","from":"Slack","sender":"bot-deploy","title":"@here Deploy finished: v2.3.1","text":"@here Deploy finished: v2.3.1","want":"not"}
+{"id":"t027","set":"train","from":"Gmail","sender":"Stripe <support@stripe.example>","title":"Your payout is on the way","text":"¥42,000 will arrive in your bank account on Dec 16.","want":"not"}
+{"id":"t028","set":"train","from":"Gmail","sender":"Prof. Brown <brown@univ.example>","title":"Office hours moved","text":"This week's office hours are moved to Thursday 2pm.","want":"not"}
+{"id":"t029","set":"train","from":"Gmail","sender":"Prof. Brown <brown@univ.example>","title":"Missing lab report","text":"I haven't received your lab report 3. Please submit it by Wednesday or let me know if there's a problem.","want":"task"}
+{"id":"t030","set":"train","from":"Slack","sender":"Emma","title":"@you are you joining the hackathon?","text":"@you are you joining the hackathon next month? sign-up closes Friday","want":"unsure"}
+{"id":"t031","set":"train","from":"Gmail","sender":"区役所 <kuyakusho@city.example>","title":"マイナンバーカード交付のご案内","text":"カードの準備ができました。交付通知書と本人確認書類を持って、3月末までに受け取りに来てください。","want":"task"}
+{"id":"t032","set":"train","from":"Gmail","sender":"Amazon <store-news@amazon.example>","title":"タイムセール祭り開催中","text":"最大50%オフ","want":"not"}
+{"id":"t033","set":"train","from":"Slack","sender":"上田","title":"@you 昨日の資料、数字1か所違ってたから直しといて","text":"@you 昨日の資料、売上の数字1か所違ってたから直しといて","want":"task"}
+{"id":"t034","set":"train","from":"Slack","sender":"上田","title":"@you 資料の修正ありがとう、完璧!","text":"@you 資料の修正ありがとう、完璧!","want":"not"}
+{"id":"t035","set":"train","from":"Gmail","sender":"図書館 <library@school.example>","title":"予約資料が届きました","text":"予約していた「データ分析入門」が届きました。12/21までにカウンターで受け取ってください。","want":"task"}
+{"id":"t036","set":"train","from":"Gmail","sender":"YouTube <noreply@youtube.example>","title":"登録チャンネルが新しい動画を公開しました","text":"新着動画をチェック","want":"not"}
+{"id":"t037","set":"train","from":"Slack","sender":"佐々木","title":"@you 来週の飲み会、幹事やってもらえない?","text":"@you 来週の飲み会、幹事やってもらえない?お店はまだ決まってない","want":"unsure"}
+{"id":"t038","set":"train","from":"Gmail","sender":"就活サイト <info@shukatsu.example>","title":"【締切間近】エントリーはお済みですか","text":"人気企業のエントリー締切が迫っています","want":"not"}
+{"id":"t039","set":"train","from":"Gmail","sender":"A社 人事 <saiyo@a-corp.example>","title":"一次面接の日程について","text":"一次面接の候補日を3つお送りします。12/16までにご希望の日時をご返信ください。","want":"task"}
+{"id":"t040","set":"train","from":"Gmail","sender":"A社 人事 <saiyo@a-corp.example>","title":"面接日程確定のお知らせ","text":"一次面接は12/20 14:00に確定しました。当日はよろしくお願いいたします。","want":"task"}
+{"id":"t041","set":"train","from":"Slack","sender":"bot-github","title":"@you review requested on #482","text":"@you review requested: Fix login redirect (#482)","want":"task"}
+{"id":"t042","set":"train","from":"Gmail","sender":"GitHub <notifications@github.example>","title":"[yohalio] Dependabot alert: high severity","text":"A high severity vulnerability was found in a dependency of yohalio.","want":"unsure"}
+{"id":"t043","set":"train","from":"Gmail","sender":"保護者 <haha@family.example>","title":"年末の帰省","text":"年末いつ帰ってくるか教えてね。新幹線の予約もしないといけないから早めに。","want":"task"}
+{"id":"t044","set":"train","from":"Slack","sender":"坂本","title":"@channel 体育館の使用時間が変わりました","text":"@channel 明日から体育館の使用時間が17時までに変わりました","want":"not"}
+{"id":"t045","set":"train","from":"Gmail","sender":"国語 <kokugo@school.example>","title":"読書感想文の再提出","text":"感想文の字数が足りていません。800字以上にして再提出してください。","want":"task"}
+{"id":"t046","set":"train","from":"Gmail","sender":"Dropbox <no-reply@dropbox.example>","title":"容量がいっぱいです","text":"Dropboxの容量が上限に達しました。ファイルを削除するか、プランをアップグレードしてください。","want":"unsure"}
+{"id":"t047","set":"train","from":"Slack","sender":"中島","title":"@you 明日の会議室取っておいて","text":"@you 明日14時から1時間、会議室取っておいて","want":"task"}
+{"id":"t048","set":"train","from":"Gmail","sender":"Uber <noreply@uber.example>","title":"ご乗車ありがとうございました","text":"領収書 ¥1,840","want":"not"}
+{"id":"t049","set":"train","from":"Gmail","sender":"生徒会 <seitokai@school.example>","title":"文化祭アンケートのお願い(任意)","text":"来年の文化祭のためのアンケートです。任意ですが、ご協力お願いします。","want":"unsure"}
+{"id":"t050","set":"train","from":"Slack","sender":"藤田","title":"@you 先週頼んだデータ集計、進捗どう?","text":"@you 先週頼んだデータ集計、進捗どう?今週中に欲しい","want":"task"}
+{"id":"t051","set":"train","from":"Gmail","sender":"note <noreply@note.example>","title":"あなたの記事にスキがつきました","text":"「はじめてのSwift」に5件のスキ","want":"not"}
+{"id":"t052","set":"train","from":"Gmail","sender":"市立病院 <yoyaku@hospital.example>","title":"ご予約日の前日のお知らせ","text":"明日12/15 9:30 内科のご予約があります。保険証をお持ちください。","want":"task"}
+{"id":"t053","set":"train","from":"Slack","sender":"山下","title":"@here 今日リモートです","text":"@here 今日リモートです","want":"not"}
+{"id":"t054","set":"train","from":"Gmail","sender":"奨学金窓口 <shogaku@school.example>","title":"振込のお知らせ","text":"12月分の奨学金を振り込みました。","want":"not"}
+{"id":"t055","set":"train","from":"Gmail","sender":"クラス担任 <tannin@school.example>","title":"三者面談の日程希望","text":"三者面談の希望日を、保護者と相談のうえ12/17までにフォームで回答してください。","want":"task"}
+{"id":"t056","set":"train","from":"Slack","sender":"原田","title":"@you これ知ってた?面白いよ","text":"@you これ知ってた?面白いよ https://example.com/article","want":"not"}
+{"id":"t057","set":"train","from":"Gmail","sender":"Microsoft <account-security@microsoft.example>","title":"異常なサインイン アクティビティ","text":"アカウントで異常なサインインが検出されました。ご自身でない場合は、アカウントを保護してください。","want":"unsure"}
+{"id":"t058","set":"train","from":"Gmail","sender":"Wise <noreply@wise.example>","title":"Verify your identity","text":"To keep using your account, please upload your ID within 14 days.","want":"task"}
+{"id":"t059","set":"train","from":"Slack","sender":"近藤","title":"@you 例の件、もう大丈夫になりました!","text":"@you 例の件、自分で解決したのでもう大丈夫になりました!","want":"not"}
+{"id":"t060","set":"train","from":"Gmail","sender":"ゼミ <seminar@univ.example>","title":"卒論中間発表の資料提出","text":"卒論中間発表の資料を1月8日までにTeamsにアップしてください。","want":"task"}
+{"id":"t061","set":"train","from":"Slack","sender":"寮長","title":"@channel 寮アンケート締切は明日です","text":"@channel 寮アンケート締切は明日です。まだの人は急いで","want":"task","dup":"o2"}
+{"id":"t062","set":"train","from":"Gmail","sender":"入試課 <nyushi@school.example>","title":"入試会場設営のお手伝いについて(再送)","text":"先日お願いした入試会場の設営、1/8 13時集合でお願いします。","want":"task","dup":"o3"}
+{"id":"t063","set":"train","from":"Gmail","sender":"田中 <tanaka@client.example>","title":"別件:来年度の契約更新","text":"来年度の契約更新の書類を年明けにお送りします。届いたらご確認ください。","want":"not"}
+{"id":"t064","set":"train","from":"Gmail","sender":"現代社会A 担当 <shakai@school.example>","title":"期末レポートの課題を公開しました","text":"期末レポートの課題をClassroomに公開しました。締切は2月1日です。","want":"task"}
+{"id":"t065","set":"train","from":"Slack","sender":"数学係","title":"@channel 補点課題、提出箱は職員室前です","text":"@channel 補点課題(基礎数学Ⅰ)の提出箱は職員室前です。16日まで","want":"task","dup":"o4"}
+{"id":"t066","set":"train","from":"Gmail","sender":"寮事務 <ryo@school.example>","title":"寮アンケートの結果","text":"先日の寮アンケートの集計結果を共有します。ご協力ありがとうございました。","want":"not"}
+{"id":"t067","set":"train","from":"Gmail","sender":"PTA <pta@school.example>","title":"ボランティア募集","text":"1月の清掃活動のボランティアを募集しています。参加できる方はご連絡ください。","want":"unsure"}
+{"id":"t068","set":"train","from":"Slack","sender":"bot-calendar","title":"@you 10分後に「デザインレビュー」が始まります","text":"@you 10分後に「デザインレビュー」が始まります","want":"not"}
+{"id":"t069","set":"train","from":"Gmail","sender":"楽天市場 <order@rakuten.example>","title":"ご注文内容の確認","text":"ご注文ありがとうございます。お支払い方法:コンビニ払い。12/18までにお支払いがない場合キャンセルとなります。","want":"task"}
+{"id":"t070","set":"train","from":"Gmail","sender":"運転免許センター <menkyo@police.example>","title":"運転免許更新のお知らせ","text":"免許の有効期限は2月14日です。期限までに更新手続きを行ってください。","want":"task"}
+{"id":"f01","set":"final","from":"Gmail","sender":"化学 <kagaku@school.example>","title":"実験レポートの提出について","text":"第5回実験のレポートは12/19の授業開始までに提出してください。","want":"task"}
+{"id":"f02","set":"final","from":"Gmail","sender":"ZOZOTOWN <info@zozo.example>","title":"冬物アウター最大70%OFF","text":"今週末まで","want":"not"}
+{"id":"f03","set":"final","from":"Slack","sender":"吉川","title":"@you 今日の議事録、共有フォルダに上げてもらえる?","text":"@you 今日の議事録、共有フォルダに上げてもらえる?","want":"task"}
+{"id":"f04","set":"final","from":"Slack","sender":"吉川","title":"@channel 今日の議事録を上げました","text":"@channel 今日の議事録を上げました","want":"not"}
+{"id":"f05","set":"final","from":"Gmail","sender":"ガス会社 <info@gas.example>","title":"ガス料金確定のお知らせ","text":"12月分ガス料金 3,210円(口座振替)","want":"not"}
+{"id":"f06","set":"final","from":"Gmail","sender":"国民年金 <nenkin@gov.example>","title":"納付書の送付","text":"国民年金保険料の納付書を送付しました。納付期限までに納付してください。","want":"task"}
+{"id":"f07","set":"final","from":"Slack","sender":"Tom","title":"@you wanna grab coffee later?","text":"@you wanna grab coffee later?","want":"unsure"}
+{"id":"f08","set":"final","from":"Gmail","sender":"Apple <no_reply@apple.example>","title":"新しいデバイスでApple IDが使用されました","text":"お使いのApple IDがMacで使用されました。心当たりがない場合はパスワードを変更してください。","want":"unsure"}
+{"id":"f09","set":"final","from":"Gmail","sender":"B社 <hr@b-corp.example>","title":"内定承諾書のご提出","text":"内定承諾書に署名のうえ、12/24までにご返送ください。","want":"task"}
+{"id":"f10","set":"final","from":"Gmail","sender":"B社 <hr@b-corp.example>","title":"内定者懇親会のご案内(自由参加)","text":"1/10に懇親会を行います。参加は自由です。","want":"unsure"}
+{"id":"f11","set":"final","from":"Slack","sender":"bot-ci","title":"@you build failed on your branch","text":"@you build failed on feature/login: 2 tests failing","want":"task"}
+{"id":"f12","set":"final","from":"Slack","sender":"bot-ci","title":"@channel nightly build passed","text":"@channel nightly build passed","want":"not"}
+{"id":"f13","set":"final","from":"Gmail","sender":"寮長 <ryocho@school.example>","title":"寮アンケート、まだの人へ","text":"寮アンケートの回答がまだの人は、今日中に回答してください。","want":"task","dup":"o2"}
+{"id":"f14","set":"final","from":"Slack","sender":"田中","title":"@you 見積書まだですか?","text":"@you 見積書まだですか?明日の会議で使いたいので","want":"task","dup":"o5"}
+{"id":"f15","set":"final","from":"Gmail","sender":"Kindle <digital@amazon.example>","title":"おすすめの本","text":"あなたへのおすすめ","want":"not"}
+{"id":"f16","set":"final","from":"Gmail","sender":"市役所 <info@city.example>","title":"粗大ごみ収集の予約確認","text":"12/20に粗大ごみを収集します。当日朝8時までに指定場所に出してください。","want":"task"}
+{"id":"f17","set":"final","from":"Slack","sender":"高木","title":"@you この前の写真送るね","text":"@you この前の写真送るね!","want":"not"}
+{"id":"f18","set":"final","from":"Gmail","sender":"体育 <taiiku@school.example>","title":"持久走大会について","text":"持久走大会は雨天のため中止とします。","want":"not"}
+{"id":"f19","set":"final","from":"Gmail","sender":"進路指導室 <shinro@school.example>","title":"推薦書類の確認","text":"推薦入試の志望理由書を確認しました。2か所修正して12/18までに再提出してください。","want":"task"}
+{"id":"f20","set":"final","from":"Slack","sender":"Nina","title":"@you can you cover my shift on Sat?","text":"@you can you cover my shift on Sat? no worries if not","want":"unsure"}
+{"id":"f21","set":"final","from":"Gmail","sender":"Notion <team@notion.example>","title":"What's new in Notion","text":"New features this month","want":"not"}
+{"id":"f22","set":"final","from":"Gmail","sender":"大家さん <ooya@apart.example>","title":"更新のご案内","text":"賃貸契約の更新時期です。更新される場合は同封の書類を1月15日までにご返送ください。","want":"task"}
+{"id":"f23","set":"final","from":"Slack","sender":"部長","title":"@channel 年末の大掃除、全員参加です","text":"@channel 12/27の大掃除、全員参加です。10時集合","want":"task"}
+{"id":"f24","set":"final","from":"Gmail","sender":"コンビニアプリ <app@conveni.example>","title":"クーポンが届きました","text":"からあげ20円引き","want":"not"}
+{"id":"f25","set":"final","from":"Gmail","sender":"Prof. Lee <lee@univ.example>","title":"Grades posted","text":"Final grades are now posted on the portal.","want":"not"}
+{"id":"f26","set":"final","from":"Gmail","sender":"Prof. Lee <lee@univ.example>","title":"Quick question about your project","text":"Could you tell me which dataset you used for your final project? Reply when you can.","want":"task"}
+{"id":"f27","set":"final","from":"Slack","sender":"bot-reminder","title":"@you リマインダー: 薬を飲む","text":"@you リマインダー: 薬を飲む","want":"task"}
+{"id":"f28","set":"final","from":"Gmail","sender":"学園祭実行委員 <fes@school.example>","title":"出し物アンケート(興味がある人のみ)","text":"来年の出し物に興味がある人は回答してください","want":"unsure"}
+{"id":"f29","set":"final","from":"Gmail","sender":"クレジットカード <info@card.example>","title":"ご利用明細のお知らせ","text":"12月のご利用明細が確定しました。","want":"not"}
+{"id":"f30","set":"final","from":"Slack","sender":"佐藤","title":"@you 例の資料の件、来週でいいよ","text":"@you 例の資料の件、来週の月曜まででいいよ。よろしく","want":"task"}

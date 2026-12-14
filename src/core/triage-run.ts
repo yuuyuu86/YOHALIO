@@ -1,6 +1,6 @@
 /** Runs inbox triage over the candidates not judged yet. AI when given; otherwise the rules (which only act on exact duplicates and sender rules). */
 import type { Service } from './service';
-import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, senderOf, senderSuggestions, type TriageItem, type TriageVerdict, type TriageExample } from './triage';
+import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, senderOf, senderSuggestions, pickExamples, type TriageItem, type TriageVerdict, type TriageExample } from './triage';
 
 export type Ask = (prompt: string) => Promise<string>;
 export interface TriageRunResult { judged: number; accepted: number; declined: number; merged: number; kept: number }
@@ -16,14 +16,15 @@ export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: bool
   if (!queue.length) return res;
   const rules = new Map(svc.triageRules().filter((r) => r.action !== 'ask').map((r) => [r.key, r.action as 'accept' | 'decline']));
   const open = svc.listTasks().filter((t) => !t.parent_id && !['completed', 'cancelled', 'archived'].includes(t.status) && t.commitment !== 'declined').map((t) => ({ id: t.id, title: t.title }));
-  const examples: TriageExample[] = svc.triageHistory(20).map((h) => ({ title: h.title, text: body(h.text), from: h.integrationId ? FROM[h.integrationId] ?? null : null, decision: h.decision }));
+  // The user's past decisions; each batch is shown the ones closest to it (same sender, similar title).
+  const history = svc.triageHistory(300).map((h) => ({ title: h.title, text: body(h.text), from: h.integrationId ? FROM[h.integrationId] ?? null : null, decision: h.decision, senderKey: senderOf(h.integrationId, h.externalId, h.text)?.key ?? null }));
   for (let i = 0; i < queue.length; i += 16) {
     const batch = queue.slice(i, i + 16);
     const items: TriageItem[] = batch.map((q) => ({ id: q.id, title: q.title, text: body(q.text), from: q.integrationId ? FROM[q.integrationId] ?? null : null, sender: who(q.text) }));
     // Candidates in the same batch can be duplicates of each other too: the earlier one is the original.
     const pool = [...open.filter((o) => !batch.some((b) => b.id === o.id)), ...batch.map((b) => ({ id: b.id, title: b.title }))];
     let vs: TriageVerdict[] | null = null;
-    if (opts.ai) { try { vs = parseAiTriage(await opts.ai(aiTriagePrompt(items, examples, pool, now)), items.map((x) => x.id), pool.map((p) => p.id)); } catch { vs = null; } }
+    if (opts.ai) { try { vs = parseAiTriage(await opts.ai(aiTriagePrompt(items, pickExamples(batch.map((q) => ({ title: q.title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null })), history) as TriageExample[], pool, now)), items.map((x) => x.id), pool.map((p) => p.id)); } catch { vs = null; } }
     const rulesV = new Map(ruleTriage(items, pool).map((v) => [v.id, v]));
     const byId = new Map((vs ?? []).map((v) => [v.id, v]));
     for (const q of batch) {

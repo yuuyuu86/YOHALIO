@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { openDb } from '../src/core/db';
 import { Service } from '../src/core/service';
-import { decide, parseAiTriage, ruleTriage, senderOf, senderSuggestions, normTitle, aiTriagePrompt, AUTO_CONFIDENCE } from '../src/core/triage';
+import { pickExamples, decide, parseAiTriage, ruleTriage, senderOf, senderSuggestions, normTitle, aiTriagePrompt, AUTO_CONFIDENCE } from '../src/core/triage';
 import { runTriage, suggestions } from '../src/core/triage-run';
 
 const mk = () => new Service(openDb());
@@ -16,9 +16,11 @@ const fakeAi = (table: Record<string, { kind: string; confidence: number; dup?: 
 
 describe('triage: pure parts', () => {
   it('only acts when sure; a sender rule always wins', () => {
-    const v = { id: 'a', kind: 'task' as const, confidence: 0.9, reason: 'r', dupOf: null };
+    const v = { id: 'a', kind: 'task' as const, confidence: 0.97, reason: 'r', dupOf: null };
     expect(decide(v, null, true).action).toBe('accept');
     expect(decide({ ...v, confidence: AUTO_CONFIDENCE - 0.01 }, null, true).action).toBe('keep');
+    expect(decide({ ...v, kind: 'not', confidence: 0.92 }, null, true).action).toBe('keep'); // declining needs more certainty than adding
+    expect(decide({ ...v, confidence: 0.92 }, null, true).action).toBe('accept');
     expect(decide(v, null, false).action).toBe('keep');
     expect(decide({ ...v, kind: 'not' }, null, true).action).toBe('decline');
     expect(decide({ ...v, kind: 'unsure', confidence: 0.99 }, null, true).action).toBe('keep');
@@ -48,6 +50,13 @@ describe('triage: pure parts', () => {
     expect(senderOf('int_gmail_gas', 'gmail:1', '件名\n本文\n— Shop <news@shop.example>')?.key).toBe('mail:news@shop.example');
     expect(senderOf('int_gmail_gas', 'gmail:1', '件名だけ')).toBeNull();
   });
+  it('picks the closest past decisions: same sender, then similar title, then newest', () => {
+    const h = Array.from({ length: 40 }, (_, i) => ({ title: `雑談 ${i}`, senderKey: `k${i}` as string | null }));
+    h[30] = { title: '請求書の送付をお願いします', senderKey: 'kx' }; h[35] = { title: '全然違う件名', senderKey: 'mail:a@b' };
+    const p = pickExamples([{ title: '請求書を送ってください', senderKey: 'mail:a@b' }], h, 5);
+    expect(p).toHaveLength(5); expect(p).toContain(h[30]); expect(p).toContain(h[35]);
+    expect(pickExamples([], h.slice(0, 3), 5)).toHaveLength(3);
+  });
   it('suggests "always" only after the same decision several times in a row', () => {
     const h = (d: 'accept' | 'decline') => ({ key: 'k', label: 'L', decision: d });
     expect(senderSuggestions([h('decline'), h('decline'), h('decline'), h('accept')], new Set())).toEqual([{ key: 'k', label: 'L', action: 'decline', count: 3 }]);
@@ -62,7 +71,7 @@ describe('triage: on the service', () => {
     const a = cand(s, 'a', '請求書を送ってください');
     const b = cand(s, 'b', 'ニュースレター12月号をお願いします');
     const c = cand(s, 'c', '飲み会の参加どうしますかお願いします');
-    const r = await runTriage(s, { ai: fakeAi({ 請求書: { kind: 'task', confidence: 0.95 }, ニュースレター: { kind: 'not', confidence: 0.95 }, 飲み会: { kind: 'unsure', confidence: 0.5 } }), auto: true });
+    const r = await runTriage(s, { ai: fakeAi({ 請求書: { kind: 'task', confidence: 0.95 }, ニュースレター: { kind: 'not', confidence: 0.97 }, 飲み会: { kind: 'unsure', confidence: 0.5 } }), auto: true });
     expect(r).toMatchObject({ judged: 3, accepted: 1, declined: 1, kept: 1 });
     expect(s.getTask(a)).toMatchObject({ status: 'ready', commitment: 'accepted', triage_auto: 'accepted' });
     expect(s.getTask(b)).toMatchObject({ status: 'cancelled', triage_auto: 'declined' });
@@ -117,7 +126,7 @@ describe('triage: suggest-only, one click', () => {
   it('applies only the sure suggestions as the user\'s own decisions', async () => {
     const s = mk();
     const a = cand(s, 'a', '請求書を送ってください'); const b = cand(s, 'b', 'ニュースレター12月号をお願いします'); const c = cand(s, 'c', '飲み会どうしますかお願いします');
-    await runTriage(s, { ai: fakeAi({ 請求書: { kind: 'task', confidence: 0.95 }, ニュースレター: { kind: 'not', confidence: 0.9 }, 飲み会: { kind: 'task', confidence: 0.6 } }), auto: false });
+    await runTriage(s, { ai: fakeAi({ 請求書: { kind: 'task', confidence: 0.95 }, ニュースレター: { kind: 'not', confidence: 0.96 }, 飲み会: { kind: 'task', confidence: 0.6 } }), auto: false });
     expect(s.triageSuggested().map((t) => t.id).sort()).toEqual([a, b].sort());
     expect(ok(s.applySuggested([a, b, c]))).toEqual({ accepted: 1, declined: 1, merged: 0 });
     expect(s.getTask(a)).toMatchObject({ status: 'ready', triage_auto: null });

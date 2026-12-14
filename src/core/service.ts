@@ -1,3 +1,4 @@
+import { THRESHOLDS } from './triage';
 import { autoPriority, dueMs, type Weight } from './priority';
 /**
  * Steps planned in the past are moved to the next half hour, keeping their order (30 min apart), never after the parent's deadline.
@@ -192,8 +193,9 @@ export class Service {
     return ok(this.getTask(taskId)!);
   }
   /** Candidates the judge was sure about but left for the user (suggest-only mode): what one click would do. */
-  triageSuggested(min = 0.85): TaskRow[] {
-    return (this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL AND t.status='detected' AND t.triage_at IS NOT NULL AND t.triage_conf >= ? AND (t.triage_kind IN ('task','not') OR t.triage_dup IS NOT NULL) AND COALESCE(t.triage_by,'') <> 'user'`).all(min) as unknown as TaskRow[]).map((t) => withAuto(t, Date.now()));
+  triageSuggested(): TaskRow[] {
+    return (this.db.prepare(`${TASK_SELECT} WHERE t.deleted_at IS NULL AND t.status='detected' AND t.triage_at IS NOT NULL AND COALESCE(t.triage_by,'') <> 'user'
+      AND ((t.triage_dup IS NOT NULL AND t.triage_conf >= ?) OR (t.triage_dup IS NULL AND t.triage_kind='task' AND t.triage_conf >= ?) OR (t.triage_dup IS NULL AND t.triage_kind='not' AND t.triage_conf >= ?))`).all(THRESHOLDS.merge, THRESHOLDS.accept, THRESHOLDS.decline) as unknown as TaskRow[]).map((t) => withAuto(t, Date.now()));
   }
   /** The user takes the judge's suggestions in one go. These are the user's own decisions (not marked as automatic). */
   applySuggested(ids: string[]): Result<{ accepted: number; declined: number; merged: number }> {

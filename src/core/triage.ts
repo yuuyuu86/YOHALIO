@@ -13,8 +13,9 @@ export interface TriageVerdict { id: string; kind: TriageKind; confidence: numbe
 export type TriageAction = 'accept' | 'decline' | 'merge' | 'keep';
 export interface TriageDecision { action: TriageAction; by: 'ai' | 'rule' | 'sender' | 'dup'; reason: string; confidence: number; dupOf: string | null; kind: TriageKind }
 
-/** Auto-handle only when the judge is at least this sure. */
-export const AUTO_CONFIDENCE = 0.85;
+/** Auto-handle only when the judge is at least this sure. Throwing a request away costs more than an extra task, so declining needs more. */
+export const THRESHOLDS = { accept: 0.9, decline: 0.95, merge: 0.85 };
+export const AUTO_CONFIDENCE = Math.min(THRESHOLDS.accept, THRESHOLDS.decline, THRESHOLDS.merge);
 
 const strip = (s: string) => s.replace(/[<>]/g, '');
 export function aiTriagePrompt(items: TriageItem[], examples: TriageExample[], open: OpenTask[], now: number): string {
@@ -29,6 +30,9 @@ export function aiTriagePrompt(items: TriageItem[], examples: TriageExample[], o
     '- unsure: どちらとも言えない。本人宛てか分からない、やるかどうか本人が決めること(任意参加・興味があれば)など。',
     '次はtaskにしない: 読んで知っておけば済むもの(変更のお知らせ・自動引き落としの案内など)はnot。「心当たりがあれば」「必要なら」「ご都合のよい時に」のように、条件付き・本人の気分次第のものはunsure。',
     '個人的な誘い・予定の質問(遊び・食事など)に返事をするかは本人が決めることなのでunsure。仕事や学業で、相手が返事や作業を待っているならtask。',
+    '断っても問題のない個人的な頼みごと(シフトの交代・幹事を頼まれる・手伝えたらでよい等)はunsure。役割として当然やるべき依頼ならtask。',
+    '本人が出席・対応する予定が決まった知らせ(面接・診察・試験・集合などの日時確定)は、その予定に行く必要があるのでtask。本人に関係しない予定の変更・中止・終了の連絡はnot。',
+    '本人が対象かどうか、本人が確かめないと分からない連絡(「対象者は」「ご自身でない場合は」「心当たりがあれば」、警告やエラーの自動通知)はunsure。',
     '確信度 confidence は0〜1。読み違えると困るので、はっきりしているときだけ0.85以上にする。迷ったらunsureにする。',
     '<open> は既にあるタスクです。同じ用件(同じ課題・同じ依頼の再送やリマインド)なら dupOf にそのidを入れる。似ているだけの別件には入れない。',
     '<example> はユーザーが過去にした判断です。同じような送り主・内容なら、その判断に合わせてください。',
@@ -83,10 +87,10 @@ export function ruleTriage(items: TriageItem[], open: OpenTask[]): TriageVerdict
 export function decide(v: TriageVerdict, senderRule: 'accept' | 'decline' | null, auto: boolean): TriageDecision {
   const base = { confidence: v.confidence, dupOf: v.dupOf, kind: v.kind };
   if (senderRule) return { ...base, action: senderRule, by: 'sender', reason: senderRule === 'accept' ? 'この送り主はいつも追加' : 'この送り主はいつも見送り' };
-  if (!auto || v.confidence < AUTO_CONFIDENCE) return { ...base, action: 'keep', by: 'ai', reason: v.reason };
-  if (v.dupOf) return { ...base, action: 'merge', by: 'dup', reason: v.reason };
-  if (v.kind === 'task') return { ...base, action: 'accept', by: 'ai', reason: v.reason };
-  if (v.kind === 'not') return { ...base, action: 'decline', by: 'ai', reason: v.reason };
+  if (!auto) return { ...base, action: 'keep', by: 'ai', reason: v.reason };
+  if (v.dupOf && v.confidence >= THRESHOLDS.merge) return { ...base, action: 'merge', by: 'dup', reason: v.reason };
+  if (v.kind === 'task' && !v.dupOf && v.confidence >= THRESHOLDS.accept) return { ...base, action: 'accept', by: 'ai', reason: v.reason };
+  if (v.kind === 'not' && !v.dupOf && v.confidence >= THRESHOLDS.decline) return { ...base, action: 'decline', by: 'ai', reason: v.reason };
   return { ...base, action: 'keep', by: 'ai', reason: v.reason };
 }
 
@@ -111,4 +115,26 @@ export function senderOf(integrationId: string | null, externalId: string | null
     if (m) return { key: `mail:${m[1].toLowerCase()}`, label: m[1].toLowerCase() };
   }
   return null;
+}
+
+/** Character pairs of a normalized title: a cheap similarity that works for Japanese and English alike. */
+const grams = (s: string) => { const n = normTitle(s); const g = new Set<string>(); for (let i = 0; i < n.length - 1; i++) g.add(n.slice(i, i + 2)); return g; };
+const sim = (a: Set<string>, b: Set<string>) => { if (!a.size || !b.size) return 0; let x = 0; for (const g of a) if (b.has(g)) x++; return x / (a.size + b.size - x); };
+/**
+ * Past decisions most useful for this batch: same sender first, then the most similar titles, then the newest.
+ * `history` is newest first. Each item gets its own best examples; the union (up to `k`) goes into one prompt.
+ */
+export function pickExamples<E extends { title: string; senderKey: string | null }>(items: { title: string; senderKey: string | null }[], history: E[], k = 20): E[] {
+  if (history.length <= k) return history;
+  const hg = history.map((h) => grams(h.title));
+  const score = new Map<number, number>();
+  const per = Math.max(2, Math.ceil(k / Math.max(1, items.length)));
+  for (const it of items) {
+    const g = grams(it.title);
+    const ranked = history.map((h, i) => ({ i, s: (it.senderKey && h.senderKey === it.senderKey ? 1 : 0) + sim(g, hg[i]) - i * 1e-4 })).sort((a, b) => b.s - a.s).slice(0, per);
+    for (const r of ranked) score.set(r.i, Math.max(score.get(r.i) ?? 0, r.s));
+  }
+  const picked = [...score.entries()].sort((a, b) => b[1] - a[1]).slice(0, k).map(([i]) => i);
+  for (let i = 0; picked.length < k && i < history.length; i++) if (!picked.includes(i)) picked.push(i); // fill with the newest
+  return picked.sort((a, b) => a - b).map((i) => history[i]);
 }
