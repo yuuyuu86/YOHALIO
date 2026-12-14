@@ -8,7 +8,7 @@ import { aiTriagePrompt, parseAiTriage, decide, type TriageVerdict } from '../sr
 import { codexRun } from '../src/main/integrations';
 
 type Case = { id: string; set: string; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
-const cases: Case[] = readFileSync('fixtures/triage/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c: Case) => c.set !== 'final' && c.set !== 'final2');
+const cases: Case[] = readFileSync('fixtures/triage/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c: Case) => !c.set.startsWith('final'));
 const open: { id: string; title: string }[] = JSON.parse(readFileSync('fixtures/triage/open.json', 'utf8'));
 const NOW = Date.parse('2026-12-14T09:00:00+09:00');
 const RUNS = 3;
