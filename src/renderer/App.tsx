@@ -1054,7 +1054,7 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
     <div className="head">
       <div><h1 className="title">{JA['Inbox']}</h1><div className="subtitle">{candidates.length ? `確認待ち ${candidates.length}件` : '確認待ちはありません'}。タスクに追加しても、「今日」に入れるまで予定には入りません。</div></div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        {ts && <label className="auto-toggle" title={ts.ai ? 'はっきりしたものはAIが自動で追加・見送りします。あとから元に戻せます' : '設定 › AI で Codex をオンにすると使えます'}>
+        {ts && <label className="auto-toggle" title={ts.ai ? 'はっきりしたタスクはAIが自動で追加し、同じ用件はまとめます。見送りは自動ではせず、提案として出します。あとから元に戻せます' : '設定 › AI で Codex をオンにすると使えます'}>
           <span>自動で仕分け</span>
           <span className="switch"><input type="checkbox" role="switch" aria-label="自動で仕分け" disabled={!ts.ai} checked={ts.prefs.auto && ts.ai} onChange={async (e) => { await api().setTriagePrefs({ auto: e.target.checked }); loadTs(); }} /><span /></span>
         </label>}

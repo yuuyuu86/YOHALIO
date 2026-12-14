@@ -9,12 +9,16 @@ const FROM: Record<string, string> = { int_slack: 'Slack', int_gmail_gas: 'Gmail
 const body = (text: string) => text.split('\n').slice(1).join('\n').replace(/\n— [^\n]*$/, '').trim() || text;
 const who = (text: string) => /\n— ([^\n]*)$/.exec(text)?.[1] ?? null;
 
+/** The AI never declines by itself: a missed request costs more than an extra task. Its "not a task" stays a one-click suggestion.
+ * Only a rule the user set for a sender ("always decline") declines automatically. */
+const noAutoDecline = <D extends { action: string; by: string }>(d: D): D => (d.action === 'decline' && d.by !== 'sender' ? { ...d, action: 'keep' } : d);
+
 export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: boolean; now?: number }): Promise<TriageRunResult> {
   const now = opts.now ?? Date.now();
   const res: TriageRunResult = { judged: 0, accepted: 0, declined: 0, merged: 0, kept: 0 };
   // Turning auto on also handles what was judged earlier and left as a suggestion.
   if (opts.auto) for (const t of svc.triageSuggested()) {
-    const d = decide({ id: t.id, kind: (t.triage_kind ?? 'unsure') as TriageVerdict['kind'], confidence: t.triage_conf ?? 0, reason: t.triage_reason ?? '', dupOf: t.triage_dup }, null, true);
+    const d = noAutoDecline(decide({ id: t.id, kind: (t.triage_kind ?? 'unsure') as TriageVerdict['kind'], confidence: t.triage_conf ?? 0, reason: t.triage_reason ?? '', dupOf: t.triage_dup }, null, true));
     if (d.action === 'keep' || !svc.applyTriage(t.id, d).ok) continue;
     res.judged++; if (d.action === 'accept') res.accepted++; else if (d.action === 'decline') res.declined++; else res.merged++;
   }
@@ -39,7 +43,7 @@ export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: bool
       if (v.dupOf) { const bi = batch.findIndex((b) => b.id === v.dupOf); if (bi >= batch.indexOf(q)) v = { ...v, dupOf: null }; }
       if (!opts.ai && v.dupOf === null && v.confidence >= 0.85) v = { ...v, confidence: 0.6 }; // the rules alone never act, except on exact duplicates
       const s = senderOf(q.integrationId, q.externalId, q.text);
-      const d = decide(v, s ? rules.get(s.key) ?? null : null, opts.auto || !!(s && rules.get(s.key)));
+      const d = noAutoDecline(decide(v, s ? rules.get(s.key) ?? null : null, opts.auto || !!(s && rules.get(s.key))));
       const r = svc.applyTriage(q.id, { ...d, reason: d.reason });
       if (!r.ok) continue;
       res.judged++;

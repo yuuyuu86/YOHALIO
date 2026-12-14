@@ -73,15 +73,16 @@ describe('triage: on the service', () => {
     const b = cand(s, 'b', 'ニュースレター12月号をお願いします');
     const c = cand(s, 'c', '飲み会の参加どうしますかお願いします');
     const r = await runTriage(s, { ai: fakeAi({ 請求書: { kind: 'task', confidence: 0.95 }, ニュースレター: { kind: 'not', confidence: 0.97 }, 飲み会: { kind: 'unsure', confidence: 0.5 } }), auto: true });
-    expect(r).toMatchObject({ judged: 3, accepted: 1, declined: 1, kept: 1 });
+    expect(r).toMatchObject({ judged: 3, accepted: 1, declined: 0, kept: 2 }); // AI never declines by itself
     expect(s.getTask(a)).toMatchObject({ status: 'ready', commitment: 'accepted', triage_auto: 'accepted' });
-    expect(s.getTask(b)).toMatchObject({ status: 'cancelled', triage_auto: 'declined' });
+    expect(s.getTask(b)).toMatchObject({ status: 'detected', triage_kind: 'not' });
+    expect(s.triageSuggested().map((t) => t.id)).toEqual([b]); // 'not a task' stays a one-click suggestion
     expect(s.getTask(c)).toMatchObject({ status: 'detected', triage_kind: 'unsure' });
-    expect(s.autoTriaged().map((t) => t.id).sort()).toEqual([a, b].sort());
+    expect(s.autoTriaged().map((t) => t.id)).toEqual([a]);
     // judged once: a second run does nothing
     expect((await runTriage(s, { ai: fakeAi({}), auto: true })).judged).toBe(0);
-    ok(s.undoTriage(b)); expect(s.getTask(b)).toMatchObject({ status: 'detected', commitment: 'proposed', triage_auto: null });
-    expect((await runTriage(s, { ai: fakeAi({ ニュースレター: { kind: 'not', confidence: 0.99 } }), auto: true })).judged).toBe(0); // undone items are not judged again
+    ok(s.undoTriage(a)); expect(s.getTask(a)).toMatchObject({ status: 'detected', commitment: 'proposed', triage_auto: null });
+    expect((await runTriage(s, { ai: fakeAi({ 請求書: { kind: 'task', confidence: 0.99 } }), auto: true })).judged).toBe(0); // undone items are not judged again
   });
   it('an automatically added task cannot be handed to AI until the user confirms it', async () => {
     const s = mk(); const a = cand(s, 'a', '請求書を送ってください');
