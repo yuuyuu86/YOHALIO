@@ -61,7 +61,7 @@ function findDate(t: string, now: Date, dueIdx = -1): { d: Date; idx: number } |
 
 function findTimes(t: string): { s: number; e: number | null; idx: number; end: number; ambiguous: boolean } | null {
   // 14:00, 14時, 14時半, 14時30分, 午後2時, 2pm; ranges with ~ - – から…まで
-  const one = String.raw`(午前|午後|AM|PM|am|pm)?\s*(\d{1,2})(?::(\d{2})|時(?:(半)|(\d{1,2})分)?)\s*(am|pm|AM|PM)?`;
+  const one = String.raw`(午前|午後|AM|PM|am|pm)?\s*(\d{1,2})(?::(\d{2})|時(?:(半)|(\d{1,2})分)?|(?=\s*(?:am|pm|AM|PM)\b))\s*(am|pm|AM|PM)?`;
   const re = new RegExp(`${one}(?:\\s*(?:~|-|–|〜|から)\\s*${one})?`, 'g');
   let m: RegExpExecArray | null;
   const toMin = (ap1: string | undefined, h: string, mm: string | undefined, half: string | undefined, mm2: string | undefined, ap2: string | undefined) => {
@@ -73,7 +73,8 @@ function findTimes(t: string): { s: number; e: number | null; idx: number; end: 
     return hh * 60 + mi;
   };
   while ((m = re.exec(t))) {
-    if (!m[3] && !/時/.test(m[0])) continue; // a bare number is not a time
+    if (!m[3] && !/時|am|pm/i.test(m[0])) continue; // a bare number is not a time
+    if (/(?:GMT|UTC)\s*[+-]\s*$/i.test(t.slice(Math.max(0, m.index - 6), m.index))) continue; // a time zone offset, not a time
     const s = toMin(m[1], m[2], m[3], m[4], m[5], m[6]); if (s === null) continue;
     let e = m[8] ? toMin(m[7] ?? m[1], m[8], m[9], m[10], m[11], m[12] ?? m[6]) : null;
     if (e !== null && e <= s && s < 12 * 60 && e + 12 * 60 > s) e += 12 * 60; // "1時〜3時" after noon written loosely
@@ -88,7 +89,7 @@ function findTimes(t: string): { s: number; e: number | null; idx: number; end: 
   return null;
 }
 
-const DUE = /まで|迄|締め?切|〆切|期限|提出日|due|deadline/i;
+const DUE = /まで|迄|締め?切|〆切|期限|提出日|\bdue\b|deadline|\bby\b/i;
 /** Something that looks like a date is written. If it could not be read, the day is unknown: never fall back to today. */
 const LOOKS_DATED = /\d{4}\s*[年/\-.]|\d{1,2}\s*月\s*\d{1,2}|\d{1,2}\s*\/\s*\d{1,2}|[(（]\s*[日月火水木金土]\s*[)）]|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,/i;
 
