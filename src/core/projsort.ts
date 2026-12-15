@@ -7,10 +7,12 @@
 export interface SortItem { id: string; title: string; text: string; from: string | null; sender: string | null }
 export interface Proj { id: string; name: string }
 export interface SortExample { title: string; project: string }
-export interface SortVerdict { id: string; project: string | null; newName: string | null; course: boolean; confidence: number; reason: string; by: 'rule' | 'ai' }
+export interface SortVerdict { id: string; project: string | null; newName: string | null; course: boolean; confidence: number; reason: string; by: 'rule' | 'ai'; engine?: 'jev' }
 
 /** The AI moves a task into an existing project only at this confidence or more. */
 export const PROJ_THRESHOLD = 0.9;
+/** Jev's own (its confidences are calibrated differently; see docs/evals/projsort.md). */
+export const JEV_PROJ_THRESHOLD = 0.8;
 /** A new project is proposed once this many unsorted tasks share the AI's suggested name. */
 export const PROPOSE_MIN = 3;
 
@@ -107,8 +109,9 @@ export function combine(rule: SortVerdict | undefined, ai: SortVerdict | undefin
 /** What the app does by itself: move into a project, or create a registered course's project (rules, or a sure AI). */
 export function autoTarget(v: SortVerdict | null): { project: string } | { course: string } | null {
   if (!v) return null;
-  if (v.project && (v.by === 'rule' || v.confidence >= PROJ_THRESHOLD)) return { project: v.project };
-  if (v.newName && v.course && (v.by === 'rule' || v.confidence >= PROJ_THRESHOLD)) return { course: v.newName };
+  const th = v.engine === 'jev' ? JEV_PROJ_THRESHOLD : PROJ_THRESHOLD;
+  if (v.project && (v.by === 'rule' || v.confidence >= th)) return { project: v.project };
+  if (v.newName && v.course && (v.by === 'rule' || v.confidence >= th)) return { course: v.newName };
   return null;
 }
 /** Group the AI's new names (only those it was fairly sure of) into proposals. */

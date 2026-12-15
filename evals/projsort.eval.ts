@@ -40,6 +40,8 @@ describe('project sort', () => {
     else if (existsSync(JEV_REPLAY)) jrec = JSON.parse(readFileSync(JEV_REPLAY, 'utf8')).answers;
     if (jrec) judges.push(['ルール+Jev', (c) => { const r = jrec![c.id] as { answers?: Record<string, never> } | undefined; return combine(rules.get(c.id), r ? jevSortVerdict(c.id, r, jevSortRequest(items([c])[0], ctx.projects, ctx.courses).options) ?? undefined : undefined); }]);
     if (rec) judges.push(['ルール+AI', (c) => combine(rules.get(c.id), ai.get(c.id))]);
+    // What the app does with both on: rules, then Jev; Codex only for what Jev did not place (and the names of new things).
+    if (rec && jrec) judges.push(['ルール+Jev+Codex', (c) => { const j = judges.find((x) => x[0] === 'ルール+Jev')![1](c); return autoTarget(j) ? j : combine(rules.get(c.id), ai.get(c.id)) ?? j; }]);
     const sets = [...new Set(cases.map((c) => c.set))];
     const rows: string[] = [], bad: string[] = [], props: string[] = []; const out: Record<string, unknown>[] = [];
     let pass = !SEALED;

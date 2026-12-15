@@ -9,13 +9,16 @@ export type TriageKind = 'task' | 'not' | 'unsure';
 export interface TriageItem { id: string; title: string; text: string; from: string | null; sender: string | null }
 export interface TriageExample { title: string; text: string; from: string | null; decision: 'accept' | 'decline' }
 export interface OpenTask { id: string; title: string }
-export interface TriageVerdict { id: string; kind: TriageKind; confidence: number; reason: string; dupOf: string | null }
+/** engine 'jev': Jev's confidences are calibrated differently (measured), so it has its own thresholds. */
+export interface TriageVerdict { id: string; kind: TriageKind; confidence: number; reason: string; dupOf: string | null; engine?: 'jev' }
 export type TriageAction = 'accept' | 'decline' | 'merge' | 'keep';
 export interface TriageDecision { action: TriageAction; by: 'ai' | 'rule' | 'sender' | 'dup'; reason: string; confidence: number; dupOf: string | null; kind: TriageKind }
 
 /** Auto-handle only when the judge is at least this sure. Throwing a request away costs more than an extra task, so declining needs more. */
 export const THRESHOLDS = { accept: 0.9, decline: 0.95, merge: 0.85 };
 export const AUTO_CONFIDENCE = Math.min(THRESHOLDS.accept, THRESHOLDS.decline, THRESHOLDS.merge);
+/** Jev's own thresholds, set from the evals (docs/evals/triage.md): its answers at these levels were as right as Codex's at the ones above. */
+export const JEV_THRESHOLDS = { accept: 0.8, decline: 0.85, merge: 0.85 };
 
 const strip = (s: string) => s.replace(/[<>]/g, '');
 export function aiTriagePrompt(items: TriageItem[], examples: TriageExample[], open: OpenTask[], now: number): string {
@@ -89,14 +92,15 @@ export function ruleTriage(items: TriageItem[], open: OpenTask[]): TriageVerdict
 /** What to do with one candidate. A rule the user set for this sender comes first; then a sure duplicate; then a sure verdict. */
 export function decide(v: TriageVerdict, senderRule: 'accept' | 'decline' | null, auto: boolean): TriageDecision {
   const base = { confidence: v.confidence, dupOf: v.dupOf, kind: v.kind };
+  const T = v.engine === 'jev' ? JEV_THRESHOLDS : THRESHOLDS;
   if (senderRule) return { ...base, action: senderRule, by: 'sender', reason: senderRule === 'accept' ? 'この送り主はいつも追加' : 'この送り主はいつも見送り' };
   if (!auto) return { ...base, action: 'keep', by: 'ai', reason: v.reason };
   // A message about an existing task that says it is done, received or no longer needed is news about that task, not a copy of it:
   // merging would hide it while the task stays open. Leave it for the user.
   if (v.dupOf && v.kind !== 'task') return { ...base, action: 'keep', by: 'ai', reason: `既存タスクの更新かも: ${v.reason}`.slice(0, 40) };
-  if (v.dupOf && v.confidence >= THRESHOLDS.merge) return { ...base, action: 'merge', by: 'dup', reason: v.reason };
-  if (v.kind === 'task' && !v.dupOf && v.confidence >= THRESHOLDS.accept) return { ...base, action: 'accept', by: 'ai', reason: v.reason };
-  if (v.kind === 'not' && !v.dupOf && v.confidence >= THRESHOLDS.decline) return { ...base, action: 'decline', by: 'ai', reason: v.reason };
+  if (v.dupOf && v.confidence >= T.merge) return { ...base, action: 'merge', by: 'dup', reason: v.reason };
+  if (v.kind === 'task' && !v.dupOf && v.confidence >= T.accept) return { ...base, action: 'accept', by: 'ai', reason: v.reason };
+  if (v.kind === 'not' && !v.dupOf && v.confidence >= T.decline) return { ...base, action: 'decline', by: 'ai', reason: v.reason };
   return { ...base, action: 'keep', by: 'ai', reason: v.reason };
 }
 

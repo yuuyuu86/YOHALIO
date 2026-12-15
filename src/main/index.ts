@@ -194,12 +194,14 @@ handle('setLoginItem', z.object({ openAtLogin: z.boolean() }), (a) => {
 const getSetting = <T,>(key: string, fallback: T): T => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key=?").get(key) as { v: string } | undefined; try { return r ? { ...fallback, ...JSON.parse(r.v) } : fallback; } catch { return fallback; } };
 const putSetting = (key: string, v: unknown) => db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default',?,?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(key, JSON.stringify(v));
 const gasPrefs = () => getSetting<GasPrefs>('gas_prefs', { calendar: false, classroom: false, gmail: false, pushPlan: false });
-const aiPrefs = () => getSetting<{ codex: boolean; jev: boolean }>('ai_prefs', { codex: false, jev: false });
+// Jev is on by default once a key exists (the switch in Settings turns it off).
+const aiPrefs = () => getSetting<{ codex: boolean; jev: boolean }>('ai_prefs', { codex: false, jev: true });
 /* ---- Jev (TypeSafe AI): the API key is encrypted like the others, never returned to the renderer, never logged ---- */
 const jevPath = () => join(app.getPath('userData'), 'jev.cred');
 /** The key saved from Settings, else the one `npm run jev:key` put in the Keychain. */
 function readJevKey(): string | null {
-  try { if (!existsSync(jevPath()) || !safeStorage.isEncryptionAvailable()) return readKeychainJevKey(); return (JSON.parse(safeStorage.decryptString(readFileSync(jevPath()))) as { key: string }).key; } catch { return null; }
+  // The Keychain key is the installed app's (dev and test runs, unpackaged, never pick it up).
+  try { if (!existsSync(jevPath()) || !safeStorage.isEncryptionAvailable()) return app.isPackaged ? readKeychainJevKey() : null; return (JSON.parse(safeStorage.decryptString(readFileSync(jevPath()))) as { key: string }).key; } catch { return null; }
 }
 let jevLast: { ok: boolean; at: number; message: string } | null = null;
 async function jevCall(key: string, req: JevRequest): Promise<{ answers?: Record<string, JevAnswer> }> {

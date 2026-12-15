@@ -3,6 +3,7 @@ import { openDb } from '../src/core/db';
 import { Service } from '../src/core/service';
 import { readChoice, jevTriageRequest, jevTriageVerdict, jevSortRequest, jevSortVerdict, type JevRequest } from '../src/core/jev';
 import { runTriage } from '../src/core/triage-run';
+import { decide } from '../src/core/triage';
 import { runProjectSort } from '../src/core/projsort-run';
 
 const ok = <T,>(r: { ok: boolean; data?: T; error?: unknown }) => { if (!r.ok) throw new Error(JSON.stringify(r.error)); return r.data as T; };
@@ -23,11 +24,18 @@ describe('jev: requests and answers', () => {
     expect(Object.keys(r.questions.dup.criteria)).toEqual(['none', 'o1']); // never itself
     expect(r.state).toContain('タスクにした: 前の依頼');
   });
-  it('triage: a sure link to an existing task; "not" with a link stays for the user', () => {
-    expect(jevTriageVerdict('a', { answers: { kind: ans('task', 0.95), dup: ans('o1', 0.9) } }, ['o1'])).toMatchObject({ kind: 'task', dupOf: 'o1', confidence: 0.9 });
-    expect(jevTriageVerdict('a', { answers: { kind: ans('task', 0.95), dup: ans('o1', 0.6) } }, ['o1'])).toMatchObject({ dupOf: null, confidence: 0.95 });
-    expect(jevTriageVerdict('a', { answers: { kind: ans('not', 0.99), dup: ans('o1', 0.9) } }, ['o1'])).toMatchObject({ kind: 'unsure' });
+  it('triage: a reminder of an existing task goes into it; a change or "done" stays for the user', () => {
+    const r = (kind: string, kc: number, dup: string, dc: number, link: string, lc: number) => ({ answers: { kind: ans(kind, kc), dup: ans(dup, dc), link: ans(link, lc) } });
+    expect(jevTriageVerdict('a', r('task', 0.4, 'o1', 0.95, 'again', 0.9), ['o1'])).toMatchObject({ kind: 'task', dupOf: 'o1', confidence: 0.9, engine: 'jev' });
+    expect(jevTriageVerdict('a', r('task', 0.9, 'o1', 0.95, 'change', 0.9), ['o1'])).toMatchObject({ kind: 'unsure', dupOf: 'o1' });
+    expect(jevTriageVerdict('a', r('not', 0.99, 'o1', 0.95, 'done', 0.9), ['o1'])).toMatchObject({ kind: 'unsure', dupOf: 'o1' });
+    expect(jevTriageVerdict('a', r('not', 0.99, 'o1', 0.95, 'again', 0.9), ['o1'])).toMatchObject({ kind: 'unsure', dupOf: 'o1' }); // "not" never merges
+    expect(jevTriageVerdict('a', r('task', 0.95, 'o1', 0.6, 'again', 0.9), ['o1'])).toMatchObject({ kind: 'task', dupOf: null, confidence: 0.95 }); // unsure which task: a task of its own
     expect(jevTriageVerdict('a', { answers: {} }, [])).toBeNull();
+  });
+  it('triage: Jev has its own thresholds', () => {
+    expect(decide({ id: 'a', kind: 'task', confidence: 0.82, reason: '', dupOf: null, engine: 'jev' }, null, true).action).toBe('accept');
+    expect(decide({ id: 'a', kind: 'task', confidence: 0.82, reason: '', dupOf: null }, null, true).action).toBe('keep');
   });
   it('project sort: projects and registered courses without a project are the options', () => {
     const { req, options } = jevSortRequest({ id: 't', title: '演習', text: '', from: null, sender: null }, [{ id: 'P1', name: '基礎数学I' }], ['基礎数学I(1年生)', '現代社会A(1年生)']);

@@ -1,5 +1,5 @@
 {
- "at": "2026-12-15T15:55:14.514Z",
+ "at": "2026-12-15T16:29:37.094Z",
  "bar": {
   "precision": 0.95
  },
@@ -34,6 +34,62 @@
    "abstainOk": 8
   },
   {
+   "judge": "ルールだけ",
+   "set": "finalj",
+   "total": 20,
+   "handled": 4,
+   "right": 4,
+   "precision": 1,
+   "wantN": 15,
+   "coverage": 0.26666666666666666,
+   "missed": 11,
+   "proposalHits": 0,
+   "emptyN": 5,
+   "abstainOk": 5
+  },
+  {
+   "judge": "ルール+Jev",
+   "set": "dev",
+   "total": 40,
+   "handled": 19,
+   "right": 19,
+   "precision": 1,
+   "wantN": 30,
+   "coverage": 0.6333333333333333,
+   "missed": 11,
+   "proposalHits": 0,
+   "emptyN": 10,
+   "abstainOk": 10
+  },
+  {
+   "judge": "ルール+Jev",
+   "set": "final",
+   "total": 30,
+   "handled": 15,
+   "right": 15,
+   "precision": 1,
+   "wantN": 22,
+   "coverage": 0.6818181818181818,
+   "missed": 7,
+   "proposalHits": 0,
+   "emptyN": 8,
+   "abstainOk": 8
+  },
+  {
+   "judge": "ルール+Jev",
+   "set": "finalj",
+   "total": 20,
+   "handled": 10,
+   "right": 10,
+   "precision": 1,
+   "wantN": 15,
+   "coverage": 0.6666666666666666,
+   "missed": 5,
+   "proposalHits": 0,
+   "emptyN": 5,
+   "abstainOk": 5
+  },
+  {
    "judge": "ルール+AI",
    "set": "dev",
    "total": 40,
@@ -60,6 +116,62 @@
    "proposalHits": 7,
    "emptyN": 8,
    "abstainOk": 8
+  },
+  {
+   "judge": "ルール+AI",
+   "set": "finalj",
+   "total": 20,
+   "handled": 4,
+   "right": 4,
+   "precision": 1,
+   "wantN": 15,
+   "coverage": 0.26666666666666666,
+   "missed": 11,
+   "proposalHits": 0,
+   "emptyN": 5,
+   "abstainOk": 5
+  },
+  {
+   "judge": "ルール+Jev+Codex",
+   "set": "dev",
+   "total": 40,
+   "handled": 19,
+   "right": 19,
+   "precision": 1,
+   "wantN": 30,
+   "coverage": 0.6333333333333333,
+   "missed": 11,
+   "proposalHits": 10,
+   "emptyN": 10,
+   "abstainOk": 10
+  },
+  {
+   "judge": "ルール+Jev+Codex",
+   "set": "final",
+   "total": 30,
+   "handled": 15,
+   "right": 15,
+   "precision": 1,
+   "wantN": 22,
+   "coverage": 0.6818181818181818,
+   "missed": 7,
+   "proposalHits": 6,
+   "emptyN": 8,
+   "abstainOk": 8
+  },
+  {
+   "judge": "ルール+Jev+Codex",
+   "set": "finalj",
+   "total": 20,
+   "handled": 10,
+   "right": 10,
+   "precision": 1,
+   "wantN": 15,
+   "coverage": 0.6666666666666666,
+   "missed": 5,
+   "proposalHits": 0,
+   "emptyN": 5,
+   "abstainOk": 5
   }
  ]
 }

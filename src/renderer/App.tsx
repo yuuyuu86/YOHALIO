@@ -1754,7 +1754,7 @@ function AiSetting({ onChange }: { onChange: () => void }) {
             <div className="meta">{st.codex.detail}。下調べ・Slackの依頼の判定・AIへの下書き依頼にCodexを使います。ChatGPTプランの利用枠を使い、追加料金はかかりません。</div></div>
           <label className="switch"><input type="checkbox" role="switch" aria-label="Codexを使う" disabled={!st.codex.loggedIn} checked={st.prefs.codex} onChange={async (e) => { await api().setAiPrefs({ ...st.prefs, codex: e.target.checked }); await load(); onChange(); }} /><span /></label>
         </div>
-        <div className="meta" style={{ marginTop: 10 }}>送る内容: タスク名・状態・期限・今日の予定と質問文だけ。メール本文やキーは送りません。Codexはファイルを書き換えられない設定で動かします。</div>
+        <div className="meta" style={{ marginTop: 10 }}>Codexに送る内容: 下調べではタスク名・状態・期限・今日の予定と質問文。受信箱の仕分けとSlackの判定では、届いたメッセージの件名と本文も送ります。キーは送りません。Codexはファイルを書き換えられない設定で動かします。</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
           <div className="grow" style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>Jev(TypeSafe AI)で仕分ける</div>
             <div className="meta">受信箱の仕分けとプロジェクト分けを、選ぶことに特化したJevで判定します(1件0.5秒ほど)。文章が要る判定(下調べ・新しいプロジェクトの名前)はCodexのままです。Jevが答えられないときはCodexに回します。{st.jev.last && !st.jev.last.ok ? ` ・ 前回: ${st.jev.last.message}` : ''}</div></div>
