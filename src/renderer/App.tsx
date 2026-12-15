@@ -3,6 +3,7 @@ import { DEFAULT_SCHEDULE, type IntegrationStatus, type PlanView, type Recipient
 import { createPortal } from 'react-dom';
 import { useCalDrag } from './calDrag';
 import { Icon } from './icons';
+import { shortTitle } from '../shared/title';
 import gmailIcon from '../../assets/providers/gmail.png';
 import classroomIcon from '../../assets/providers/classroom.png';
 import calendarIcon from '../../assets/providers/calendar.png';
@@ -812,7 +813,7 @@ function SubList({ parent, kids, a, completing, complete }: { parent: TaskRow; k
 }
 
 /**
- * Tasks: one list in sections (今日 / 期限が近い / それ以外, 完了 folded at the bottom).
+ * Tasks: one list in sections (今日 / 期限が近い / 今週 / それ以降 / 期限なし, 完了 folded at the bottom).
  * Each row shows only the title and the due date; actions appear on hover; drag a row between sections to put it on 今日 or take it off.
  */
 /** What kind of task it is (AI-judged), shown as a small tile in the project's color. */
@@ -863,15 +864,23 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
   const order = (x: TaskRow, y: TaskRow) => priOf(y) - priOf(x) || dueAt(x) - dueAt(y);
   const open = top.filter((t) => t.status !== 'completed' && match(t));
   const done = top.filter((t) => t.status === 'completed' && match(t));
-  const sections: { key: 'today' | 'soon' | 'rest'; label: string; hint: string; items: TaskRow[] }[] = [
+  // When is it? A due date, else a set time, else a day picked to do it.
+  const whenOf = (t: TaskRow) => t.due_at ?? (t.due_date ? Date.parse(`${t.due_date}T23:59:00`) : null) ?? t.scheduled_at ?? (t.plan_on ? Date.parse(`${t.plan_on}T00:00:00`) : null);
+  const weekEnd = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 8); return d.getTime(); })();
+  const thisWeek = (t: TaskRow) => { const w = whenOf(t); return w !== null && w < weekEnd; };
+  const byWhen = (x: TaskRow, y: TaskRow) => (whenOf(x) ?? 9e15) - (whenOf(y) ?? 9e15) || priOf(y) - priOf(x);
+  const rest0 = open.filter((t) => !todayish(t) && !soonish(t));
+  const sections: { key: 'today' | 'soon' | 'week' | 'later' | 'nodue'; label: string; hint: string; items: TaskRow[] }[] = [
     { key: 'today', label: '今日', hint: 'ここに入れたものが今日のカレンダーに入ります', items: open.filter(todayish).sort(order) },
     { key: 'soon', label: '期限が近い', hint: '3日以内', items: open.filter((t) => !todayish(t) && soonish(t)).sort(order) },
-    { key: 'rest', label: 'それ以外', hint: '', items: open.filter((t) => !todayish(t) && !soonish(t)).sort(order) },
+    { key: 'week', label: '今週', hint: '1週間以内', items: rest0.filter(thisWeek).sort(byWhen) },
+    { key: 'later', label: 'それ以降', hint: '', items: rest0.filter((t) => !thisWeek(t) && whenOf(t) !== null).sort(byWhen) },
+    { key: 'nodue', label: '期限なし', hint: '期限も日時も決まっていないもの', items: rest0.filter((t) => whenOf(t) === null).sort(order) },
   ];
   const all = [...sections.flatMap((x) => x.items)];
   const byId = (id: string) => live.find((t) => t.id === id);
   /** Drop a row on a section: 今日 puts it on today, the others take it off. */
-  const drop = (key: 'today' | 'soon' | 'rest') => ({
+  const drop = (key: 'today' | 'soon' | 'week' | 'later' | 'nodue') => ({
     onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes(DRAG)) { e.preventDefault(); e.currentTarget.classList.add('drop-over'); } },
     onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) e.currentTarget.classList.remove('drop-over'); },
     onDrop: (e: React.DragEvent) => { e.currentTarget.classList.remove('drop-over'); const t = byId(e.dataTransfer.getData(DRAG)); if (!t) return; e.preventDefault(); const on = key === 'today'; if (isToday(t) !== on) void a.today(t, on); },
@@ -884,10 +893,10 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
       <div className={`row plain trow ${urgency(t)} ${priClass(t)} ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
         <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => complete(t)}><Icon name="check" size={13} /></button>
         <div className="grow opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}>
-          <div className="t pri-line"><KindTile t={t} /><PriMark t={t} /><span className="oneline-plain">{t.title}</span>{(t.status === 'in_progress' || ko.some((k) => k.status === 'in_progress')) && <span className="run-dot" title="作業中" />}</div>
+          <div className="t pri-line" title={t.title}><KindTile t={t} /><PriMark t={t} /><span className="oneline-plain">{shortTitle(t.title, providerOf(t) === 'classroom').text}</span>{shortTitle(t.title, providerOf(t) === 'classroom').tag && <span className="ttag">{shortTitle(t.title, providerOf(t) === 'classroom').tag}</span>}{(t.status === 'in_progress' || ko.some((k) => k.status === 'in_progress')) && <span className="run-dot" title="作業中" />}</div>
         </div>
-        {n > 0 && <button className={`sub-toggle chip-btn ${unfolded ? 'open' : ''}`} aria-expanded={unfolded} aria-label={`サブタスク ${n}件(完了 ${kd.length})`} onClick={() => toggleKids(t.id)}>{kd.length}/{n}<Icon name={unfolded ? 'chevronDown' : 'chevronRight'} size={12} /></button>}
-        {d && <span className={`due ${d.tone}`} title={`期限 ${deadline(t)}`}>{d.text}</span>}
+        <span className="tcol-sub">{n > 0 && <button className={`sub-toggle chip-btn ${unfolded ? 'open' : ''}`} aria-expanded={unfolded} aria-label={`サブタスク ${n}件(完了 ${kd.length})`} onClick={() => toggleKids(t.id)}>{kd.length}/{n}<Icon name={unfolded ? 'chevronDown' : 'chevronRight'} size={12} /></button>}</span>
+        <span className="tcol-due">{d ? <span className={`due ${d.tone}`} title={`期限 ${deadline(t)}`}>{d.text}</span> : whenLabel(t) ? <span className="due when" title="予定の日時">{whenLabel(t)}</span> : null}</span>
         <span className="row-acts">
           {t.status !== 'completed' && (isToday(t) ? <button className="btn ghost sm" onClick={() => a.today(t, false)} title="今日から外す">今日から外す</button> : <button className="btn sm" onClick={() => a.today(t, true)}>今日やる</button>)}
           <Menu label={`${t.title} のメニュー`} items={[...priItems(t, a),
@@ -908,7 +917,7 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
       <div key={t.id} className={`tcard ${urgency(t)} ${priClass(t)} ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
         <div className="tcard-top"><KindTile t={t} /><PriMark t={t} />{(t.status === 'in_progress' || ko.some((k) => k.status === 'in_progress')) && <span className="run-dot" title="作業中" />}
           <span className="grow" />{n > 0 && <span className="tcard-ring" title={`サブタスク ${kd.length}/${n}`}><Ring done={kd.length} n={n} />{kd.length}/{n}</span>}</div>
-        <div className="tcard-title opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><span className="t">{t.title}</span></div>
+        <div className="tcard-title opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><span className="t" title={t.title}>{shortTitle(t.title, providerOf(t) === 'classroom').text}</span></div>
         <div className="tcard-foot">
           {w && <span className="tcard-when"><Icon name="clock" size={12} />{w}</span>}
           {t.estimated_minutes ? <span>{t.estimated_minutes}分</span> : null}
@@ -938,8 +947,8 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
         </section>))}</div> : sections.map((sec) => (sec.items.length || sec.key === 'today') ? (
         <section key={sec.key} className={`tsec tsec-${sec.key}`} aria-label={sec.label} {...drop(sec.key)}>
           <h2 className="tsec-h"><button className="as-btn sec-toggle" aria-expanded={!shut.has(sec.key)} title={sec.hint || undefined} onClick={() => flip(sec.key)}><Icon name={shut.has(sec.key) ? 'chevronRight' : 'chevronDown'} size={14} />{sec.label}<span className="n">{sec.items.length}</span></button></h2>
-          {shut.has(sec.key) ? null : sec.key === 'today' && sec.items.length ? <div className="tcards">{sec.items.map(card)}</div> : sec.items.length ? sec.items.slice(0, sec.key === 'rest' && !restAll ? REST_SHOWN : 300).map(row) : <div className="tsec-empty">ここにタスクをドラッグすると今日やるに入ります</div>}
-          {sec.key === 'rest' && !restAll && !shut.has(sec.key) && sec.items.length > REST_SHOWN && <button className="tsec-h as-btn hist-toggle" onClick={() => setRestAll(true)}><Icon name="chevronRight" size={14} />ほか {sec.items.length - REST_SHOWN}件</button>}
+          {shut.has(sec.key) ? null : sec.key === 'today' && sec.items.length ? <div className="tcards">{sec.items.map(card)}</div> : sec.items.length ? sec.items.slice(0, (sec.key === 'later' || sec.key === 'nodue') && !restAll ? REST_SHOWN : 300).map(row) : <div className="tsec-empty">ここにタスクをドラッグすると今日やるに入ります</div>}
+          {(sec.key === 'later' || sec.key === 'nodue') && !restAll && !shut.has(sec.key) && sec.items.length > REST_SHOWN && <button className="tsec-h as-btn hist-toggle" onClick={() => setRestAll(true)}><Icon name="chevronRight" size={14} />ほか {sec.items.length - REST_SHOWN}件</button>}
         </section>) : null)}
       {done.length > 0 && <section className="tsec tsec-done" aria-label="完了">
         <button className="tsec-h as-btn" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}><Icon name={showDone ? 'chevronDown' : 'chevronRight'} size={14} />完了<span className="n">{done.length}</span></button>

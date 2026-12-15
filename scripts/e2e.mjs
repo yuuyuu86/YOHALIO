@@ -182,7 +182,7 @@ try {
   await shot('08_tasks');
   check('today shows as cards with kind tiles', await ev(`!!document.querySelector('.tcards .tcard .ktile')`));
   await ev(`[...document.querySelectorAll('.seg button')].find(b=>b.textContent==='ボード').click()`); await sleep(300);
-  check('board view shows three columns', await ev(`document.querySelectorAll('.tboard .bcol').length===3`));
+  check('board view shows five columns (今日 / 期限が近い / 今週 / それ以降 / 期限なし)', await ev(`document.querySelectorAll('.tboard .bcol').length===5`));
   await shot('08b_tasks_board');
   await ev(`[...document.querySelectorAll('.seg button')].find(b=>b.textContent==='リスト').click()`); await sleep(200);
   await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
