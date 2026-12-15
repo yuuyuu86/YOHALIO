@@ -820,6 +820,9 @@ const KIND: Record<string, { icon: string; l: string }> = { work: { icon: 'doc',
 function KindTile({ t }: { t: TaskRow }) {
   const k = KIND[t.weight ?? ''] ?? { icon: 'doc', l: '種類未判定' };
   const c = t.project_color;
+  const pv = PROVIDERS[providerOf(t)];
+  // Tasks from an app show that app's icon; one's own tasks show their kind in the project's color.
+  if (pv?.img) return <span className="ktile app" title={`${pv.name}${t.project_name ? `・${t.project_name}` : ''}`}><img src={pv.img} alt={pv.name} width={20} height={20} draggable={false} /></span>;
   return <span className="ktile" style={c ? { color: c, background: `color-mix(in srgb, ${c} 14%, transparent)` } : undefined} title={`${k.l}${t.project_name ? `・${t.project_name}` : ''}`}><Icon name={k.icon} size={14} /></span>;
 }
 /** How urgent the due date is: drives the colored strip on the left of a row or card. */

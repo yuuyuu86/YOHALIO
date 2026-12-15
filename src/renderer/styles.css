@@ -685,3 +685,5 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .bcol.drop-over { outline: 2px dashed var(--info); outline-offset: -4px; }
 .tcard-top .grow, .tcard-foot .grow { flex: 1; }
 .tcard-foot .check { margin-left: auto; }
+.ktile.app { background: transparent; }
+.ktile.app img { width: 20px; height: 20px; object-fit: contain; display: block; }
