@@ -13,6 +13,8 @@ import { z } from 'zod';
 import { openDb, localDay } from '../core/db';
 import { Service, effectivePriority } from '../core/service';
 import { runTriage, suggestions, type Ask, type TriageRunResult } from '../core/triage-run';
+import { runProjectSort, projectProposals } from '../core/projsort-run';
+import { sameProject } from '../core/projsort';
 import { aiPriorityPrompt, parseAiPriority, dueMs, LEVEL_SCORE, aiWeightPrompt, parseAiWeight, needsWeight } from '../core/priority';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
@@ -111,6 +113,14 @@ handle('audit', null, () => svc.auditLog());
 
 handle('projects', null, () => svc.listProjects());
 handle('createProject', z.object({ name: z.string().max(100) }), (a) => svc.createProject(a.name));
+const dismissedProjects = () => getSetting<string[]>('project_dismissed', []);
+handle('projectProposals', null, () => { const byId = new Map(svc.listTasks().map((t) => [t.id, t.title])); return projectProposals(svc, dismissedProjects()).map((p) => ({ name: p.name, tasks: p.taskIds.map((id) => ({ id, title: byId.get(id) ?? '' })) })); });
+handle('projectProposalAnswer', z.object({ name: z.string().min(1).max(40), taskIds: z.array(idS).max(200), accept: z.boolean() }), (a) => {
+  if (!a.accept) { putSetting('project_dismissed', [...dismissedProjects(), a.name].slice(-100)); return { ok: true as const, data: { moved: 0 } }; }
+  const p = svc.ensureProject(a.name, sameProject); if (!p.ok) return p;
+  let moved = 0; for (const id of a.taskIds) if (svc.autoProject(id, p.data.id, 'ai', `提案「${a.name}」を承認`)) moved++;
+  return { ok: true as const, data: { moved } };
+});
 handle('createTask', z.object({ title: z.string().max(200), projectId: idS.optional(), estimatedMinutes: z.number().int().min(1).max(1440).optional(), today: z.boolean().optional(), parentId: idS.optional() }), (a) => svc.createTask(a));
 handle('setParent', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), parentId: idS.nullable() }), (a) => svc.setParent(a.taskId, a.expectedVersion, a.parentId));
 handle('setTaskSchedule', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), startAt: z.number().int().nullable(), endAt: z.number().int().nullable() }), (a) => svc.setSchedule(a.taskId, a.expectedVersion, a.startAt, a.endAt));
@@ -259,7 +269,9 @@ async function triageNow(): Promise<TriageRunResult | null> {
   try {
     const ai: Ask | null = aiPrefs().codex ? async (p) => { for (let i = 0; ; i++) { try { return await codexRun(p, 180_000); } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } } } : null;
     const r = await runTriage(svc, { ai, auto: triagePrefs().auto });
-    if (r.judged) notifyAll();
+    // Then put tasks into projects (names written in them always; the AI when on).
+    const ps = await runProjectSort(svc, { ai }).catch(() => null);
+    if (r.judged || ps?.moved) notifyAll();
     return r;
   } catch { return null; } finally { triaging = false; }
 }

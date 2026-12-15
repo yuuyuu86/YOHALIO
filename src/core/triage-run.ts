@@ -5,9 +5,9 @@ import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, senderOf, senderSugg
 export type Ask = (prompt: string) => Promise<string>;
 export interface TriageRunResult { judged: number; accepted: number; declined: number; merged: number; kept: number }
 
-const FROM: Record<string, string> = { int_slack: 'Slack', int_gmail_gas: 'Gmail', int_mock: '手入力' };
-const body = (text: string) => text.split('\n').slice(1).join('\n').replace(/\n— [^\n]*$/, '').trim() || text;
-const who = (text: string) => /\n— ([^\n]*)$/.exec(text)?.[1] ?? null;
+export const FROM: Record<string, string> = { int_slack: 'Slack', int_gmail_gas: 'Gmail', int_mock: '手入力' };
+export const body = (text: string) => text.split('\n').slice(1).join('\n').replace(/\n— [^\n]*$/, '').trim() || text;
+export const who = (text: string) => /\n— ([^\n]*)$/.exec(text)?.[1] ?? null;
 
 /** The AI never declines by itself: a missed request costs more than an extra task. Its "not a task" stays a one-click suggestion.
  * Only a rule the user set for a sender ("always decline") declines automatically. */

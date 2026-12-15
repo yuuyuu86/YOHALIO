@@ -1231,12 +1231,29 @@ function Projects({ projects, tasks, act, a, refresh }: { projects: Project[]; t
   const [open, setOpen] = useState<string | null>(null);
   const [newTask, setNewTask] = useState('');
   const remaining = projects.reduce((s, p) => s + p.remainingMinutes, 0);
+  // The auto-sort's "make a project for these?" — the app never creates one (other than a registered course) by itself.
+  const [props, setProps] = useState<Awaited<ReturnType<YohalioApi['projectProposals']>>>([]);
+  const n = tasks.length + projects.length;
+  useEffect(() => { void api().projectProposals().then(setProps); }, [n]);
+  const answer = async (p: { name: string; tasks: { id: string }[] }, accept: boolean) => {
+    const r = await act(api().projectProposalAnswer({ name: p.name, taskIds: p.tasks.map((t) => t.id), accept }), accept ? `「${p.name}」を作って${p.tasks.length}件を入れました` : undefined);
+    if (r.ok) { setProps((xs) => xs.filter((x) => x.name !== p.name)); await refresh(); }
+  };
   return (<>
     <div className="head">
       <div><h1 className="title">{JA['Projects']}</h1><div className="subtitle">{[projects.length ? `${projects.length}件` : '', remaining ? `残り ${dur(remaining)}` : '', projects.reduce((x, p) => x + p.candidates, 0) ? `確認待ち ${projects.reduce((x, p) => x + p.candidates, 0)}件` : ''].filter(Boolean).join(' ・ ') || 'プロジェクトはまだありません'}</div></div>
       <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={14} />新規プロジェクト</button>
     </div>
-    {projects.length === 0 ? <div className="empty">プロジェクトはまだありません。</div> : (
+    {props.map((p) => (
+      <div className="banner proj-propose" key={p.name} role="status">
+        <div className="grow"><div className="b-title">「{p.name}」のプロジェクトを作って、{p.tasks.length}件を入れますか?</div>
+          <div className="b-text" title={p.tasks.map((t) => t.title).join('\n')}>{p.tasks.slice(0, 3).map((t) => shortTitle(t.title, false).text).join('、')}{p.tasks.length > 3 ? ` ほか${p.tasks.length - 3}件` : ''}</div></div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn" onClick={() => void answer(p, false)}>いらない</button>
+          <button className="btn primary" onClick={() => void answer(p, true)}>作る</button>
+        </div>
+      </div>))}
+    {projects.length === 0 ? (props.length ? null : <div className="empty">プロジェクトはまだありません。授業の課題や、名前の入った行事の連絡は、自動でプロジェクトに入ります。</div>) : (
       <div className="plist">{projects.map((p) => {
         const pct = p.total ? Math.round((p.completed / p.total) * 100) : 0;
         const ptasks = tasks.filter((t) => t.project_id === p.id && t.status !== 'cancelled' && t.status !== 'detected' && t.status !== 'triaged' && !t.parent_id)
@@ -1251,7 +1268,7 @@ function Projects({ projects, tasks, act, a, refresh }: { projects: Project[]; t
           </div>
           {open === p.id && <div className="pkids">
             {ptasks.map((t) => { const d = dueBrief(t); return (
-              <div className={`row plain trow ${t.status === 'completed' ? 'done' : ''}`} key={t.id} {...dragProps(t)}>
+              <div className={`row plain trow ${t.status === 'completed' ? 'done' : ''}`} key={t.id} {...dragProps(t)} title={t.project_by && t.project_by !== 'user' ? `自動で入れました: ${t.ai_project_reason ?? ''}(タスクを開いて移せます)` : undefined}>
                 <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => a.complete(t)}><Icon name="check" size={13} /></button>
                 <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t pri-line"><PriMark t={t} /><span className="oneline-plain">{t.title}</span>{isToday(t) && t.status !== 'completed' && <span className="today-tag">今日</span>}</div></div>
                 {d && t.status !== 'completed' && <span className={`due ${d.tone}`} title={`期限 ${deadline(t)}`}>{d.text}</span>}

@@ -31,7 +31,7 @@ const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const err = (code: string, message: string, retryable = false): Result<never> => ({ ok: false, error: { code, message, retryable } });
 
 export interface TaskRow { id: string; title: string; updated_at: number; description: string | null; status: string; commitment: string; deadline_certainty: string; due_date: string | null; due_at: number | null; estimated_minutes: number | null; priority: number | null; version: number; execution_type: string; created_by: string; project_id: string | null; project_name: string | null; project_color: string | null; source_text: string | null; provider: string | null; source_url: string | null; today_on: string | null; parent_id: string | null; prep_status: string | null; prep_note: string | null; scheduled_at: number | null; scheduled_end: number | null; plan_on: string | null;
-  triage_auto: string | null; triage_by: string | null; triage_reason: string | null; triage_kind: string | null; triage_conf: number | null; triage_at: number | null; merged_into: string | null; triage_dup: string | null;
+  triage_auto: string | null; project_by?: string | null; ai_project_reason?: string | null; triage_by: string | null; triage_reason: string | null; triage_kind: string | null; triage_conf: number | null; triage_at: number | null; merged_into: string | null; triage_dup: string | null;
   /** Filled in by the service: the automatic priority and why (used when `priority` is not set by hand). */
   auto_priority: number; priority_reasons: string[]; ai_priority: number | null; ai_reason: string | null;
   /** work / errand / life, judged by AI for the current title (null if not judged). */
@@ -53,7 +53,7 @@ export function inheritPriority(rows: TaskRow[]): TaskRow[] {
 }
 /** The priority used for ordering and planning: the user's if set, else the automatic one. */
 export const effectivePriority = (t: Pick<TaskRow, 'priority' | 'auto_priority' | 'ai_priority'>) => t.priority ?? t.ai_priority ?? t.auto_priority ?? 50;
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,t.triage_auto,t.triage_by,t.triage_reason,t.triage_kind,t.triage_conf,t.triage_at,t.merged_into,t.triage_dup,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,t.triage_auto,t.triage_by,t.triage_reason,t.triage_kind,t.triage_conf,t.triage_at,t.merged_into,t.project_by,t.ai_project_reason,t.triage_dup,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
   (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider,
@@ -405,7 +405,7 @@ export class Service {
     const cur = this.getTask(taskId);
     if (!cur) return err('NOT_FOUND', 'タスクがありません');
     if (projectId && !this.db.prepare("SELECT 1 FROM projects WHERE id=? AND status<>'archived'").get(projectId)) return err('NOT_FOUND', 'プロジェクトがありません');
-    const r = this.db.prepare('UPDATE tasks SET project_id=?, version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL').run(projectId, now(), taskId, expectedVersion);
+    const r = this.db.prepare("UPDATE tasks SET project_id=?, project_by='user', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL").run(projectId, now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
     this.pushUndo('プロジェクトの変更', { op: 'set_project', taskId, projectId: cur.project_id });
     this.audit('set_task_project', taskId, 'ok', projectId ? 'moved' : 'cleared');
@@ -503,6 +503,40 @@ export class Service {
     this.pushUndo(on ? '今日やる' : '今日から外す', { op: 'set_today', taskId, todayOn: cur.today_on });
     this.audit('set_today', taskId, 'ok', on ? 'on' : 'off');
     return ok(this.getTask(taskId)!);
+  }
+
+  /** Project auto-sort ---------------------------------------------------------------- */
+  courseNames(): string[] { return (this.db.prepare('SELECT name FROM classroom_courses WHERE name IS NOT NULL').all() as { name: string }[]).map((r) => r.name); }
+  /** Open top-level tasks in no project that nobody placed (or took out) and that were not sorted yet. */
+  projectQueue(limit = 80): { id: string; title: string; text: string; integrationId: string | null }[] {
+    return this.db.prepare(`SELECT t.id, t.title, s.content AS text, s.integration_id AS integrationId
+      FROM tasks t LEFT JOIN task_sources ts ON ts.task_id=t.id LEFT JOIN source_items s ON s.id=ts.source_id
+      WHERE t.deleted_at IS NULL AND t.parent_id IS NULL AND t.project_id IS NULL AND t.project_by IS NULL AND t.project_sorted_at IS NULL
+        AND t.status NOT IN ('detected','completed','cancelled','archived') AND t.commitment<>'declined'
+      GROUP BY t.id ORDER BY t.created_at LIMIT ?`).all(limit).map((r) => ({ ...(r as object), text: (r as { text: string | null }).text ?? '' })) as never;
+  }
+  /** The app puts a task (and its subtasks) into a project. Only a task still in none and never placed by the user. */
+  autoProject(taskId: string, projectId: string, by: 'rule' | 'ai', reason: string): boolean {
+    const t = now();
+    const r = this.db.prepare('UPDATE tasks SET project_id=?, project_by=?, ai_project_reason=?, project_sorted_at=?, version=version+1, updated_at=? WHERE id=? AND project_id IS NULL AND project_by IS NULL AND deleted_at IS NULL').run(projectId, by, reason, t, t, taskId);
+    if (!r.changes) return false;
+    this.db.prepare('UPDATE tasks SET project_id=?, version=version+1, updated_at=? WHERE parent_id=? AND project_id IS NULL AND deleted_at IS NULL').run(projectId, t, taskId);
+    this.audit('auto_project', taskId, 'ok', `${by}: ${reason}`.slice(0, 120));
+    return true;
+  }
+  /** Judged, not moved: keep what the AI thought (a possible new project) for proposals. */
+  markProjectSorted(taskId: string, newName: string | null, conf: number, reason: string): void {
+    this.db.prepare('UPDATE tasks SET project_sorted_at=?, ai_project_new=?, ai_project_conf=?, ai_project_reason=? WHERE id=?').run(now(), newName, conf, reason, taskId);
+  }
+  /** Unsorted open tasks that the AI thought belong to a thing with no project yet. */
+  projectNewRows(): { id: string; newName: string | null; conf: number }[] {
+    return this.db.prepare(`SELECT id, ai_project_new AS newName, COALESCE(ai_project_conf,0) AS conf FROM tasks WHERE deleted_at IS NULL AND parent_id IS NULL AND project_id IS NULL AND project_by IS NULL
+      AND ai_project_new IS NOT NULL AND status NOT IN ('detected','completed','cancelled','archived')`).all() as never;
+  }
+  /** The project with this name, made if missing. */
+  ensureProject(name: string, same: (a: string, b: string) => boolean): Result<{ id: string; name: string }> {
+    const p = (this.db.prepare("SELECT id, name FROM projects WHERE status<>'archived'").all() as { id: string; name: string }[]).find((q) => same(q.name, name));
+    return p ? ok(p) : this.createProject(name);
   }
 
   createProject(name: string): Result<{ id: string; name: string }> {

@@ -26,7 +26,9 @@ export function openDb(path = ':memory:'): DatabaseSync {
     // v1.8: what kind of task (work / errand / life), judged by AI from the title it was judged for.
     ['ai_weight', 'TEXT'], ['ai_weight_title', 'TEXT'],
     // v1.9: inbox triage. triage_auto: what the app did by itself (accepted / declined / merged / confirmed); triage_at: when it was judged.
-    ['triage_auto', 'TEXT'], ['triage_by', 'TEXT'], ['triage_reason', 'TEXT'], ['triage_kind', 'TEXT'], ['triage_conf', 'REAL'], ['triage_at', 'INTEGER'], ['merged_into', 'TEXT'], ['triage_dup', 'TEXT']]) {
+    ['triage_auto', 'TEXT'], ['triage_by', 'TEXT'], ['triage_reason', 'TEXT'], ['triage_kind', 'TEXT'], ['triage_conf', 'REAL'], ['triage_at', 'INTEGER'], ['merged_into', 'TEXT'], ['triage_dup', 'TEXT'],
+    // v1.11: project auto-sort. project_by: who put the task in its project (rule / ai / user; 'user' with no project = taken out on purpose).
+    ['project_by', 'TEXT'], ['project_sorted_at', 'INTEGER'], ['ai_project_new', 'TEXT'], ['ai_project_conf', 'REAL'], ['ai_project_reason', 'TEXT']]) {
     if (!(db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).some((x) => x.name === c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} ${ty}`);
   }
   // v1.10: how often the user's own decision matched the AI's verdict (one row per item, the latest decision wins).

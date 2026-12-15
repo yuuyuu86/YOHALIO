@@ -745,3 +745,6 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .tl-now-time { justify-self: end; margin-right: 2px; padding: 1px 6px; border-radius: 6px; background: var(--danger, #C53A2F); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tl-now-line { grid-column: 2 / 4; height: 2px; background: var(--danger, #C53A2F); position: relative; }
 .tl-now-line::before { content: ''; position: absolute; left: 6px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger, #C53A2F); }
+
+/* Project auto-sort: a proposal to make a project */
+.proj-propose { margin-bottom: 12px; padding: 12px 16px; }

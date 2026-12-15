@@ -1,0 +1,65 @@
+{
+ "at": "2026-12-15T15:55:14.514Z",
+ "bar": {
+  "precision": 0.95
+ },
+ "pass": true,
+ "metrics": [
+  {
+   "judge": "ルールだけ",
+   "set": "dev",
+   "total": 40,
+   "handled": 10,
+   "right": 10,
+   "precision": 1,
+   "wantN": 30,
+   "coverage": 0.3333333333333333,
+   "missed": 20,
+   "proposalHits": 0,
+   "emptyN": 10,
+   "abstainOk": 10
+  },
+  {
+   "judge": "ルールだけ",
+   "set": "final",
+   "total": 30,
+   "handled": 6,
+   "right": 6,
+   "precision": 1,
+   "wantN": 22,
+   "coverage": 0.2727272727272727,
+   "missed": 16,
+   "proposalHits": 0,
+   "emptyN": 8,
+   "abstainOk": 8
+  },
+  {
+   "judge": "ルール+AI",
+   "set": "dev",
+   "total": 40,
+   "handled": 16,
+   "right": 16,
+   "precision": 1,
+   "wantN": 30,
+   "coverage": 0.5333333333333333,
+   "missed": 14,
+   "proposalHits": 11,
+   "emptyN": 10,
+   "abstainOk": 10
+  },
+  {
+   "judge": "ルール+AI",
+   "set": "final",
+   "total": 30,
+   "handled": 13,
+   "right": 13,
+   "precision": 1,
+   "wantN": 22,
+   "coverage": 0.5909090909090909,
+   "missed": 9,
+   "proposalHits": 7,
+   "emptyN": 8,
+   "abstainOk": 8
+  }
+ ]
+}

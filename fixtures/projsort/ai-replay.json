@@ -1,0 +1,95 @@
+{
+ "at": "2026-12-15T15:55:14.511Z",
+ "batches": [
+  {
+   "ids": [
+    "p001",
+    "p002",
+    "p003",
+    "p004",
+    "p005",
+    "p006",
+    "p007",
+    "p008",
+    "p009",
+    "p010",
+    "p011",
+    "p012",
+    "p013",
+    "p014",
+    "p015",
+    "p016",
+    "p017",
+    "p018",
+    "p019",
+    "p020"
+   ],
+   "raw": "{\"items\":[{\"id\":\"p001\",\"project\":\"prj_math\",\"newName\":null,\"confidence\":1.0,\"reason\":\"授業名が明記\"},{\"id\":\"p002\",\"project\":null,\"newName\":\"現代社会A\",\"confidence\":1.0,\"reason\":\"授業名が明記\"},{\"id\":\"p003\",\"project\":null,\"newName\":\"英語コミュニケーションII\",\"confidence\":1.0,\"reason\":\"授業名が明記\"},{\"id\":\"p004\",\"project\":\"prj_fes\",\"newName\":null,\"confidence\":1.0,\"reason\":\"祭の連絡チャンネル\"},{\"id\":\"p005\",\"project\":\"prj_fes\",\"newName\":null,\"confidence\":1.0,\"reason\":\"祭の名前が明記\"},{\"id\":\"p006\",\"project\":\"prj_dorm\",\"newName\":null,\"confidence\":1.0,\"reason\":\"寮の連絡チャンネル\"},{\"id\":\"p007\",\"project\":\"prj_dorm\",\"newName\":null,\"confidence\":1.0,\"reason\":\"寮監からの閉寮連絡\"},{\"id\":\"p008\",\"project\":\"prj_cafe\",\"newName\":null,\"confidence\":0.8,\"reason\":\"店長へのシフト希望\"},{\"id\":\"p009\",\"project\":null,\"newName\":null,\"confidence\":1.0,\"reason\":\"単発の買い物\"},{\"id\":\"p010\",\"project\":null,\"newName\":null,\"confidence\":1.0,\"reason\":\"単発の歯科予約\"},{\"id\":\"p011\",\"project\":null,\"newName\":null,\"confidence\":1.0,\"reason\":\"単発の手続き\"},{\"id\":\"p012\",\"project\":null,\"newName\":null,\"confidence\":1.0,\"reason\":\"物事が特定できない\"},{\"id\":\"p013\",\"project\":null,\"newName\":\"キャンプ\",\"confidence\":1.0,\"reason\":\"キャンプの準備\"},{\"id\":\"p014\",\"project\":null,\"newName\":\"キャンプ\",\"confidence\":1.0,\"reason\":\"キャンプの連絡\"},{\"id\":\"p015\",\"project\":null,\"newName\":\"キャンプ\",\"confidence\":1.0,\"reason\":\"キャンプの参加費\"},{\"id\":\"p016\",\"project\":null,\"newName\":\"卒業研究\",\"confidence\":1.0,\"reason\":\"卒業研究と明記\"},{\"id\":\"p017\",\"project\":null,\"newName\":\"卒業研究\",\"confidence\":1.0,\"reason\":\"卒研は卒業研究の略\"},{\"id\":\"p018\",\"project\":null,\"newName\":\"物理基礎\",\"confidence\":1.0,\"reason\":\"授業名が明記\"},{\"id\":\"p019\",\"project\":null,\"newName\":\"情報デザイン演習\",\"confidence\":1.0,\"reason\":\"授業名が明記\"},{\"id\":\"p020\",\"project\":\"prj_math\",\"newName\":null,\"confidence\":0.7,\"reason\":\"数学の登録授業から推測\"}]}"
+  },
+  {
+   "ids": [
+    "p021",
+    "p022",
+    "p023",
+    "p024",
+    "p025",
+    "p026",
+    "p027",
+    "p028",
+    "p029",
+    "p030",
+    "p031",
+    "p032",
+    "p033",
+    "p034",
+    "p035",
+    "p036",
+    "p037",
+    "p038",
+    "p039",
+    "p040"
+   ],
+   "raw": "{\"items\":[{\"id\":\"p021\",\"project\":null,\"newName\":\"現代社会A\",\"confidence\":0.8,\"reason\":\"現社の授業レポート\"},{\"id\":\"p022\",\"project\":\"prj_dorm\",\"newName\":null,\"confidence\":1.0,\"reason\":\"寮の大掃除\"},{\"id\":\"p023\",\"project\":null,\"newName\":\"寮祭\",\"confidence\":1.0,\"reason\":\"寮祭のアンケート\"},{\"id\":\"p024\",\"project\":\"prj_fes\",\"newName\":null,\"confidence\":0.95,\"reason\":\"祭の実行委員チャンネル\"},{\"id\":\"p025\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"当選通知で所属不明\"},{\"id\":\"p026\",\"project\":\"prj_cafe\",\"newName\":null,\"confidence\":0.95,\"reason\":\"カフェの店長からの連絡\"},{\"id\":\"p027\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"単発の注文発送\"},{\"id\":\"p028\",\"project\":null,\"newName\":null,\"confidence\":0.7,\"reason\":\"どの祭か特定できない\"},{\"id\":\"p029\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"単発の再検査\"},{\"id\":\"p030\",\"project\":\"prj_math\",\"newName\":null,\"confidence\":1.0,\"reason\":\"基礎数学Iの課題\"},{\"id\":\"p031\",\"project\":null,\"newName\":\"オープンキャンパス\",\"confidence\":1.0,\"reason\":\"スタッフ説明会\"},{\"id\":\"p032\",\"project\":null,\"newName\":\"オープンキャンパス\",\"confidence\":0.95,\"reason\":\"オーキャンの担当表\"},{\"id\":\"p033\",\"project\":null,\"newName\":\"オープンキャンパス\",\"confidence\":0.95,\"reason\":\"担当係からの集合連絡\"},{\"id\":\"p034\",\"project\":null,\"newName\":\"体育\",\"confidence\":1.0,\"reason\":\"体育の補講\"},{\"id\":\"p035\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"授業名が不明\"},{\"id\":\"p036\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"単発の食事の誘い\"},{\"id\":\"p037\",\"project\":\"prj_fes\",\"newName\":null,\"confidence\":0.95,\"reason\":\"祭の広報からの取材連絡\"},{\"id\":\"p038\",\"project\":\"prj_dorm\",\"newName\":null,\"confidence\":1.0,\"reason\":\"寮のWi-Fi工事\"},{\"id\":\"p039\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"単発の本の返却\"},{\"id\":\"p040\",\"project\":null,\"newName\":\"情報デザイン演習\",\"confidence\":0.8,\"reason\":\"授業名の略称と推測\"}]}"
+  },
+  {
+   "ids": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005",
+    "q006",
+    "q007",
+    "q008",
+    "q009",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q016",
+    "q017",
+    "q018",
+    "q019",
+    "q020"
+   ],
+   "raw": "{\"items\":[{\"id\":\"q001\",\"project\":null,\"newName\":\"現代社会A\",\"confidence\":0.99,\"reason\":\"授業名が明記されている\"},{\"id\":\"q002\",\"project\":\"prj_math\",\"newName\":null,\"confidence\":0.99,\"reason\":\"基礎数学Iの課題\"},{\"id\":\"q003\",\"project\":\"prj_fes\",\"newName\":null,\"confidence\":0.99,\"reason\":\"祭の会計チャンネル\"},{\"id\":\"q004\",\"project\":\"prj_fes\",\"newName\":null,\"confidence\":0.99,\"reason\":\"まるごと祭の反省会\"},{\"id\":\"q005\",\"project\":\"prj_dorm\",\"newName\":null,\"confidence\":0.99,\"reason\":\"寮の連絡チャンネル\"},{\"id\":\"q006\",\"project\":\"prj_dorm\",\"newName\":null,\"confidence\":0.98,\"reason\":\"寮監からの帰省届\"},{\"id\":\"q007\",\"project\":\"prj_cafe\",\"newName\":null,\"confidence\":0.8,\"reason\":\"店長からのシフト相談\"},{\"id\":\"q008\",\"project\":\"prj_cafe\",\"newName\":null,\"confidence\":0.99,\"reason\":\"カフェの研修\"},{\"id\":\"q009\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"単発の買い物\"},{\"id\":\"q010\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"単発の手続き\"},{\"id\":\"q011\",\"project\":null,\"newName\":\"キャンプ\",\"confidence\":0.99,\"reason\":\"キャンプの連絡\"},{\"id\":\"q012\",\"project\":null,\"newName\":\"キャンプ\",\"confidence\":0.99,\"reason\":\"キャンプのチャンネル\"},{\"id\":\"q013\",\"project\":null,\"newName\":\"卒業研究\",\"confidence\":0.99,\"reason\":\"卒業研究発表の練習\"},{\"id\":\"q014\",\"project\":null,\"newName\":\"情報デザイン演習\",\"confidence\":0.99,\"reason\":\"授業名が明記されている\"},{\"id\":\"q015\",\"project\":null,\"newName\":\"物理基礎\",\"confidence\":0.8,\"reason\":\"物理基礎の小テストと推測\"},{\"id\":\"q016\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"所属する物事が不明\"},{\"id\":\"q017\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"所属する物事が不明\"},{\"id\":\"q018\",\"project\":\"prj_fes\",\"newName\":null,\"confidence\":0.99,\"reason\":\"まるごと祭の打ち上げ\"},{\"id\":\"q019\",\"project\":null,\"newName\":\"寮祭\",\"confidence\":0.99,\"reason\":\"寮祭の準備会議\"},{\"id\":\"q020\",\"project\":null,\"newName\":\"オープンキャンパス\",\"confidence\":0.99,\"reason\":\"行事名が明記されている\"}]}"
+  },
+  {
+   "ids": [
+    "q021",
+    "q022",
+    "q023",
+    "q024",
+    "q025",
+    "q026",
+    "q027",
+    "q028",
+    "q029",
+    "q030"
+   ],
+   "raw": "{\"items\":[{\"id\":\"q021\",\"project\":null,\"newName\":\"英語コミュニケーションII\",\"confidence\":0.95,\"reason\":\"授業名と課題が明記\"},{\"id\":\"q022\",\"project\":null,\"newName\":null,\"confidence\":0.95,\"reason\":\"授業名が不明\"},{\"id\":\"q023\",\"project\":null,\"newName\":null,\"confidence\":0.95,\"reason\":\"単発の説明会\"},{\"id\":\"q024\",\"project\":\"prj_cafe\",\"newName\":null,\"confidence\":0.7,\"reason\":\"カフェのバイトと推測\"},{\"id\":\"q025\",\"project\":\"prj_dorm\",\"newName\":null,\"confidence\":0.99,\"reason\":\"寮費の支払い\"},{\"id\":\"q026\",\"project\":null,\"newName\":\"体育\",\"confidence\":0.99,\"reason\":\"体育の授業連絡\"},{\"id\":\"q027\",\"project\":\"prj_fes\",\"newName\":null,\"confidence\":0.99,\"reason\":\"実行委員のチャンネル\"},{\"id\":\"q028\",\"project\":null,\"newName\":null,\"confidence\":0.95,\"reason\":\"単発の遊びの誘い\"},{\"id\":\"q029\",\"project\":null,\"newName\":null,\"confidence\":0.99,\"reason\":\"物事が不明\"},{\"id\":\"q030\",\"project\":null,\"newName\":\"キャンプ\",\"confidence\":0.98,\"reason\":\"キャンプの運営連絡\"}]}"
+  }
+ ]
+}
