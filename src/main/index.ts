@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, powerSaveBlocker, powerMonitor, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
 import { splitOnCalendar } from '../core/calmatch';
+import { PopWatch } from '../core/popwatch';
 import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, CAL_AHEAD_DAYS, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
 import { runPrep } from './prep-runner';
 import { aiJudgePrompt, parseAiJudge, ruleJudge, slackChannels, slackPrivateAllowed, slackTest, slackThread, syncSlack, type Judge, type SlackCred, type SlackPrefs } from './slack';
@@ -587,6 +588,26 @@ function openMainWindow(screenName?: string) {
 }
 handle('openMain', z.object({ screen: z.enum(['Today', 'Tasks', 'Inbox', 'Projects', 'Calendar', 'AI Agents', 'Memory', 'Settings']).optional() }), (a) => { openMainWindow(a.screen); return { ok: true as const, data: { ok: true as const } }; });
 const NOTCH_SHORTCUT = 'CommandOrControl+Alt+Y';
+// Pop: something new while the main window is not in front (a new inbox item, a start within 5 minutes) → the notch bounces.
+const popWatch = new PopWatch();
+setInterval(() => {
+  try {
+    if (!notchWindow) return;
+    const appInFront = !!mainWindow && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused();
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const at = (hm: string) => day0.getTime() + (Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))) * 60_000;
+    const plan = computePlan();
+    const mirror = gasPrefs().calendar ? new CalendarMirror(db, 'ws_default', 'int_gcal_gas') : null;
+    const events = mirror ? mirror.timedBetween(Date.now() - 60_000, Date.now() + 10 * 60_000) : [];
+    const pop = popWatch.check({
+      now: Date.now(), appInFront,
+      inbox: svc.listTasks().filter((t) => t.status === 'detected').map((t) => ({ id: t.id, title: t.title })),
+      starts: [...plan.placed.map((p) => ({ key: `task:${p.taskId}:${p.start}`, title: p.title, startAt: at(p.start) })), ...events.map((e) => ({ key: `event:${e.eventId}:${e.startAt}`, title: e.title, startAt: e.startAt }))],
+    });
+    if (pop) { notchEvent({ type: 'pop', text: pop.text }); if (prefs.sound) shell.beep(); }
+  } catch { /* keep polling */ }
+}, 15_000).unref();
+
 // Peek: when an agent job finishes or a new artifact waits for review, the notch opens itself for 5 s.
 let seen: { done: Set<string>; review: Set<string> } | null = null;
 setInterval(() => {

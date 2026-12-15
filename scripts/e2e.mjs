@@ -284,6 +284,14 @@ try {
       await nshot('13_notch_peek');
       let closed = false; for (let i = 0; i < 16 && !closed; i++) { await sleep(500); closed = await nev(`!!document.querySelector('.yo.rest')`); }
       check('peek closes itself after a few seconds', closed);
+      // pop: a new inbox item while the app is not in front → the notch bounces out with one line
+      const inFront = await ev(`document.hasFocus()`);
+      if (!inFront) {
+        await ev(`window.yohalio.ingest({externalId:'pop_${Date.now()}',text:'@自分 明日までに見積書を送ってください',recipient:'self'})`);
+        let popped = false, deep = 0;
+        for (let i = 0; i < 50 && !popped; i++) { await sleep(500); popped = await nev(`(document.querySelector('.yo-line')?.textContent ?? '').includes('受信箱に新しい依頼')`); if (popped) deep = await nev(`(()=>{const b=document.querySelector('.yo-blob path')?.getBBox(); return b ? Math.min(b.width,b.height) : 0})()`); }
+        check('a new inbox item makes the notch bounce out with one line', popped && deep > 17);
+      } else console.log('SKIP pop check: the main window has focus in this run');
       nws.close();
     }
   }

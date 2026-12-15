@@ -28,18 +28,20 @@ function blobPath(edge: NotchPrefs['edge'], depth: number, squash = 1, sway = 0)
 
 /** Damped springs, stepped every frame: depth overshoots and wobbles a few times; width follows the overshoot
  *  inversely (stretching out makes it thinner), and a sideways slosh is kicked on every change. */
-function useWaterBlob(target: number) {
+function useWaterBlob(target: number, kick = 0) {
   const st = useRef({ d: target, v: 0, s: 0, sv: 0 });
   const [, tick] = useState(0);
   const raf = useRef(0);
   const prev = useRef(target);
+  const prevKick = useRef(kick);
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const o = st.current;
     if (reduce) { o.d = target; o.v = 0; o.s = 0; o.sv = 0; tick((n) => n + 1); return; }
-    const opening = target > prev.current; prev.current = target;
-    o.v += opening ? 140 : -60;            // a little push so it bulges before settling
-    o.sv += (opening ? 1 : -1) * 70;       // slosh sideways
+    const opening = target > prev.current; const popped = kick !== prevKick.current; prev.current = target; prevKick.current = kick;
+    if (popped) { o.v += 420; o.sv += 140; } // 弾ける: a hard kick out from the edge, then it wobbles back
+    else { o.v += opening ? 140 : -60;     // a little push so it bulges before settling
+      o.sv += (opening ? 1 : -1) * 70; }   // slosh sideways
     let last = performance.now();
     const step = (now: number) => {
       const dt = Math.min(0.032, (now - last) / 1000); last = now;
@@ -54,7 +56,7 @@ function useWaterBlob(target: number) {
     cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf.current);
-  }, [target]);
+  }, [target, kick]);
   const o = st.current;
   const depth = Math.max(2, Math.min(THICK, o.d));
   const squash = Math.max(0.75, Math.min(1.3, 1 - (o.d - target) / 40 - o.v / 2500));
@@ -62,9 +64,9 @@ function useWaterBlob(target: number) {
 }
 
 /** The edge blob: a thin bump at rest that swells out ("ウニョン") under the pointer, with the brand O inside. */
-function Mark({ edge, open, alert }: { edge: NotchPrefs['edge']; open: boolean; alert: boolean }) {
+function Mark({ edge, open, kick }: { edge: NotchPrefs['edge']; open: boolean; kick: number }) {
   const v = edge === 'right' || edge === 'left';
-  const { depth, squash, sway } = useWaterBlob(open ? 40 : 17);
+  const { depth, squash, sway } = useWaterBlob(open ? 40 : 17, kick);
   return (<span className="yo-tile">
     <svg className="yo-blob" width={v ? THICK : LEN} height={v ? LEN : THICK} aria-hidden="true">
       <path d={blobPath(edge, depth, squash, sway)} />
@@ -82,6 +84,7 @@ export function Notch() {
   const [pinned, setPinned] = useState(false); // held open from the menu
   const [revealed, setRevealed] = useState(false);
   const [peek, setPeek] = useState<string | null>(null);
+  const [kick, setKick] = useState(0); // bumps when something new comes in while the app is not in front
   const [leaving, setLeaving] = useState<string | null>(null); // task being completed
   const leave = useRef<number | undefined>(undefined);
   const hitRef = useRef(false);
@@ -110,6 +113,11 @@ export function Notch() {
     if (e.type === 'pin') setPinned(e.pinned);
     if (e.type === 'toggle') { if (cardRef.current) close(); else { setRevealed(true); setCard(true); setHit(true); } }
     if (e.type === 'blur' && !pinned) { setCard(false); setRevealed(false); }
+    if (e.type === 'pop') {
+      void load(); setKick((k) => k + 1);
+      setRevealed(true); setPeek(e.text);
+      setTimeout(() => { setPeek(null); if (!hovered.current && !cardRef.current) setRevealed(false); }, 5000);
+    }
     if (e.type === 'peek') {
       void load();
       setRevealed(true); setPeek('AIの作業が終わりました');
@@ -133,7 +141,6 @@ export function Notch() {
   const inProg = active.find((t) => t.status === 'in_progress');
   const nextTask = inProg ?? (nextBlock ? active.find((t) => t.id === nextBlock.taskId) : undefined);
   const line = peek ?? (inProg ? `作業中 ・ ${inProg.title}` : nextBlock ? `次 ${nextBlock.start} ・ ${nextBlock.title}` : active.length ? `今日のタスク ${active.length}件` : '今日のタスクはありません');
-  const alert = candidates.length > 0 || review.length > 0;
 
   const enter = () => { hovered.current = true; window.clearTimeout(leave.current); setRevealed(true); };
   /** Leaving folds the O after a short grace, unless the card was opened by a click or it is held from the menu. */
@@ -172,7 +179,7 @@ export function Notch() {
           else void api().notchMoveEnd(); }}>
         <button className="yo-mark" aria-label={`YOHALIO ・ ${line}`} aria-expanded={card} title="クリックで開く ・ ドラッグで移動"
           onClick={() => { if (dragged.current) return; setCard(!card); setRevealed(true); }}>
-          <Mark edge={edge} open={shown} alert={alert} />
+          <Mark edge={edge} open={shown} kick={kick} />
         </button>
         {shown && !card && <button className="yo-line" onClick={() => setCard(true)}>{line}</button>}
         {card && (

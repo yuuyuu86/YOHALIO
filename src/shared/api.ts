@@ -3,7 +3,7 @@ import type { Recipient, Extraction } from '../core/extract';
 import type { AsstAnswer } from '../core/assistant';
 export type { AsstAnswer };
 export interface NotchPrefs { enabled: boolean; edge: 'right' | 'left' | 'top' | 'bottom'; offset: number; alwaysShow: boolean; scale: 'small' | 'medium' | 'large'; peek: boolean; sound: boolean }
-export type AppEvent = { type: 'navigate'; screen: string } | { type: 'toggle' } | { type: 'blur' } | { type: 'pin'; pinned: boolean } | { type: 'peek'; reason: 'done' | 'review' } | { type: 'prefs'; prefs: NotchPrefs } | { type: 'synced' };
+export type AppEvent = { type: 'navigate'; screen: string } | { type: 'toggle' } | { type: 'blur' } | { type: 'pin'; pinned: boolean } | { type: 'peek'; reason: 'done' | 'review' } | { type: 'prefs'; prefs: NotchPrefs } | { type: 'synced' } | { type: 'pop'; text: string };
 
 export type { Result, TaskRow, Recipient, Extraction };
 export interface IntegrationStatus { id: string; name: string; gate: string; state: 'mock' | 'not_connected' | 'blocked' | 'connected'; note: string }
