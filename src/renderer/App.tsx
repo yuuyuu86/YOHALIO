@@ -799,7 +799,7 @@ const dueBrief = (t: TaskRow) => { const d = dueInfo(t); return d ? { ...d, text
 /** A slim subtask list for Tasks: check, title, due. Everything else is in the detail. */
 function SubList({ parent, kids, a, completing, complete }: { parent: TaskRow; kids: TaskRow[]; a: TaskActs; completing: Set<string>; complete: (t: TaskRow) => void }) {
   return (<div className="subtasks slim">
-    {[...kids].sort((x, y) => priOf(y) - priOf(x)).map((k) => { const d = dueBrief(k); return (
+    {[...kids].sort((x, y) => priOf(y) - priOf(x)).map((k) => { const pd = dueBrief(parent); const d0 = dueBrief(k); const d = d0 && pd && d0.text === pd.text ? null : d0; return (
       <div className={`row plain sub ${completing.has(k.id) ? 'completing' : ''}`} key={k.id} {...dragProps(k)}>
         <button className={`check ${k.status === 'completed' ? 'done' : ''}`} aria-label={`${k.title} を完了`} disabled={k.status === 'completed'} onClick={() => complete(k)}><Icon name="check" size={12} /></button>
         <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(k)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(k); }}><div className="t pri-line"><PriMark t={k} /><span className="oneline-plain">{k.title}</span>{k.status === 'in_progress' && <span className="run-dot" title="作業中" />}</div></div>
@@ -822,6 +822,7 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
   const [proj, setProj] = useState('');
   const [q, setQ] = useState('');
   const [showDone, setShowDone] = useState(false);
+  const [restAll, setRestAll] = useState(false);
   const [completing, setCompleting] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<string | null>(null); // the task getting a new subtask
   const [subText, setSubText] = useState('');
@@ -891,8 +892,9 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
     {!open.length && !done.length ? <div className="empty">{q || proj ? '条件に合うタスクはありません。' : 'タスクはありません。Inboxで「タスクに追加」するか、Todayから追加できます。'}</div> : (<>
       {sections.map((sec) => (sec.items.length || sec.key === 'today') ? (
         <section key={sec.key} className={`tsec tsec-${sec.key}`} aria-label={sec.label} {...drop(sec.key)}>
-          <h2 className="tsec-h">{sec.label}<span className="n">{sec.items.length}</span>{sec.hint && <span className="hint">{sec.hint}</span>}</h2>
-          {sec.items.length ? sec.items.slice(0, 300).map(row) : <div className="tsec-empty">ここにタスクをドラッグすると今日やるに入ります</div>}
+          <h2 className="tsec-h" title={sec.hint || undefined}>{sec.label}<span className="n">{sec.items.length}</span></h2>
+          {sec.items.length ? sec.items.slice(0, sec.key === 'rest' && !restAll ? REST_SHOWN : 300).map(row) : <div className="tsec-empty">ここにタスクをドラッグすると今日やるに入ります</div>}
+          {sec.key === 'rest' && !restAll && sec.items.length > REST_SHOWN && <button className="tsec-h as-btn hist-toggle" onClick={() => setRestAll(true)}><Icon name="chevronRight" size={14} />ほか {sec.items.length - REST_SHOWN}件</button>}
         </section>) : null)}
       {done.length > 0 && <section className="tsec tsec-done" aria-label="完了">
         <button className="tsec-h as-btn" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}><Icon name={showDone ? 'chevronDown' : 'chevronRight'} size={14} />完了<span className="n">{done.length}</span></button>
@@ -901,6 +903,8 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
     </>)}
   </>);
 }
+
+const REST_SHOWN = 8;
 
 /* ---------------- Inbox ---------------- */
 /** Where an item came from: official Google product icons, unaltered (see assets/providers/SOURCES.md). */
