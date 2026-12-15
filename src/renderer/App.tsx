@@ -1061,6 +1061,13 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
         {candidates.length > 0 && <button className="btn" onClick={() => setTriage(true)}><Icon name="inbox" size={14} />1件ずつ仕分ける</button>}
       </div>
     </div>
+    {ts?.ai && <p className="meta agree-line" data-testid="agreement" title="受信箱で自分が追加・見送りを押すたびに、AIの判定と合っていたかを記録しています(直近50件。AIが迷ったもの・まとめて仕分けたものは数えません)。">
+      {ts.agreement.n === 0 ? 'AIとの一致: まだ記録がありません。追加・見送りを押すたびに記録します' : <>
+        AIとの一致: 直近{ts.agreement.n}件中 <b>{ts.agreement.agree}件</b>({Math.round(ts.agreement.agree / ts.agreement.n * 100)}%)
+        {ts.agreement.missed > 0 && <span className="chip warn" style={{ marginLeft: 8 }}>AIが「不要」としたタスク {ts.agreement.missed}件</span>}
+        {ts.agreement.declineSure.n > 0 && <> · 見送り提案 {ts.agreement.declineSure.n}件中 {ts.agreement.declineSure.agree}件が正解</>}
+      </>}
+    </p>}
     {ts?.suggestions.map((g) => (
       <div className="banner triage-learn" key={g.key} role="status">
         <div><div className="b-title">{g.label} は{g.count}回続けて{g.action === 'decline' ? '見送りました' : 'タスクに追加しました'}</div>

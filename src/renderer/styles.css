@@ -643,6 +643,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .chip.ai-sugg { margin-left: 8px; font-weight: 500; vertical-align: 1px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .inbox-list .row.kb:focus-visible, .inbox-list .row:focus { outline: 2px solid var(--focus, var(--info)); outline-offset: -2px; }
 .kb-hint { margin: 8px 0 0; }
+.agree-line { margin: -4px 0 10px; }
 .kb-hint kbd { font: inherit; font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; margin: 0 2px; background: var(--bg); }
 .triage-rules { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 0; }
 .triage-rules .link { border: 0; background: none; color: var(--secondary); cursor: pointer; padding: 0 0 0 6px; font-size: 13px; }

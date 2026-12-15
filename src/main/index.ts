@@ -265,7 +265,7 @@ let triageTimer: ReturnType<typeof setTimeout> | undefined;
 const triageSoon = () => { clearTimeout(triageTimer); triageTimer = setTimeout(() => void triageNow(), 1500); };
 setInterval(() => void triageNow(), 5 * 60_000);
 setTimeout(() => void triageNow(), 8000);
-handle('triageState', null, () => ({ prefs: triagePrefs(), ai: aiPrefs().codex, pending: svc.triageQueue(200).length, busy: triaging, auto: svc.autoTriaged(), suggested: svc.triageSuggested(), suggestions: suggestions(svc), rules: svc.triageRules().filter((r) => r.action !== 'ask') }));
+handle('triageState', null, () => ({ prefs: triagePrefs(), ai: aiPrefs().codex, pending: svc.triageQueue(200).length, busy: triaging, auto: svc.autoTriaged(), suggested: svc.triageSuggested(), suggestions: suggestions(svc), rules: svc.triageRules().filter((r) => r.action !== 'ask'), agreement: svc.triageAgreement(50) }));
 handle('setTriagePrefs', z.object({ auto: z.boolean() }), (a) => { putSetting('triage_prefs', a); triageSoon(); return { ok: true as const, data: a }; });
 handle('triageUndo', z.object({ taskId: idS }), (a) => svc.undoTriage(a.taskId));
 handle('triageConfirm', z.object({ taskIds: z.array(idS).max(200) }), (a) => { let n = 0; for (const t of a.taskIds) if (svc.confirmTriage(t).ok) n++; return { ok: true as const, data: { confirmed: n } }; });

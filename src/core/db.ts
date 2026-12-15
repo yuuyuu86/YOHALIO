@@ -29,6 +29,8 @@ export function openDb(path = ':memory:'): DatabaseSync {
     ['triage_auto', 'TEXT'], ['triage_by', 'TEXT'], ['triage_reason', 'TEXT'], ['triage_kind', 'TEXT'], ['triage_conf', 'REAL'], ['triage_at', 'INTEGER'], ['merged_into', 'TEXT'], ['triage_dup', 'TEXT']]) {
     if (!(db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).some((x) => x.name === c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} ${ty}`);
   }
+  // v1.10: how often the user's own decision matched the AI's verdict (one row per item, the latest decision wins).
+  db.exec('CREATE TABLE IF NOT EXISTS triage_agreement (task_id TEXT PRIMARY KEY, ai_kind TEXT NOT NULL, ai_conf REAL, user_action TEXT NOT NULL, agree INTEGER, at INTEGER NOT NULL)');
   db.exec("CREATE TABLE IF NOT EXISTS triage_rules (key TEXT PRIMARY KEY, label TEXT NOT NULL, action TEXT NOT NULL CHECK (action IN ('accept','decline','ask')), created_at INTEGER NOT NULL)");
   return db;
 }

@@ -143,3 +143,34 @@ describe('triage: suggest-only, one click', () => {
     expect(s.getTask(a)).toMatchObject({ status: 'ready', triage_auto: 'accepted' });
   });
 });
+
+describe('triage: agreement with the user', () => {
+  it('counts the user\'s own decisions against the AI\'s verdicts', async () => {
+    const s = mk();
+    const a = cand(s, 'a', '請求書を送ってください');        // AI: task, user adds → agree
+    const b = cand(s, 'b', 'ニュースレター12月号をお願いします'); // AI: not (sure), user declines → agree
+    const c = cand(s, 'c', '会報の配布をお願いします');          // AI: not, user adds → missed
+    const d = cand(s, 'd', '飲み会どうしますかお願いします');      // AI: unsure → not counted
+    await runTriage(s, { ai: fakeAi({ 請求書: { kind: 'task', confidence: 0.8 }, ニュースレター: { kind: 'not', confidence: 0.97 }, 会報: { kind: 'not', confidence: 0.7 } }), auto: false });
+    for (const [id, act] of [[a, 'accept'], [b, 'decline'], [c, 'accept'], [d, 'accept']] as const) {
+      const v = s.getTask(id)!.version; ok(act === 'accept' ? s.acceptTask(id, v) : s.declineTask(id, v));
+    }
+    expect(s.triageAgreement()).toEqual({ n: 3, agree: 2, missed: 1, declineSure: { n: 1, agree: 1 }, unsure: 1 });
+  });
+  it('an undone automatic addition counts against the AI; bulk-taking suggestions is not counted', async () => {
+    const s = mk();
+    const a = cand(s, 'a', '請求書を送ってください'); const b = cand(s, 'b', '見積書を送ってください');
+    await runTriage(s, { ai: fakeAi({ 請求書: { kind: 'task', confidence: 0.97 } }), auto: true });
+    ok(s.undoTriage(a));
+    expect(s.triageAgreement()).toMatchObject({ n: 1, agree: 0 });
+    await runTriage(s, { ai: fakeAi({ 見積書: { kind: 'task', confidence: 0.95 } }), auto: false });
+    s.applySuggested([b]);
+    expect(s.triageAgreement().n).toBe(1);
+  });
+  it('verdicts from the rules alone (no AI) are not counted', async () => {
+    const s = mk(); const a = cand(s, 'a', '請求書を送ってください');
+    await runTriage(s, { ai: null, auto: false });
+    ok(s.acceptTask(a, s.getTask(a)!.version));
+    expect(s.triageAgreement().n).toBe(0);
+  });
+});

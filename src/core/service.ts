@@ -133,6 +133,7 @@ export class Service {
 
   /** The user explicitly accepts a candidate; AI never marks acceptance by itself. Optimistic locking via version. */
   acceptTask(taskId: string, expectedVersion: number): Result<TaskRow> {
+    this.noteAgreement(taskId, 'accept', expectedVersion);
     const r = this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status IN ('detected','triaged')").run(now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', 'タスクに追加できる状態ではないか、他の操作で更新されています。再読み込みしてください', true);
     this.audit('accept_task', taskId, 'ok', 'user accepted');
@@ -141,6 +142,7 @@ export class Service {
 
   /** The user declines a candidate: it leaves the Inbox but stays auditable. */
   declineTask(taskId: string, expectedVersion: number): Result<TaskRow> {
+    this.noteAgreement(taskId, 'decline', expectedVersion);
     const r = this.db.prepare("UPDATE tasks SET commitment='declined', status='cancelled', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status IN ('detected','triaged')").run(now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '見送れる状態ではないか、他の操作で更新されています', true);
     this.pushUndo('見送り', { op: 'set_state', taskId, status: 'detected', commitment: 'proposed' });
@@ -183,6 +185,7 @@ export class Service {
     const t = this.getTask(taskId);
     if (!t || !t.triage_auto || t.triage_auto === 'confirmed') return err('CONFLICT', '元に戻せる状態ではありません', true);
     if (t.triage_auto === 'accepted' && t.status !== 'ready') return err('CONFLICT', 'もう手を付けたタスクです。タスク画面から見送ってください', true);
+    this.noteAgreement(taskId, 'undo');
     this.db.exec('BEGIN');
     try {
       if (t.merged_into) this.db.prepare('DELETE FROM task_sources WHERE task_id=? AND source_id IN (SELECT source_id FROM task_sources WHERE task_id=?)').run(t.merged_into, taskId);
@@ -200,6 +203,8 @@ export class Service {
   /** The user takes the judge's suggestions in one go. These are the user's own decisions (not marked as automatic). */
   applySuggested(ids: string[]): Result<{ accepted: number; declined: number; merged: number }> {
     const want = new Set(ids); const n = { accepted: 0, declined: 0, merged: 0 };
+    this.bulk = true; // taking the AI's suggestions wholesale says nothing about whether it was right
+    try {
     for (const t of this.triageSuggested()) {
       if (!want.has(t.id)) continue;
       const dup = t.triage_dup ? this.getTask(t.triage_dup) : undefined;
@@ -207,13 +212,41 @@ export class Service {
       else if (t.triage_kind === 'task') { if (this.acceptTask(t.id, t.version).ok) n.accepted++; }
       else if (t.triage_kind === 'not') { if (this.declineTask(t.id, t.version).ok) n.declined++; }
     }
+    } finally { this.bulk = false; }
     return ok(n);
   }
   /** The user checked an automatically added task: it is theirs now (AI may run it). */
   confirmTriage(taskId: string): Result<TaskRow> {
+    this.noteAgreement(taskId, 'confirm');
     const r = this.db.prepare("UPDATE tasks SET triage_auto='confirmed', version=version+1, updated_at=? WHERE id=? AND triage_auto IN ('accepted','declined','merged')").run(now(), taskId);
     if (r.changes === 0) return err('CONFLICT', '確認できる状態ではありません', true);
     return ok(this.getTask(taskId)!);
+  }
+  private bulk = false;
+  /** Record whether the user's own decision matched the AI's verdict on this item. Only items the AI itself judged count. */
+  private noteAgreement(taskId: string, action: 'accept' | 'decline' | 'undo' | 'confirm', expectedVersion?: number): void {
+    if (this.bulk) return;
+    const t = this.getTask(taskId);
+    if (!t || !t.triage_at || !t.triage_kind || !['ai', 'dup'].includes(t.triage_by ?? '')) return;
+    if (expectedVersion !== undefined && (t.version !== expectedVersion || !['detected', 'triaged'].includes(t.status))) return;
+    let agree: number | null = null;
+    if (t.triage_kind !== 'unsure') {
+      if (action === 'undo') agree = 0; else if (action === 'confirm') agree = 1;
+      else agree = (t.triage_kind === 'task') === (action === 'accept') ? 1 : 0;
+    }
+    this.db.prepare('INSERT OR REPLACE INTO triage_agreement(task_id, ai_kind, ai_conf, user_action, agree, at) VALUES (?,?,?,?,?,?)').run(taskId, t.triage_kind, t.triage_conf, action, agree, now());
+  }
+  /** How the AI did against the user's last decisions. declineSure: verdicts sure enough that the AI would decline them by itself. */
+  triageAgreement(limit = 50): { n: number; agree: number; missed: number; declineSure: { n: number; agree: number }; unsure: number } {
+    const rows = this.db.prepare('SELECT ai_kind, ai_conf, user_action, agree FROM triage_agreement ORDER BY at DESC, rowid DESC LIMIT ?').all(limit) as { ai_kind: string; ai_conf: number | null; user_action: string; agree: number | null }[];
+    const judged = rows.filter((r) => r.agree !== null);
+    const sure = judged.filter((r) => r.ai_kind === 'not' && (r.ai_conf ?? 0) >= THRESHOLDS.decline);
+    return {
+      n: judged.length, agree: judged.filter((r) => r.agree === 1).length,
+      missed: judged.filter((r) => r.ai_kind === 'not' && r.agree === 0).length, // the AI said "not a task" but it was one
+      declineSure: { n: sure.length, agree: sure.filter((r) => r.agree === 1).length },
+      unsure: rows.length - judged.length,
+    };
   }
   /** What the app handled by itself recently (newest first), for the Inbox. */
   autoTriaged(days = 7): TaskRow[] {

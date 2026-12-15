@@ -53,7 +53,7 @@ export interface YohalioApi {
   artifact(i: { runId: string }): Promise<string | null>;
   reviewRun(i: { runId: string; decision: 'accept' | 'reject' }): Promise<Result<{ status: string }>>;
   decline(i: { taskId: string; expectedVersion: number }): Promise<Result<TaskRow>>;
-  triageState(): Promise<{ prefs: { auto: boolean }; ai: boolean; pending: number; busy: boolean; auto: TaskRow[]; suggested: TaskRow[]; suggestions: { key: string; label: string; action: 'accept' | 'decline'; count: number }[]; rules: { key: string; label: string; action: 'accept' | 'decline' | 'ask'; created_at: number }[] }>;
+  triageState(): Promise<{ prefs: { auto: boolean }; ai: boolean; pending: number; busy: boolean; auto: TaskRow[]; suggested: TaskRow[]; suggestions: { key: string; label: string; action: 'accept' | 'decline'; count: number }[]; rules: { key: string; label: string; action: 'accept' | 'decline' | 'ask'; created_at: number }[]; agreement: { n: number; agree: number; missed: number; declineSure: { n: number; agree: number }; unsure: number } }>;
   setTriagePrefs(i: { auto: boolean }): Promise<Result<{ auto: boolean }>>;
   triageUndo(i: { taskId: string }): Promise<Result<TaskRow>>;
   triageConfirm(i: { taskIds: string[] }): Promise<Result<{ confirmed: number }>>;

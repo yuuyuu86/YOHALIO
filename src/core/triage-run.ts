@@ -43,7 +43,9 @@ export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: bool
       if (v.dupOf) { const bi = batch.findIndex((b) => b.id === v.dupOf); if (bi >= batch.indexOf(q)) v = { ...v, dupOf: null }; }
       if (!opts.ai && v.dupOf === null && v.confidence >= 0.85) v = { ...v, confidence: 0.6 }; // the rules alone never act, except on exact duplicates
       const s = senderOf(q.integrationId, q.externalId, q.text);
-      const d = noAutoDecline(decide(v, s ? rules.get(s.key) ?? null : null, opts.auto || !!(s && rules.get(s.key))));
+      const d0 = noAutoDecline(decide(v, s ? rules.get(s.key) ?? null : null, opts.auto || !!(s && rules.get(s.key))));
+      // Only the AI's own verdicts count as 'ai' (they are what the agreement record measures).
+      const d = d0.by === 'ai' && !byId.has(q.id) ? { ...d0, by: 'rule' as const } : d0;
       const r = svc.applyTriage(q.id, { ...d, reason: d.reason });
       if (!r.ok) continue;
       res.judged++;
