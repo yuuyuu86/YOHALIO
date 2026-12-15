@@ -15,6 +15,7 @@ import { Service, effectivePriority } from '../core/service';
 import { runTriage, suggestions, type Ask, type TriageRunResult } from '../core/triage-run';
 import { runProjectSort, projectProposals } from '../core/projsort-run';
 import { sameProject } from '../core/projsort';
+import { readKeychainJevKey } from './keychain';
 import { JEV_MODEL, readChoice, type JevAsk, type JevAnswer, type JevRequest } from '../core/jev';
 import { aiPriorityPrompt, parseAiPriority, dueMs, LEVEL_SCORE, aiWeightPrompt, parseAiWeight, needsWeight } from '../core/priority';
 import { Runner, type Job } from '../core/runner';
@@ -196,8 +197,9 @@ const gasPrefs = () => getSetting<GasPrefs>('gas_prefs', { calendar: false, clas
 const aiPrefs = () => getSetting<{ codex: boolean; jev: boolean }>('ai_prefs', { codex: false, jev: false });
 /* ---- Jev (TypeSafe AI): the API key is encrypted like the others, never returned to the renderer, never logged ---- */
 const jevPath = () => join(app.getPath('userData'), 'jev.cred');
+/** The key saved from Settings, else the one `npm run jev:key` put in the Keychain. */
 function readJevKey(): string | null {
-  try { if (!existsSync(jevPath()) || !safeStorage.isEncryptionAvailable()) return null; return (JSON.parse(safeStorage.decryptString(readFileSync(jevPath()))) as { key: string }).key; } catch { return null; }
+  try { if (!existsSync(jevPath()) || !safeStorage.isEncryptionAvailable()) return readKeychainJevKey(); return (JSON.parse(safeStorage.decryptString(readFileSync(jevPath()))) as { key: string }).key; } catch { return null; }
 }
 let jevLast: { ok: boolean; at: number; message: string } | null = null;
 async function jevCall(key: string, req: JevRequest): Promise<{ answers?: Record<string, JevAnswer> }> {

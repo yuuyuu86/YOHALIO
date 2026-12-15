@@ -18,6 +18,7 @@
     "eval:triage-stability": "vitest run --config evals/vitest.config.mts evals/triage-stability.eval.ts",
     "eval:triage": "node -e \"process.env.EVAL_ARGS=process.argv.slice(1).join(' ');require('child_process').execFileSync('npx',['vitest','run','--config','evals/vitest.config.mts','evals/triage.eval.ts'],{stdio:'inherit',env:process.env})\"",
     "eval:projsort": "node -e \"process.env.EVAL_ARGS=process.argv.slice(1).join(' ');require('child_process').execFileSync('npx',['vitest','run','--config','evals/vitest.config.mts','evals/projsort.eval.ts'],{stdio:'inherit',env:process.env})\"",
+    "jev:key": "node scripts/jev-key.mjs",
     "eval:priority": "node -e \"process.env.EVAL_ARGS=process.argv.slice(1).join(' ');require('child_process').execFileSync('npx',['vitest','run','--config','evals/vitest.config.mts'],{stdio:'inherit',env:process.env})\""
   },
   "devDependencies": {
