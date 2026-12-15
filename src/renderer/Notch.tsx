@@ -69,7 +69,7 @@ function Mark({ edge, open, alert }: { edge: NotchPrefs['edge']; open: boolean; 
     <svg className="yo-blob" width={v ? THICK : LEN} height={v ? LEN : THICK} aria-hidden="true">
       <path d={blobPath(edge, depth, squash, sway)} />
     </svg>
-    <span className="yo-o" aria-hidden="true" style={{ WebkitMaskImage: 'url(./symbol-black.svg)', maskImage: 'url(./symbol-black.svg)' }} />{alert && <span className="yo-badge" aria-hidden="true" />}
+    <span className="yo-o" aria-hidden="true" style={{ WebkitMaskImage: 'url(./symbol-black.svg)', maskImage: 'url(./symbol-black.svg)' }} />
   </span>);
 }
 
