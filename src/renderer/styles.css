@@ -689,3 +689,15 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .ktile.ktile-app img { width: 16px !important; height: 16px !important; }
 .tile.provider.img { background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: 10px; padding: 0; display: grid; place-items: center; }
 .tile.provider.img img { width: 58% !important; height: 58% !important; object-fit: contain; }
+/* the 今日入らなかった / 期限が近い panel: rows sit on the panel, not on dark bars */
+.notice-body .row { background: transparent !important; padding: 8px 0 !important; min-height: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+.notice-body .row:last-of-type { border-bottom: 0; }
+.notice-body .later-row .tile.provider { width: 28px; height: 28px; border-radius: 8px; }
+.notice-body .row .t { font-size: 14px; font-weight: 500; }
+.notice-body .row .s { margin-top: 1px; }
+.notice-body .row .due { font-size: 12px; }
+.notice-body .row .btn { flex: none; }
+.notice-body .nb-label { margin: 12px 0 2px; }
+.notice-body .nb-note { margin: 4px 0 6px; font-size: 12px; }
+.notice-body .nb-more { display: inline-block; margin-top: 8px; font-size: 13px; text-decoration: none; }
+.notice-body .nb-more:hover { text-decoration: underline; }

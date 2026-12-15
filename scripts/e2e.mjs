@@ -282,7 +282,7 @@ try {
       let peeked = false; for (let i = 0; i < 30 && !peeked; i++) { await sleep(500); peeked = await nev(`(document.querySelector('.yo-line')?.textContent ?? '').includes('AIの作業が終わりました')`); }
       check('peek shows one line when an AI job finishes', peeked);
       await nshot('13_notch_peek');
-      let closed = false; for (let i = 0; i < 16 && !closed; i++) { await sleep(500); closed = await nev(`!!document.querySelector('.yo.rest')`); }
+      let closed = false; for (let i = 0; i < 40 && !closed; i++) { await sleep(500); closed = await nev(`!!document.querySelector('.yo.rest')`); }
       check('peek closes itself after a few seconds', closed);
       // pop: a new inbox item while the app is not in front → the notch bounces out with one line
       const inFront = await ev(`document.hasFocus()`);

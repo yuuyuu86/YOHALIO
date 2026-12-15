@@ -597,15 +597,15 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
         </button>
         {notesOpen && <div className="notice-body">
           {out.length > 0 && <><div className="nb-label">カレンダーに入らなかった({out[0].reason})</div>
-            {out.map((u) => { const t = all.find((x) => x.id === u.taskId); return (<div className="row plain sub" key={u.taskId}><div className="grow"><div className="t">{u.title}</div></div>{t && <button className="btn sm ghost" onClick={() => a.today(t, false)}>今日から外す</button>}</div>); })}
-            <div className="meta" style={{ margin: '2px 0 10px' }}>作業時間の上限は Settings › 一般 で変えられます。</div></>}
+            {out.map((u) => { const t = all.find((x) => x.id === u.taskId); return (<div className="row plain sub later-row" key={u.taskId}><ProviderTile p={t ? providerOf(t) : 'manual'} /><div className="grow"><div className="t">{u.title}</div></div>{t && <button className="btn sm ghost" onClick={() => a.today(t, false)}>今日から外す</button>}</div>); })}
+            <div className="meta nb-note">作業時間の上限は 設定 › 一般 で変えられます。</div></>}
           {soon.length > 0 && <><div className="nb-label">期限が近いもの</div>
             {soon.map((t) => (<div className="row plain sub later-row" key={t.id} {...dragProps(t)}>
               <ProviderTile p={providerOf(t)} />
-              <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t">{t.title}</div><div className="s"><span className={`due ${dueInfo(t)!.tone}`}>{dueInfo(t)!.text}</span></div></div>
-              <button className="btn sm" onClick={() => a.today(t, true)}><Icon name="plus" size={13} />今日やる</button>
+              <div className="grow opener" role="button" tabIndex={0} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><div className="t">{t.title}</div><div className="s"><span className={`due ${dueBrief(t)!.tone}`}>{dueBrief(t)!.text}</span></div></div>
+              <button className="btn sm ghost" onClick={() => a.today(t, true)}><Icon name="plus" size={13} />今日やる</button>
             </div>))}
-            <button className="link" onClick={() => go('Tasks')}>あとでやる {later.length}件を Tasks で見る</button></>}
+            <button className="link nb-more" onClick={() => go('Tasks')}>あとでやる {later.length}件をタスクで見る ›</button></>}
         </div>}
       </div>)}
 
