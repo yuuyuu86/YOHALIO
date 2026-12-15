@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, powerSaveBlocker, powerMonitor, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
+import { splitOnCalendar } from '../core/calmatch';
 import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
 import { runPrep } from './prep-runner';
 import { aiJudgePrompt, parseAiJudge, ruleJudge, slackChannels, slackPrivateAllowed, slackTest, slackThread, syncSlack, type Judge, type SlackCred, type SlackPrefs } from './slack';
@@ -382,7 +383,9 @@ function computePlan(): PlanView {
     .map((e) => ({ title: e.title, start: Math.max(0, toDayMin(e.startAt)), end: Math.min(24 * 60, toDayMin(e.endAt)) })).filter((e) => e.end > e.start);
   // Tasks with a set time stay at that time; the rest fill the free time around them.
   const durOf = (t: { scheduled_at: number | null; scheduled_end: number | null; estimated_minutes: number | null }) => Math.max(15, Math.round(((t.scheduled_end ?? 0) - (t.scheduled_at ?? 0)) / 60000) || t.estimated_minutes || 60);
-  const timed = tasks.filter((t) => t.scheduled_at !== null && t.scheduled_at >= day0.getTime() && t.scheduled_at < day0.getTime() + 86_400_000)
+  // A task that is already an event on the calendar (an invite mail, a meeting message) is not put on the calendar again.
+  const { onCalendar } = splitOnCalendar(all, week);
+  const timed = tasks.filter((t) => !onCalendar.has(t.id)).filter((t) => t.scheduled_at !== null && t.scheduled_at >= day0.getTime() && t.scheduled_at < day0.getTime() + 86_400_000)
     .map((t) => ({ t, start: toDayMin(t.scheduled_at!), end: Math.min(24 * 60, toDayMin(t.scheduled_at!) + durOf(t)) }));
   const timedIds = new Set(timed.map((x) => x.t.id));
   const r = svc.plan({
@@ -392,7 +395,7 @@ function computePlan(): PlanView {
     protectedSpans: sc.breakEnd > sc.breakStart ? [{ start: sc.breakStart, end: sc.breakEnd, title: '休憩' }] : [],
     workLimitMinutes: sc.limit,
     // A day has limited hours: only the top 200 candidates by priority are considered (keeps planning O(1) in backlog size).
-    tasks: [...tasks].filter((t) => !timedIds.has(t.id)).sort((a, b) => effectivePriority(b) - effectivePriority(a)).slice(0, 200).map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: effectivePriority(t) })),
+    tasks: [...tasks].filter((t) => !timedIds.has(t.id) && !onCalendar.has(t.id)).sort((a, b) => effectivePriority(b) - effectivePriority(a)).slice(0, 200).map((t) => ({ id: t.id, duration: t.estimated_minutes ?? 30, priority: effectivePriority(t) })),
   });
   const title = (id: string) => tasks.find((t) => t.id === id)?.title ?? id;
   return {
@@ -401,7 +404,7 @@ function computePlan(): PlanView {
     schedule: sc,
     events: week.map((e) => ({ eventId: e.eventId, title: e.title, startAt: e.startAt, endAt: e.endAt })),
     // Tasks with a set time over the next two weeks (shown on the week calendar, written to Google Calendar).
-    scheduled: all.filter((t) => t.scheduled_at !== null && t.scheduled_at >= mon.getTime() && t.scheduled_at < day0.getTime() + 15 * 86_400_000)
+    scheduled: all.filter((t) => !onCalendar.has(t.id) && t.scheduled_at !== null && t.scheduled_at >= mon.getTime() && t.scheduled_at < day0.getTime() + 15 * 86_400_000)
       .map((t) => ({ taskId: t.id, title: t.title, startAt: t.scheduled_at!, endAt: t.scheduled_at! + durOf(t) * 60_000 })),
   };
 }
