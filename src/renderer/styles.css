@@ -684,3 +684,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .tcard-foot .check { margin-left: auto; }
 .ktile.ktile-app { background: transparent; }
 .ktile.ktile-app img { width: 20px; height: 20px; object-fit: contain; display: block; }
+/* App icons always sit in the same small rounded square */
+.ktile.ktile-app { background: var(--surface) !important; border: 1px solid var(--border); }
+.ktile.ktile-app img { width: 16px !important; height: 16px !important; }
+.tile.provider.img { background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: 10px; padding: 0; display: grid; place-items: center; }
+.tile.provider.img img { width: 58% !important; height: 58% !important; object-fit: contain; }
