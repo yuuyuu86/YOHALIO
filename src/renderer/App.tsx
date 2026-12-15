@@ -823,6 +823,8 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
   const [q, setQ] = useState('');
   const [showDone, setShowDone] = useState(false);
   const [restAll, setRestAll] = useState(false);
+  const [shut, setShut] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem('tasks.closed') ?? '[]')); } catch { return new Set(); } });
+  const flip = (k: string) => setShut((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); localStorage.setItem('tasks.closed', JSON.stringify([...n])); return n; });
   const [completing, setCompleting] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<string | null>(null); // the task getting a new subtask
   const [subText, setSubText] = useState('');
@@ -892,9 +894,9 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
     {!open.length && !done.length ? <div className="empty">{q || proj ? '条件に合うタスクはありません。' : 'タスクはありません。Inboxで「タスクに追加」するか、Todayから追加できます。'}</div> : (<>
       {sections.map((sec) => (sec.items.length || sec.key === 'today') ? (
         <section key={sec.key} className={`tsec tsec-${sec.key}`} aria-label={sec.label} {...drop(sec.key)}>
-          <h2 className="tsec-h" title={sec.hint || undefined}>{sec.label}<span className="n">{sec.items.length}</span></h2>
-          {sec.items.length ? sec.items.slice(0, sec.key === 'rest' && !restAll ? REST_SHOWN : 300).map(row) : <div className="tsec-empty">ここにタスクをドラッグすると今日やるに入ります</div>}
-          {sec.key === 'rest' && !restAll && sec.items.length > REST_SHOWN && <button className="tsec-h as-btn hist-toggle" onClick={() => setRestAll(true)}><Icon name="chevronRight" size={14} />ほか {sec.items.length - REST_SHOWN}件</button>}
+          <h2 className="tsec-h"><button className="as-btn sec-toggle" aria-expanded={!shut.has(sec.key)} title={sec.hint || undefined} onClick={() => flip(sec.key)}><Icon name={shut.has(sec.key) ? 'chevronRight' : 'chevronDown'} size={14} />{sec.label}<span className="n">{sec.items.length}</span></button></h2>
+          {shut.has(sec.key) ? null : sec.items.length ? sec.items.slice(0, sec.key === 'rest' && !restAll ? REST_SHOWN : 300).map(row) : <div className="tsec-empty">ここにタスクをドラッグすると今日やるに入ります</div>}
+          {sec.key === 'rest' && !restAll && !shut.has(sec.key) && sec.items.length > REST_SHOWN && <button className="tsec-h as-btn hist-toggle" onClick={() => setRestAll(true)}><Icon name="chevronRight" size={14} />ほか {sec.items.length - REST_SHOWN}件</button>}
         </section>) : null)}
       {done.length > 0 && <section className="tsec tsec-done" aria-label="完了">
         <button className="tsec-h as-btn" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}><Icon name={showDone ? 'chevronDown' : 'chevronRight'} size={14} />完了<span className="n">{done.length}</span></button>

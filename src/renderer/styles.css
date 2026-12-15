@@ -649,3 +649,5 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .triage-rules .link { border: 0; background: none; color: var(--secondary); cursor: pointer; padding: 0 0 0 6px; font-size: 13px; }
 .auto-list .row { align-items: center; }
 .triage-suggest, .triage-learn { padding: 10px 14px; }
+.sec-toggle { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.sec-toggle svg { margin-left: -2px; color: var(--secondary); }
