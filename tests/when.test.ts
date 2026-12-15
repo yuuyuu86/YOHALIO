@@ -48,10 +48,31 @@ describe('parseWhen fixes', () => {
 
 describe('Google Calendar invite subjects', () => {
   it('reads the date even with spaces (「2026年 12月 16日 (水) 午後7:50」)', () => {
-    const now = new Date(2026, 11, 15, 9).getTime();
+    const now = new Date(2026, 11, 15, 9);
     const w = parseWhen('招待: 事前チェック（4-6 425A） - 2026年 12月 16日 (水) 午後7:50～午後7:55 (JST)', now);
     expect(w).toEqual({ kind: 'at', startAt: new Date(2026, 11, 16, 19, 50).getTime(), endAt: new Date(2026, 11, 16, 19, 55).getTime() });
     const w2 = parseWhen('招待: 最終チェック - 2026年 12月 19日 (土) 午前11:20～午前11:30 (JST)', now);
     expect(w2 && w2.kind === 'at' && new Date(w2.startAt).getDate()).toBe(19);
+  });
+});
+
+describe('dates in many forms, and never today by mistake', () => {
+  const now = new Date(2026, 11, 15, 9);
+  const day = (w: ReturnType<typeof parseWhen>) => w && (w.kind === 'at' ? new Date(w.startAt) : new Date(`${w.date}T00:00:00`));
+  it.each([
+    ['2026年12月16日 19:50 面談', 16], ['2026年 12月 16日 (水) 午後7:50', 16], ['１２月１６日（水）１９：５０', 16],
+    ['12/16(水) 19:50-20:00 打ち合わせ', 16], ['2026/12/16 19:50', 16], ['2026-12-16 19:50 meeting', 16], ['2026.12.16 19:50', 16],
+    ['Invitation: Check @ Wed Dec 16, 2026 7:50pm - 7:55pm (JST)', 16], ['Meeting on 16 Dec 2026 at 7:50pm', 16], ['December 19 11:20am review', 19],
+  ])('%s → the 16th/19th, not today', (text, d) => {
+    const w = parseWhen(text, now); expect(w).not.toBeNull(); expect(day(w)!.getDate()).toBe(d);
+  });
+  it.each([
+    '招待: 事前チェック - 2026年 十二月 十六日 午後7:50',  // kanji numerals: unreadable date
+    '面談 (水) 19:50',                                      // a weekday in parentheses without a date
+  ])('%s → unknown day, not today', (text) => {
+    expect(parseWhen(text, now)).toBeNull();
+  });
+  it('a time alone, with no date written, is still today', () => {
+    const w = parseWhen('19:50から面談', now); expect(w?.kind).toBe('at'); expect(day(w)!.getDate()).toBe(15);
   });
 });

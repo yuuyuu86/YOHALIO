@@ -32,6 +32,16 @@ function findDate(t: string, now: Date, dueIdx = -1): { d: Date; idx: number } |
   while ((m = re1.exec(t))) { const d = md(+m[2], +m[3], m[1] ? +m[1] : undefined); if (d) hits.push({ d, idx: m.index }); }
   const re2 = /(?<![\d:A-Za-z\u30A0-\u30FF.])(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})(?![\d/])/g; // not "v2/3" or "バージョン2/3"
   while ((m = re2.exec(t))) { const d = md(+m[2], +m[3], m[1] ? +m[1] : undefined); if (d) hits.push({ d, idx: m.index }); }
+  // ISO-like 2026-12-16 / 2026.12.16 (a year is required, so "4-6" or "1.5" are not dates).
+  const re4 = /(?<!\d)(\d{4})[-.](\d{1,2})[-.](\d{1,2})(?!\d)/g;
+  while ((m = re4.exec(t))) { const d = md(+m[2], +m[3], +m[1]); if (d) hits.push({ d, idx: m.index }); }
+  // English: Dec 16, 2026 / December 16 / 16 Dec 2026
+  const MON = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
+  const re5 = new RegExp(String.raw`\b(${MON})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b|\b(\d{1,2})\s+(${MON})[a-z]*\.?(?:,?\s+(\d{4}))?\b`, 'gi');
+  while ((m = re5.exec(t))) {
+    const mon = MON.split('|').indexOf((m[1] ?? m[5]).slice(0, 3).toLowerCase()) + 1;
+    const d = md(mon, +(m[2] ?? m[4]), m[3] || m[6] ? +(m[3] ?? m[6]) : undefined); if (d) hits.push({ d, idx: m.index });
+  }
   const rel: [RegExp, number][] = [[/明後日|あさって/, 2], [/明日|あした|tomorrow/i, 1], [/今日|本日|today/i, 0]];
   for (const [r, n] of rel) { const x = r.exec(t); if (x) hits.push({ d: add(n), idx: x.index }); }
   const re3 = /(今週|来週|再来週)?の?([日月火水木金土])曜(?:日)?/g;
@@ -79,6 +89,8 @@ function findTimes(t: string): { s: number; e: number | null; idx: number; end: 
 }
 
 const DUE = /まで|迄|締め?切|〆切|期限|提出日|due|deadline/i;
+/** Something that looks like a date is written. If it could not be read, the day is unknown: never fall back to today. */
+const LOOKS_DATED = /\d{4}\s*[年/\-.]|\d{1,2}\s*月\s*\d{1,2}|\d{1,2}\s*\/\s*\d{1,2}|[(（]\s*[日月火水木金土]\s*[)）]|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,/i;
 
 export function parseWhen(text: string, now = new Date()): When | null {
   const t = z2h(text);
@@ -90,6 +102,7 @@ export function parseWhen(text: string, now = new Date()): When | null {
   const date = findDate(t, now, dm ? dm.index : -1);
   if (time?.ambiguous) time = null; // never guess morning vs evening
   if (!date && !time) return null;
+  if (!date && LOOKS_DATED.test(t)) return null; // a date is written but unreadable: the day is unknown, not today
   const day = date?.d ?? (() => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d; })();
   const at = (min: number) => { const d = new Date(day); d.setHours(0, 0, 0, 0); return d.getTime() + min * 60_000; };
   if (due) {
