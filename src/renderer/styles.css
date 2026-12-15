@@ -651,3 +651,43 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .triage-suggest, .triage-learn { padding: 10px 14px; }
 .sec-toggle { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .sec-toggle svg { margin-left: -2px; color: var(--secondary); }
+
+/* tasks: kind tile, urgency strip, priority weight, today cards, board */
+.ktile { width: 24px; height: 24px; border-radius: 7px; display: inline-grid; place-items: center; flex: none; background: var(--hover); color: var(--secondary); margin-right: 8px; }
+.trow { padding-left: 12px !important; }
+.trow::before, .tcard::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: transparent; }
+.tcard::before { top: 12px; bottom: 12px; }
+.u-bad::before { background: var(--danger, #C53A2F) !important; }
+.u-today::before { background: #E8772E !important; }
+.u-soon::before { background: #E5B53A !important; }
+.trow.p-hi .oneline-plain, .tcard.p-hi .tcard-title { font-weight: 700; }
+.trow .oneline-plain { font-weight: 500; }
+.trow.p-lo .oneline-plain, .tcard.p-lo .tcard-title { color: var(--secondary); }
+.tcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 8px 0 4px; }
+.tcard { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 12px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.04); transition: box-shadow .15s, transform .15s, opacity .3s; }
+.tcard:hover { box-shadow: 0 6px 18px rgba(0,0,0,.08); transform: translateY(-1px); }
+.tcard.completing { opacity: .35; }
+.tcard-top { display: flex; align-items: center; gap: 4px; min-height: 24px; }
+.tcard-top .ktile { margin-right: 2px; }
+.tcard-ring { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--secondary); }
+.ring circle { fill: none; stroke-width: 3; }
+.ring-bg { stroke: var(--border); }
+.ring-fg { stroke: var(--text); stroke-linecap: round; transition: stroke-dasharray .3s; }
+.tcard-title { text-align: left; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tcard-foot { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--secondary); }
+.tcard-foot .due { font-size: 12px; }
+.tcard-foot .due.warn { color: var(--warning, #B45309); font-weight: 600; }
+.tcard-foot .due.bad { color: var(--danger, #C53A2F); font-weight: 600; }
+.tcard-when { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 600; }
+.tcard-acts { position: absolute; top: 10px; right: 10px; opacity: 0; transition: opacity .12s; background: var(--bg); }
+.tcard:hover .tcard-acts, .tcard:focus-within .tcard-acts { opacity: 1; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 5px 12px; font: inherit; font-size: 13px; color: var(--secondary); cursor: pointer; }
+.seg button.on { background: var(--hover); color: var(--text); font-weight: 600; }
+.tboard { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 14px; align-items: start; }
+.tcol { background: var(--surface); border-radius: 14px; padding: 10px 10px 12px; min-height: 160px; }
+.tcol .tsec-h { margin: 2px 4px 10px; }
+.tcol-body { display: flex; flex-direction: column; gap: 10px; }
+.tcol.drop-over { outline: 2px dashed var(--info); outline-offset: -4px; }
+.tcard-top .grow, .tcard-foot .grow { flex: 1; }
+.tcard-foot .check { margin-left: auto; }

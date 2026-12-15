@@ -180,6 +180,11 @@ try {
   await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
   check('Tasks tab lists tasks with subtasks from 下調べ (open with the toggle)', await ev(`document.querySelectorAll('main .row.plain').length>0 && !!document.querySelector('main .subtasks .row.sub')`));
   await shot('08_tasks');
+  check('today shows as cards with kind tiles', await ev(`!!document.querySelector('.tcards .tcard .ktile')`));
+  await ev(`[...document.querySelectorAll('.seg button')].find(b=>b.textContent==='ボード').click()`); await sleep(300);
+  check('board view shows three columns', await ev(`document.querySelectorAll('.tboard .tcol').length===3`));
+  await shot('08b_tasks_board');
+  await ev(`[...document.querySelectorAll('.seg button')].find(b=>b.textContent==='リスト').click()`); await sleep(200);
   await ev(`document.querySelector('main .sub-toggle').click()`); await sleep(300);
   check('subtasks fold again with the toggle', await ev(`!document.querySelector('main .subtasks .row.sub')`));
   const tid = await ev(`(()=>{const r=[...document.querySelectorAll('main .row.plain[data-task]')].find(r=>r.querySelector('.btn.sm')?.textContent.includes('今日やる'));if(!r)return null;r.querySelector('.opener').focus();return r.getAttribute('data-task')})()`);

@@ -815,6 +815,22 @@ function SubList({ parent, kids, a, completing, complete }: { parent: TaskRow; k
  * Tasks: one list in sections (今日 / 期限が近い / それ以外, 完了 folded at the bottom).
  * Each row shows only the title and the due date; actions appear on hover; drag a row between sections to put it on 今日 or take it off.
  */
+/** What kind of task it is (AI-judged), shown as a small tile in the project's color. */
+const KIND: Record<string, { icon: string; l: string }> = { work: { icon: 'doc', l: '課題・仕事' }, errand: { icon: 'check', l: '用事' }, life: { icon: 'user', l: '生活' } };
+function KindTile({ t }: { t: TaskRow }) {
+  const k = KIND[t.weight ?? ''] ?? { icon: 'doc', l: '種類未判定' };
+  const c = t.project_color;
+  return <span className="ktile" style={c ? { color: c, background: `color-mix(in srgb, ${c} 14%, transparent)` } : undefined} title={`${k.l}${t.project_name ? `・${t.project_name}` : ''}`}><Icon name={k.icon} size={14} /></span>;
+}
+/** How urgent the due date is: drives the colored strip on the left of a row or card. */
+const urgency = (t: TaskRow) => { const d = dueInfo(t); if (!d) return ''; if (d.tone === 'bad') return 'u-bad'; if (/^今日/.test(d.text)) return 'u-today'; if (d.tone === 'warn' || /^あと[1-3]日/.test(d.text)) return 'u-soon'; return ''; };
+const priClass = (t: TaskRow) => { const l = priLabel(priOf(t)); return l === '高' ? 'p-hi' : l === '低' ? 'p-lo' : ''; };
+/** Subtask progress as a small ring. */
+function Ring({ done, n }: { done: number; n: number }) {
+  const r = 9, c = 2 * Math.PI * r, f = n ? done / n : 0;
+  return <svg className="ring" width="24" height="24" viewBox="0 0 24 24" aria-label={`サブタスク ${done}/${n}`}><circle cx="12" cy="12" r={r} className="ring-bg" />{f > 0 && <circle cx="12" cy="12" r={r} className="ring-fg" strokeDasharray={`${c * f} ${c}`} transform="rotate(-90 12 12)" />}</svg>;
+}
+
 function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: Project[]; a: TaskActs; act: Act }) {
   const [judging, setJudging] = useState(false);
   const aiJudge = async () => { setJudging(true); const r = await act(api().aiPrioritize()); setJudging(false); if (r.ok) void act(Promise.resolve(r), r.data.judged ? `AIが${r.data.judged}件の優先度を判定しました${r.data.skipped ? `(${r.data.skipped}件は判定できず、ルールのままです)` : ''}` : '判定するタスクがありません(自分で優先度を決めたものは判定しません)'); };
@@ -823,6 +839,8 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
   const [q, setQ] = useState('');
   const [showDone, setShowDone] = useState(false);
   const [restAll, setRestAll] = useState(false);
+  const [board, setBoard] = useState(() => localStorage.getItem('tasks.view') === 'board');
+  const setView = (b: boolean) => { setBoard(b); localStorage.setItem('tasks.view', b ? 'board' : 'list'); };
   const [shut, setShut] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem('tasks.closed') ?? '[]')); } catch { return new Set(); } });
   const flip = (k: string) => setShut((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); localStorage.setItem('tasks.closed', JSON.stringify([...n])); return n; });
   const [completing, setCompleting] = useState<Set<string>>(new Set());
@@ -858,12 +876,12 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
   const row = (t: TaskRow) => {
     const ko = kidsOf(t.id, false), kd = kidsOf(t.id, true); const n = ko.length + kd.length; const unfolded = openKids.has(t.id);
     const i = all.indexOf(t); const above = i > 0 ? all[i - 1] : undefined; // 「上のタスクの下に入れる」 like Tab in an outliner
-    const d = dueBrief(t); const projDot = t.project_id && t.project_color;
+    const d = dueBrief(t);
     return (<Fragment key={t.id}>
-      <div className={`row plain trow ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
+      <div className={`row plain trow ${urgency(t)} ${priClass(t)} ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
         <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => complete(t)}><Icon name="check" size={13} /></button>
         <div className="grow opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}>
-          <div className="t pri-line">{projDot && <span className="proj-dot" style={{ background: t.project_color! }} title={t.project_name ?? ''} />}<PriMark t={t} /><span className="oneline-plain">{t.title}</span>{(t.status === 'in_progress' || ko.some((k) => k.status === 'in_progress')) && <span className="run-dot" title="作業中" />}</div>
+          <div className="t pri-line"><KindTile t={t} /><PriMark t={t} /><span className="oneline-plain">{t.title}</span>{(t.status === 'in_progress' || ko.some((k) => k.status === 'in_progress')) && <span className="run-dot" title="作業中" />}</div>
         </div>
         {n > 0 && <button className={`sub-toggle chip-btn ${unfolded ? 'open' : ''}`} aria-expanded={unfolded} aria-label={`サブタスク ${n}件(完了 ${kd.length})`} onClick={() => toggleKids(t.id)}>{kd.length}/{n}<Icon name={unfolded ? 'chevronDown' : 'chevronRight'} size={12} /></button>}
         {d && <span className={`due ${d.tone}`} title={`期限 ${deadline(t)}`}>{d.text}</span>}
@@ -881,9 +899,27 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
       </form>}
     </Fragment>);
   };
+  const card = (t: TaskRow) => {
+    const ko = kidsOf(t.id, false), kd = kidsOf(t.id, true); const n = ko.length + kd.length; const d = dueBrief(t); const w = whenLabel(t);
+    return (
+      <div key={t.id} className={`tcard ${urgency(t)} ${priClass(t)} ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
+        <div className="tcard-top"><KindTile t={t} /><PriMark t={t} />{(t.status === 'in_progress' || ko.some((k) => k.status === 'in_progress')) && <span className="run-dot" title="作業中" />}
+          <span className="grow" />{n > 0 && <span className="tcard-ring" title={`サブタスク ${kd.length}/${n}`}><Ring done={kd.length} n={n} />{kd.length}/{n}</span>}</div>
+        <div className="tcard-title opener" role="button" tabIndex={0} title="クリックで詳細" onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}><span className="t">{t.title}</span></div>
+        <div className="tcard-foot">
+          {w && <span className="tcard-when"><Icon name="clock" size={12} />{w}</span>}
+          {t.estimated_minutes ? <span>{t.estimated_minutes}分</span> : null}
+          {d && <span className={`due ${d.tone}`} title={`期限 ${deadline(t)}`}>{d.text}</span>}
+          <span className="grow" />
+          <button className={`check ${t.status === 'completed' ? 'done' : ''}`} aria-label={`${t.title} を完了`} disabled={t.status === 'completed'} onClick={() => complete(t)}><Icon name="check" size={13} /></button>
+        </div>
+        <span className="tcard-acts">{isToday(t) ? <button className="btn ghost sm" onClick={() => a.today(t, false)}>今日から外す</button> : <button className="btn sm" onClick={() => a.today(t, true)}>今日やる</button>}</span>
+      </div>);
+  };
   return (<>
     <div className="head"><div><h1 className="title">{JA['Tasks']}</h1></div>
       <div className="head-acts">
+        <div className="seg" role="group" aria-label="表示"><button className={board ? '' : 'on'} aria-pressed={!board} onClick={() => setView(false)}>リスト</button><button className={board ? 'on' : ''} aria-pressed={board} onClick={() => setView(true)}>ボード</button></div>
         <button className={`btn ghost icon-btn ${finding || q || proj ? 'on' : ''}`} aria-label="絞り込み・検索" aria-expanded={finding} onClick={() => setFinding(!finding)}><Icon name="search" size={16} /></button>
         <button className="btn ghost" disabled={judging} onClick={() => void aiJudge()} title="期限・本文の内容から、AI(Codex)が高・中・低を決めます。自分で決めた優先度は変えません">{judging ? <><span className="spin" />判定中…</> : <><Icon name="sparkle" size={14} />AIで優先度</>}</button>
       </div></div>
@@ -892,10 +928,14 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
       <select className="text" aria-label="プロジェクトで絞り込む" value={proj} onChange={(e) => setProj(e.target.value)}><option value="">全プロジェクト</option><option value="-">プロジェクトなし</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
     </div>}
     {!open.length && !done.length ? <div className="empty">{q || proj ? '条件に合うタスクはありません。' : 'タスクはありません。Inboxで「タスクに追加」するか、Todayから追加できます。'}</div> : (<>
-      {sections.map((sec) => (sec.items.length || sec.key === 'today') ? (
+      {board ? <div className="tboard">{sections.map((sec) => (
+        <section key={sec.key} className={`tcol tcol-${sec.key}`} aria-label={sec.label} {...drop(sec.key)}>
+          <h2 className="tsec-h" title={sec.hint || undefined}>{sec.label}<span className="n">{sec.items.length}</span></h2>
+          <div className="tcol-body">{sec.items.length ? sec.items.slice(0, 200).map(card) : <div className="tsec-empty">{sec.key === 'today' ? 'ここにドラッグすると今日やるに入ります' : 'なし'}</div>}</div>
+        </section>))}</div> : sections.map((sec) => (sec.items.length || sec.key === 'today') ? (
         <section key={sec.key} className={`tsec tsec-${sec.key}`} aria-label={sec.label} {...drop(sec.key)}>
           <h2 className="tsec-h"><button className="as-btn sec-toggle" aria-expanded={!shut.has(sec.key)} title={sec.hint || undefined} onClick={() => flip(sec.key)}><Icon name={shut.has(sec.key) ? 'chevronRight' : 'chevronDown'} size={14} />{sec.label}<span className="n">{sec.items.length}</span></button></h2>
-          {shut.has(sec.key) ? null : sec.items.length ? sec.items.slice(0, sec.key === 'rest' && !restAll ? REST_SHOWN : 300).map(row) : <div className="tsec-empty">ここにタスクをドラッグすると今日やるに入ります</div>}
+          {shut.has(sec.key) ? null : sec.key === 'today' && sec.items.length ? <div className="tcards">{sec.items.map(card)}</div> : sec.items.length ? sec.items.slice(0, sec.key === 'rest' && !restAll ? REST_SHOWN : 300).map(row) : <div className="tsec-empty">ここにタスクをドラッグすると今日やるに入ります</div>}
           {sec.key === 'rest' && !restAll && !shut.has(sec.key) && sec.items.length > REST_SHOWN && <button className="tsec-h as-btn hist-toggle" onClick={() => setRestAll(true)}><Icon name="chevronRight" size={14} />ほか {sec.items.length - REST_SHOWN}件</button>}
         </section>) : null)}
       {done.length > 0 && <section className="tsec tsec-done" aria-label="完了">
