@@ -1,5 +1,6 @@
 /** Runs inbox triage over the candidates not judged yet. AI when given; otherwise the rules (which only act on exact duplicates and sender rules). */
 import type { Service } from './service';
+import { jevTriageRequest, jevTriageVerdict, pool as runPool, type JevAsk } from './jev';
 import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, senderOf, senderSuggestions, pickExamples, type TriageItem, type TriageVerdict, type TriageExample } from './triage';
 
 export type Ask = (prompt: string) => Promise<string>;
@@ -13,7 +14,8 @@ export const who = (text: string) => /\n— ([^\n]*)$/.exec(text)?.[1] ?? null;
  * Only a rule the user set for a sender ("always decline") declines automatically. */
 const noAutoDecline = <D extends { action: string; by: string }>(d: D): D => (d.action === 'decline' && d.by !== 'sender' ? { ...d, action: 'keep' } : d);
 
-export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: boolean; now?: number }): Promise<TriageRunResult> {
+/** jev: Jev judges each item (fast, a choice); Codex (ai) then judges only what Jev could not answer. */
+export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: boolean; now?: number; jev?: JevAsk | null }): Promise<TriageRunResult> {
   const now = opts.now ?? Date.now();
   const res: TriageRunResult = { judged: 0, accepted: 0, declined: 0, merged: 0, kept: 0 };
   // Turning auto on also handles what was judged earlier and left as a suggestion.
@@ -34,14 +36,21 @@ export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: bool
     // Candidates in the same batch can be duplicates of each other too: the earlier one is the original.
     const pool = [...open.filter((o) => !batch.some((b) => b.id === o.id)), ...batch.map((b) => ({ id: b.id, title: b.title }))];
     let vs: TriageVerdict[] | null = null;
-    if (opts.ai) { try { vs = parseAiTriage(await opts.ai(aiTriagePrompt(items, pickExamples(batch.map((q) => ({ title: q.title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null })), history) as TriageExample[], pool, now)), items.map((x) => x.id), pool.map((p) => p.id)); } catch { vs = null; } }
+    const ex = pickExamples(batch.map((q) => ({ title: q.title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null })), history) as TriageExample[];
+    if (opts.jev) {
+      const ask = opts.jev; const ids = pool.map((p) => p.id);
+      const got = await runPool(items, 4, async (it) => { try { return jevTriageVerdict(it.id, await ask(jevTriageRequest(it, ex, pool.filter((o) => o.id !== it.id), now)), ids); } catch { return null; } });
+      vs = got.filter((v): v is TriageVerdict => !!v);
+    }
+    const missing = items.filter((it) => !(vs ?? []).some((v) => v.id === it.id));
+    if (opts.ai && missing.length) { try { const more = parseAiTriage(await opts.ai(aiTriagePrompt(missing, ex, pool, now)), missing.map((m) => m.id), pool.map((p) => p.id)) ?? []; vs = [...(vs ?? []), ...more]; } catch { /* rules */ } }
     const rulesV = new Map(ruleTriage(items, pool).map((v) => [v.id, v]));
     const byId = new Map((vs ?? []).map((v) => [v.id, v]));
     for (const q of batch) {
       // A duplicate must point at something older than itself.
       let v = byId.get(q.id) ?? rulesV.get(q.id)!;
       if (v.dupOf) { const bi = batch.findIndex((b) => b.id === v.dupOf); if (bi >= batch.indexOf(q)) v = { ...v, dupOf: null }; }
-      if (!opts.ai && v.dupOf === null && v.confidence >= 0.85) v = { ...v, confidence: 0.6 }; // the rules alone never act, except on exact duplicates
+      if (!opts.ai && !opts.jev && v.dupOf === null && v.confidence >= 0.85) v = { ...v, confidence: 0.6 }; // the rules alone never act, except on exact duplicates
       const s = senderOf(q.integrationId, q.externalId, q.text);
       const d0 = noAutoDecline(decide(v, s ? rules.get(s.key) ?? null : null, opts.auto || !!(s && rules.get(s.key))));
       // Only the AI's own verdicts count as 'ai' (they are what the agreement record measures).

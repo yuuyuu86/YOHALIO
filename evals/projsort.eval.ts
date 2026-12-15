@@ -7,6 +7,9 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { ruleSort, aiSortPrompt, parseAiSort, combine, autoTarget, proposals, sameProject, type SortItem, type SortVerdict } from '../src/core/projsort';
 import { codexRun } from '../src/main/integrations';
+import { jevSortRequest, jevSortVerdict, pool } from '../src/core/jev';
+import { jevEval } from './jev-client';
+const JEV_REPLAY = 'fixtures/projsort/jev-replay.json';
 
 type Case = { id: string; set: string; from: string; sender: string | null; title: string; text: string; want: string[] };
 const all: Case[] = readFileSync('fixtures/projsort/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -32,6 +35,10 @@ describe('project sort', () => {
     } else if (existsSync(REPLAY)) rec = JSON.parse(readFileSync(REPLAY, 'utf8')).batches;
     const ai = new Map((rec ?? []).flatMap((b) => parseAiSort(b.raw, b.ids, ctx.projects, ctx.courses) ?? []).map((v) => [v.id, v]));
     const judges: [string, (c: Case) => SortVerdict | null][] = [['ルールだけ', (c) => combine(rules.get(c.id), undefined)]];
+    let jrec: Record<string, unknown> | null = null;
+    if (args.includes('jev')) { jrec = existsSync(JEV_REPLAY) ? JSON.parse(readFileSync(JEV_REPLAY, 'utf8')).answers : {}; const got = await pool(cases, 6, async (c) => [c.id, await jevEval(jevSortRequest(items([c])[0], ctx.projects, ctx.courses).req).catch((e) => ({ error: String(e) }))] as const); for (const [id, a] of got) jrec![id] = a; writeFileSync(JEV_REPLAY, JSON.stringify({ at: new Date().toISOString(), answers: jrec }, null, 1) + '\n'); }
+    else if (existsSync(JEV_REPLAY)) jrec = JSON.parse(readFileSync(JEV_REPLAY, 'utf8')).answers;
+    if (jrec) judges.push(['ルール+Jev', (c) => { const r = jrec![c.id] as { answers?: Record<string, never> } | undefined; return combine(rules.get(c.id), r ? jevSortVerdict(c.id, r, jevSortRequest(items([c])[0], ctx.projects, ctx.courses).options) ?? undefined : undefined); }]);
     if (rec) judges.push(['ルール+AI', (c) => combine(rules.get(c.id), ai.get(c.id))]);
     const sets = [...new Set(cases.map((c) => c.set))];
     const rows: string[] = [], bad: string[] = [], props: string[] = []; const out: Record<string, unknown>[] = [];

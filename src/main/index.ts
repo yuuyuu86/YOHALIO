@@ -15,6 +15,7 @@ import { Service, effectivePriority } from '../core/service';
 import { runTriage, suggestions, type Ask, type TriageRunResult } from '../core/triage-run';
 import { runProjectSort, projectProposals } from '../core/projsort-run';
 import { sameProject } from '../core/projsort';
+import { JEV_MODEL, readChoice, type JevAsk, type JevAnswer, type JevRequest } from '../core/jev';
 import { aiPriorityPrompt, parseAiPriority, dueMs, LEVEL_SCORE, aiWeightPrompt, parseAiWeight, needsWeight } from '../core/priority';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
@@ -192,7 +193,23 @@ handle('setLoginItem', z.object({ openAtLogin: z.boolean() }), (a) => {
 const getSetting = <T,>(key: string, fallback: T): T => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key=?").get(key) as { v: string } | undefined; try { return r ? { ...fallback, ...JSON.parse(r.v) } : fallback; } catch { return fallback; } };
 const putSetting = (key: string, v: unknown) => db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default',?,?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(key, JSON.stringify(v));
 const gasPrefs = () => getSetting<GasPrefs>('gas_prefs', { calendar: false, classroom: false, gmail: false, pushPlan: false });
-const aiPrefs = () => getSetting<{ codex: boolean }>('ai_prefs', { codex: false });
+const aiPrefs = () => getSetting<{ codex: boolean; jev: boolean }>('ai_prefs', { codex: false, jev: false });
+/* ---- Jev (TypeSafe AI): the API key is encrypted like the others, never returned to the renderer, never logged ---- */
+const jevPath = () => join(app.getPath('userData'), 'jev.cred');
+function readJevKey(): string | null {
+  try { if (!existsSync(jevPath()) || !safeStorage.isEncryptionAvailable()) return null; return (JSON.parse(safeStorage.decryptString(readFileSync(jevPath()))) as { key: string }).key; } catch { return null; }
+}
+let jevLast: { ok: boolean; at: number; message: string } | null = null;
+async function jevCall(key: string, req: JevRequest): Promise<{ answers?: Record<string, JevAnswer> }> {
+  for (let i = 0; ; i++) {
+    const res = await fetch('https://api.typesafe.ai/v1/systemone', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(req), signal: AbortSignal.timeout(20_000) });
+    if ((res.status === 429 || res.status === 529) && i < 3) { const ra = Number(res.headers.get('retry-after')); await new Promise((r) => setTimeout(r, Number.isFinite(ra) && ra > 0 ? Math.min(ra, 30) * 1000 : 1000 * 2 ** i)); continue; }
+    if (!res.ok) { const m = res.status === 401 ? 'APIキーが正しくありません' : res.status === 429 ? '利用の上限に達しました' : `jevの応答 ${res.status}`; jevLast = { ok: false, at: Date.now(), message: m }; throw new IntegrationError(res.status === 401 ? 'AUTH' : 'UPSTREAM', m); }
+    jevLast = { ok: true, at: Date.now(), message: '' };
+    return await res.json() as { answers?: Record<string, JevAnswer> };
+  }
+}
+const jevAsk = (): JevAsk | null => { if (!aiPrefs().jev) return null; const k = readJevKey(); return k ? (req) => jevCall(k, req) : null; };
 /* ---- Slack (read only): User OAuth Token, encrypted like the GasAPI key ---- */
 const slackPath = () => join(app.getPath('userData'), 'slack.cred');
 function readSlackCred(): SlackCred | null {
@@ -268,9 +285,10 @@ async function triageNow(): Promise<TriageRunResult | null> {
   triaging = true;
   try {
     const ai: Ask | null = aiPrefs().codex ? async (p) => { for (let i = 0; ; i++) { try { return await codexRun(p, 180_000); } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } } } : null;
-    const r = await runTriage(svc, { ai, auto: triagePrefs().auto });
+    const jev = jevAsk();
+    const r = await runTriage(svc, { ai, jev, auto: triagePrefs().auto });
     // Then put tasks into projects (names written in them always; the AI when on).
-    const ps = await runProjectSort(svc, { ai }).catch(() => null);
+    const ps = await runProjectSort(svc, { ai, jev }).catch(() => null);
     if (r.judged || ps?.moved) notifyAll();
     return r;
   } catch { return null; } finally { triaging = false; }
@@ -279,7 +297,7 @@ let triageTimer: ReturnType<typeof setTimeout> | undefined;
 const triageSoon = () => { clearTimeout(triageTimer); triageTimer = setTimeout(() => void triageNow(), 1500); };
 setInterval(() => void triageNow(), 5 * 60_000);
 setTimeout(() => void triageNow(), 8000);
-handle('triageState', null, () => ({ prefs: triagePrefs(), ai: aiPrefs().codex, pending: svc.triageQueue(200).length, busy: triaging, auto: svc.autoTriaged(), suggested: svc.triageSuggested(), suggestions: suggestions(svc), rules: svc.triageRules().filter((r) => r.action !== 'ask'), agreement: svc.triageAgreement(50) }));
+handle('triageState', null, () => ({ prefs: triagePrefs(), ai: aiPrefs().codex || (aiPrefs().jev && !!readJevKey()), pending: svc.triageQueue(200).length, busy: triaging, auto: svc.autoTriaged(), suggested: svc.triageSuggested(), suggestions: suggestions(svc), rules: svc.triageRules().filter((r) => r.action !== 'ask'), agreement: svc.triageAgreement(50) }));
 handle('setTriagePrefs', z.object({ auto: z.boolean() }), (a) => { putSetting('triage_prefs', a); triageSoon(); return { ok: true as const, data: a }; });
 handle('triageUndo', z.object({ taskId: idS }), (a) => svc.undoTriage(a.taskId));
 handle('triageConfirm', z.object({ taskIds: z.array(idS).max(200) }), (a) => { let n = 0; for (const t of a.taskIds) if (svc.confirmTriage(t).ok) n++; return { ok: true as const, data: { confirmed: n } }; });
@@ -370,8 +388,19 @@ handle('gasTest', null, async () => {
   catch (e) { return { ok: false as const, error: { code: (e as IntegrationError).code ?? 'ERROR', message: errMsg(e), retryable: true } }; }
 });
 handle('gasSyncNow', null, async () => ({ ok: true as const, data: await syncAll() }));
-handle('aiStatus', null, async () => ({ prefs: aiPrefs(), codex: await codexStatus() }));
-handle('setAiPrefs', z.object({ codex: z.boolean() }), (a) => { putSetting('ai_prefs', a); return { ok: true as const, data: a }; });
+handle('aiStatus', null, async () => ({ prefs: aiPrefs(), codex: await codexStatus(), jev: { configured: !!readJevKey(), encryptionAvailable: safeStorage.isEncryptionAvailable(), last: jevLast } }));
+handle('setAiPrefs', z.object({ codex: z.boolean(), jev: z.boolean() }), (a) => { putSetting('ai_prefs', a); triageSoon(); return { ok: true as const, data: a }; });
+/** Saving the key checks it with one small made-up request (nothing of the user's is sent). */
+handle('jevSetKey', z.object({ key: z.string().trim().min(10).max(400) }), (a) => asResult(async () => {
+  if (!safeStorage.isEncryptionAvailable()) throw new IntegrationError('UNSUPPORTED', 'この環境では暗号化保存を利用できないため保存しません');
+  const r = await jevCall(a.key, { model: JEV_MODEL, state: '件名: 明日までにアンケートに回答してください', questions: { kind: { type: 'choice', instructions: 'これは本人がやるべきことか', criteria: { task: 'やるべきこと', not: 'やらなくてよい' } } } });
+  const c = readChoice(r.answers?.kind, ['task', 'not']);
+  if (!c) throw new IntegrationError('UPSTREAM', 'jevの応答を読めませんでした');
+  writeFileSync(jevPath(), safeStorage.encryptString(JSON.stringify({ key: a.key })), { mode: 0o600 });
+  putSetting('ai_prefs', { ...aiPrefs(), jev: true }); triageSoon();
+  return { check: c.choice, confidence: c.confidence };
+}));
+handle('jevClearKey', null, () => { try { rmSync(jevPath(), { force: true }); } catch { /* gone */ } putSetting('ai_prefs', { ...aiPrefs(), jev: false }); return { ok: true as const, data: null }; });
 setTimeout(() => { void syncAll(); void syncSlackNow(); }, 8000).unref();
 setInterval(() => { void syncAll(); void syncSlackNow(); }, 15 * 60_000).unref();
 

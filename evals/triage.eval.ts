@@ -8,6 +8,9 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, type TriageVerdict, type TriageItem } from '../src/core/triage';
 import { codexRun } from '../src/main/integrations';
+import { jevTriageRequest, jevTriageVerdict, pool } from '../src/core/jev';
+import { jevEval } from './jev-client';
+const JEV_REPLAY = 'fixtures/triage/jev-replay.json';
 
 type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final' | 'hard' | 'final2' | 'final3'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
 const all: Case[] = readFileSync('fixtures/triage/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -70,10 +73,16 @@ describe('triage judges', () => {
     let rec: { raw: string; ids: string[] }[] | null = null;
     if (args.includes('ai')) { rec = await aiLive(); if (SEALED && existsSync(REPLAY)) { const old = JSON.parse(readFileSync(REPLAY, 'utf8')).batches as { raw: string; ids: string[] }[]; rec.push(...old.filter((b) => b.ids.every((id) => (all.find((c) => c.id === id)?.set ?? '').startsWith('final')))); } writeFileSync(REPLAY, JSON.stringify({ recordedAt: new Date().toISOString(), batches: rec }, null, 1) + '\n'); }
     else if (existsSync(REPLAY)) rec = JSON.parse(readFileSync(REPLAY, 'utf8')).batches;
+    // Jev: `-- jev` asks it now (needs TYPESAFE_API_KEY in your shell) and records its answers; otherwise the recorded ones.
+    let jrec: Record<string, unknown> | null = null;
+    if (args.includes('jev')) { jrec = existsSync(JEV_REPLAY) ? JSON.parse(readFileSync(JEV_REPLAY, 'utf8')).answers : {}; const got = await pool(cases, 6, async (c) => [c.id, await jevEval(jevTriageRequest(items([c])[0], [], open, NOW)).catch((e) => ({ error: String(e) }))] as const); for (const [id, a] of got) jrec![id] = a; writeFileSync(JEV_REPLAY, JSON.stringify({ at: new Date().toISOString(), answers: jrec }, null, 1) + '\n'); }
+    else if (existsSync(JEV_REPLAY)) jrec = JSON.parse(readFileSync(JEV_REPLAY, 'utf8')).answers;
+    if (jrec) judges.push(['Jev', cases.flatMap((c) => { const r = jrec![c.id] as { answers?: Record<string, never> } | undefined; const v = r ? jevTriageVerdict(c.id, r, open.map((o) => o.id)) : null; return v ? [v] : []; })]);
     if (rec) judges.push(['AI(Codex)', rec.flatMap((b) => parseAiTriage(b.raw, b.ids, open.map((o) => o.id)) ?? [])]);
     const ms: M[] = []; const bad: string[] = [];
     for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train', 'hard'] : ['dev', 'holdout', 'fresh', 'train', 'hard', 'final', 'final2', 'final3']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
     const ai = ms.filter((m) => m.judge.startsWith('AI'));
+
     // Only the sealed final set decides (the others were looked at while tuning).
     const fins = ai.filter((m) => m.set.startsWith('final'));
     const pass = fins.length > 0 && fins.every((fin) => fin.precision >= BAR.precision && fin.costly <= BAR.costly);

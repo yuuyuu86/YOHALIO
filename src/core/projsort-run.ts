@@ -2,10 +2,12 @@
 import type { Service } from './service';
 import { ruleSort, aiSortPrompt, parseAiSort, combine, autoTarget, proposals, sameProject, type SortItem, type SortVerdict } from './projsort';
 import { FROM, body, who, type Ask } from './triage-run';
+import { jevSortRequest, jevSortVerdict, pool, type JevAsk } from './jev';
 
 export interface SortRunResult { judged: number; moved: number; created: number }
 
-export async function runProjectSort(svc: Service, opts: { ai: Ask | null }): Promise<SortRunResult> {
+/** jev picks among existing projects and registered courses; Codex (ai) looks at what is left, for new project names. */
+export async function runProjectSort(svc: Service, opts: { ai: Ask | null; jev?: JevAsk | null }): Promise<SortRunResult> {
   const res: SortRunResult = { judged: 0, moved: 0, created: 0 };
   const queue = svc.projectQueue();
   if (!queue.length) return res;
@@ -19,12 +21,20 @@ export async function runProjectSort(svc: Service, opts: { ai: Ask | null }): Pr
     const ps = projects();
     const rules = new Map(ruleSort(items, ps, courses).map((v) => [v.id, v]));
     const left = items.filter((it) => { const r = rules.get(it.id); return !(r?.project || r?.newName); });
-    let ai: Map<string, SortVerdict> = new Map();
-    if (opts.ai && left.length) { try { ai = new Map((parseAiSort(await opts.ai(aiSortPrompt(left, ps, courses, examples)), left.map((x) => x.id), ps, courses) ?? []).map((v) => [v.id, v])); } catch { /* rules only this time */ } }
+    const ai: Map<string, SortVerdict> = new Map();
+    if (opts.jev && left.length) {
+      const ask = opts.jev;
+      const got = await pool(left, 4, async (it) => { try { const { req, options } = jevSortRequest(it, ps, courses); return jevSortVerdict(it.id, await ask(req), options); } catch { return null; } });
+      for (const v of got) if (v) ai.set(v.id, v);
+    }
+    // Codex: what Jev could not place (and the names of things with no project yet, which Jev cannot write).
+    const rest = left.filter((it) => { const v = ai.get(it.id); return !v || !(autoTarget(v)); });
+    if (opts.ai && rest.length) { try { for (const v of parseAiSort(await opts.ai(aiSortPrompt(rest, ps, courses, examples)), rest.map((x) => x.id), ps, courses) ?? []) { const j = ai.get(v.id); if (!j || v.newName || autoTarget(v)) ai.set(v.id, v); } } catch { /* rules only this time */ } }
     for (const it of items) {
       const v = combine(rules.get(it.id), ai.get(it.id));
       // Without the AI, a task the rules could not place waits for the AI instead of being marked as sorted.
-      if (!v || (!opts.ai && !v.project && !v.newName)) { if (opts.ai) { svc.markProjectSorted(it.id, null, 0, ''); res.judged++; } continue; }
+      const anyAi = !!(opts.ai || opts.jev);
+      if (!v || (!anyAi && !v.project && !v.newName)) { if (anyAi) { svc.markProjectSorted(it.id, null, 0, ''); res.judged++; } continue; }
       res.judged++;
       const t = autoTarget(v);
       if (t && 'project' in t) { if (svc.autoProject(it.id, t.project, v.by, v.reason)) res.moved++; continue; }

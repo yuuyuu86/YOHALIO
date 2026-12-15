@@ -1742,18 +1742,37 @@ type NotchEdge = 'right' | 'left' | 'top' | 'bottom';
 
 function AiSetting({ onChange }: { onChange: () => void }) {
   const [st, setSt] = useState<R<'aiStatus'> | null>(null);
+  const [key, setKey] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const load = useCallback(async () => setSt(await api().aiStatus()), []);
   useEffect(() => { void load(); }, [load]);
   return (<>
-    <div className="group-label">AI(Codex)</div>
+    <div className="group-label">AI(Codex・Jev)</div>
     <div className="card pad">
       {!st ? <div className="meta">確認中…</div> : <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div className="grow" style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>このMacのCodexを使う</div>
             <div className="meta">{st.codex.detail}。下調べ・Slackの依頼の判定・AIへの下書き依頼にCodexを使います。ChatGPTプランの利用枠を使い、追加料金はかかりません。</div></div>
-          <label className="switch"><input type="checkbox" role="switch" aria-label="Codexを使う" disabled={!st.codex.loggedIn} checked={st.prefs.codex} onChange={async (e) => { await api().setAiPrefs({ codex: e.target.checked }); await load(); onChange(); }} /><span /></label>
+          <label className="switch"><input type="checkbox" role="switch" aria-label="Codexを使う" disabled={!st.codex.loggedIn} checked={st.prefs.codex} onChange={async (e) => { await api().setAiPrefs({ ...st.prefs, codex: e.target.checked }); await load(); onChange(); }} /><span /></label>
         </div>
         <div className="meta" style={{ marginTop: 10 }}>送る内容: タスク名・状態・期限・今日の予定と質問文だけ。メール本文やキーは送りません。Codexはファイルを書き換えられない設定で動かします。</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+          <div className="grow" style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>Jev(TypeSafe AI)で仕分ける</div>
+            <div className="meta">受信箱の仕分けとプロジェクト分けを、選ぶことに特化したJevで判定します(1件0.5秒ほど)。文章が要る判定(下調べ・新しいプロジェクトの名前)はCodexのままです。Jevが答えられないときはCodexに回します。{st.jev.last && !st.jev.last.ok ? ` ・ 前回: ${st.jev.last.message}` : ''}</div></div>
+          <label className="switch"><input type="checkbox" role="switch" aria-label="Jevを使う" disabled={!st.jev.configured} checked={st.prefs.jev && st.jev.configured} onChange={async (e) => { await api().setAiPrefs({ ...st.prefs, jev: e.target.checked }); await load(); onChange(); }} /><span /></label>
+        </div>
+        {!st.jev.configured ? (<form className="form" style={{ marginTop: 10 }} onSubmit={async (e) => {
+            e.preventDefault(); if (!key.trim()) return; setBusy(true); setMsg('');
+            const r = await api().jevSetKey({ key: key.trim() }); setKey(''); setBusy(false);
+            if (!r.ok) { setMsg(r.error.message); return; }
+            setMsg('接続しました。受信箱の仕分けとプロジェクト分けにJevを使います'); await load(); onChange();
+          }}>
+            <div className="meta">console.typesafe.ai で作った API キーを貼ってください。作り物の短い文で動くか確かめてから、暗号化してこのMacに保存します。キーは画面にもログにも出しません。</div>
+            <label className="field">APIキー<input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} /></label>
+            <div><button className="btn primary" type="submit" disabled={busy || !key.trim() || !st.jev.encryptionAvailable}>{busy ? '確認中…' : '接続'}</button></div>
+          </form>) : (
+          <div style={{ marginTop: 8 }}><button className="btn ghost sm" onClick={async () => { await api().jevClearKey(); setMsg('キーを削除しました'); await load(); onChange(); }}>キーを削除</button></div>)}
+        {msg && <div className="meta" role="status" style={{ marginTop: 8 }}>{msg}</div>}
+        <div className="meta" style={{ marginTop: 10 }}>Jevに送る内容: 判定するメッセージの出どころ・送り主・件名・本文(1,500字まで)と、既存のタスク名・プロジェクト名。送り先はアメリカのTypeSafe AIで、入力は学習に使わないとされています。</div>
       </>}
     </div>
   </>);
