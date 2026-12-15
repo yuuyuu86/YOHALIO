@@ -28,7 +28,7 @@ function findDate(t: string, now: Date, dueIdx = -1): { d: Date; idx: number } |
   };
   const hits: { d: Date; idx: number }[] = [];
   let m: RegExpExecArray | null;
-  const re1 = /(?:(\d{4})[年/\-.])?(\d{1,2})月(\d{1,2})日/g;
+  const re1 = /(?:(\d{4})\s*[年/\-.]\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日/g; // also Google Calendar's 「2026年 12月 16日」
   while ((m = re1.exec(t))) { const d = md(+m[2], +m[3], m[1] ? +m[1] : undefined); if (d) hits.push({ d, idx: m.index }); }
   const re2 = /(?<![\d:A-Za-z\u30A0-\u30FF.])(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})(?![\d/])/g; // not "v2/3" or "バージョン2/3"
   while ((m = re2.exec(t))) { const d = md(+m[2], +m[3], m[1] ? +m[1] : undefined); if (d) hits.push({ d, idx: m.index }); }

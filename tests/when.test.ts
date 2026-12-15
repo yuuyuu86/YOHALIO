@@ -45,3 +45,13 @@ describe('parseWhen fixes', () => {
     expect(parseWhen('明日 午後6時集合', now)).toEqual({ kind: 'at', startAt: at(12, 8, 18), endAt: null });
   });
 });
+
+describe('Google Calendar invite subjects', () => {
+  it('reads the date even with spaces (「2026年 12月 16日 (水) 午後7:50」)', () => {
+    const now = new Date(2026, 11, 15, 9).getTime();
+    const w = parseWhen('招待: 事前チェック（4-6 425A） - 2026年 12月 16日 (水) 午後7:50～午後7:55 (JST)', now);
+    expect(w).toEqual({ kind: 'at', startAt: new Date(2026, 11, 16, 19, 50).getTime(), endAt: new Date(2026, 11, 16, 19, 55).getTime() });
+    const w2 = parseWhen('招待: 最終チェック - 2026年 12月 19日 (土) 午前11:20～午前11:30 (JST)', now);
+    expect(w2 && w2.kind === 'at' && new Date(w2.startAt).getDate()).toBe(19);
+  });
+});
