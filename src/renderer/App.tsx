@@ -929,9 +929,9 @@ function TasksScreen({ tasks, projects, a, act }: { tasks: TaskRow[]; projects: 
     </div>}
     {!open.length && !done.length ? <div className="empty">{q || proj ? '条件に合うタスクはありません。' : 'タスクはありません。Inboxで「タスクに追加」するか、Todayから追加できます。'}</div> : (<>
       {board ? <div className="tboard">{sections.map((sec) => (
-        <section key={sec.key} className={`tcol tcol-${sec.key}`} aria-label={sec.label} {...drop(sec.key)}>
+        <section key={sec.key} className={`bcol bcol-${sec.key}`} aria-label={sec.label} {...drop(sec.key)}>
           <h2 className="tsec-h" title={sec.hint || undefined}>{sec.label}<span className="n">{sec.items.length}</span></h2>
-          <div className="tcol-body">{sec.items.length ? sec.items.slice(0, 200).map(card) : <div className="tsec-empty">{sec.key === 'today' ? 'ここにドラッグすると今日やるに入ります' : 'なし'}</div>}</div>
+          <div className="bcol-body">{sec.items.length ? sec.items.slice(0, 200).map(card) : <div className="tsec-empty">{sec.key === 'today' ? 'ここにドラッグすると今日やるに入ります' : 'なし'}</div>}</div>
         </section>))}</div> : sections.map((sec) => (sec.items.length || sec.key === 'today') ? (
         <section key={sec.key} className={`tsec tsec-${sec.key}`} aria-label={sec.label} {...drop(sec.key)}>
           <h2 className="tsec-h"><button className="as-btn sec-toggle" aria-expanded={!shut.has(sec.key)} title={sec.hint || undefined} onClick={() => flip(sec.key)}><Icon name={shut.has(sec.key) ? 'chevronRight' : 'chevronDown'} size={14} />{sec.label}<span className="n">{sec.items.length}</span></button></h2>
