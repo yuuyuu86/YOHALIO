@@ -40,6 +40,8 @@ function gasMessage(code?: string, msg?: string): string {
 }
 /** GasAPI accepts pageSize 1–100 (docs/API.md). */
 export const GAS_MAX_PAGE = 100;
+/** How far ahead Google Calendar is read. */
+export const CAL_AHEAD_DAYS = 120;
 /** Reads every page; refuses to return a partial list (the caller must not treat a partial read as complete). */
 async function listAll<T>(cred: GasCred, action: string, params: Record<string, unknown>, maxPages = 10): Promise<T[]> {
   const out: T[] = []; let pageToken: string | undefined;
@@ -67,8 +69,8 @@ export async function gasDiagnose(cred: GasCred): Promise<{ apiVersion?: string;
 type GEvent = { id: string; extendedProperties?: { private?: Record<string, string> }; attendees?: unknown[]; status?: string; summary?: string; recurringEventId?: string; originalStartTime?: { dateTime?: string; date?: string }; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; transparency?: string };
 export async function syncCalendar(db: DatabaseSync, cred: GasCred): Promise<ServiceResult> {
   const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - ((from.getDay() + 6) % 7) - 7); // last Monday: the day view can look back
-  const to = new Date(from); to.setDate(to.getDate() + 28); // ...and forward through next week
-  const items = await listAll<GEvent>(cred, 'calendar.events.list', { timeMin: rfc3339(from), timeMax: rfc3339(to), singleEvents: true, orderBy: 'startTime', pageSize: GAS_MAX_PAGE });
+  const to = new Date(); to.setHours(0, 0, 0, 0); to.setDate(to.getDate() + CAL_AHEAD_DAYS); // ...and about four months ahead (invites for later days match their events)
+  const items = await listAll<GEvent>(cred, 'calendar.events.list', { timeMin: rfc3339(from), timeMax: rfc3339(to), singleEvents: true, orderBy: 'startTime', pageSize: GAS_MAX_PAGE }, 30);
   const mirror = new CalendarMirror(db, 'ws_default', 'int_gcal_gas');
   const events: ExtEvent[] = []; const keep = new Set<string>();
   for (const e of items) {

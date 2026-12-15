@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, powerSaveBlocker, powerMonitor, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
 import { splitOnCalendar } from '../core/calmatch';
-import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
+import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, CAL_AHEAD_DAYS, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
 import { runPrep } from './prep-runner';
 import { aiJudgePrompt, parseAiJudge, ruleJudge, slackChannels, slackPrivateAllowed, slackTest, slackThread, syncSlack, type Judge, type SlackCred, type SlackPrefs } from './slack';
 import { CalendarMirror } from '../core/calendar';
@@ -384,7 +384,7 @@ function computePlan(): PlanView {
   // Tasks with a set time stay at that time; the rest fill the free time around them.
   const durOf = (t: { scheduled_at: number | null; scheduled_end: number | null; estimated_minutes: number | null }) => Math.max(15, Math.round(((t.scheduled_end ?? 0) - (t.scheduled_at ?? 0)) / 60000) || t.estimated_minutes || 60);
   // A task that is already an event on the calendar (an invite mail, a meeting message) is not put on the calendar again.
-  const { onCalendar } = splitOnCalendar(all, week);
+  const { onCalendar } = splitOnCalendar(all, mirror ? mirror.timedBetween(day0.getTime() - 7 * 86_400_000, day0.getTime() + (CAL_AHEAD_DAYS + 1) * 86_400_000) : []);
   const timed = tasks.filter((t) => !onCalendar.has(t.id)).filter((t) => t.scheduled_at !== null && t.scheduled_at >= day0.getTime() && t.scheduled_at < day0.getTime() + 86_400_000)
     .map((t) => ({ t, start: toDayMin(t.scheduled_at!), end: Math.min(24 * 60, toDayMin(t.scheduled_at!) + durOf(t)) }));
   const timedIds = new Set(timed.map((x) => x.t.id));

@@ -150,5 +150,12 @@ describe('Google Calendar writes', () => {
     const db = openDb(); new Service(db);
     await syncCalendar(db, c());
     expect(new CalendarMirror(db, 'ws_default', 'int_gcal_gas').timedBetween(0, 8e15)).toHaveLength(0);
+  });  it('the calendar is read from last week to about four months ahead', async () => {
+    const db = openDb(); new Service(db); calls.length = 0;
+    await syncCalendar(db, c());
+    const p = calls.find((x) => x.action === 'calendar.events.list')!.params;
+    const days = (iso: string) => (Date.parse(iso) - Date.now()) / 86_400_000;
+    expect(days(p.timeMin)).toBeLessThan(-7);
+    expect(days(p.timeMax)).toBeGreaterThan(110);
   });
 });
