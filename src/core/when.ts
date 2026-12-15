@@ -91,7 +91,10 @@ function findTimes(t: string): { s: number; e: number | null; idx: number; end: 
 
 const DUE = /まで|迄|締め?切|〆切|期限|提出日|\bdue\b|deadline|\bby\b/i;
 /** Something that looks like a date is written. If it could not be read, the day is unknown: never fall back to today. */
-const LOOKS_DATED = /\d{4}\s*[年/\-.]|\d{1,2}\s*月\s*\d{1,2}|\d{1,2}\s*\/\s*\d{1,2}|[(（]\s*[日月火水木金土]\s*[)）]|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,/i;
+export const LOOKS_DATED = /\d{4}\s*[年/\-.]|\d{1,2}\s*月\s*\d{1,2}|\d{1,2}\s*\/\s*\d{1,2}|[(（]\s*[日月火水木金土]\s*[)）]|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,/i;
+
+/** Whether the text writes a date or a time at all (used to catch times an AI made up). */
+export function mentionsWhen(text: string): boolean { const t = z2h(text); return LOOKS_DATED.test(t) || !!findTimes(t) || /明後日|あさって|明日|あした|今日|本日|今週|来週|再来週|[日月火水木金土]曜|[〇一二三四五六七八九十]+\s*(?:月|日|時)|tomorrow|today|tonight/i.test(t); }
 
 export function parseWhen(text: string, now = new Date()): When | null {
   const t = z2h(text);

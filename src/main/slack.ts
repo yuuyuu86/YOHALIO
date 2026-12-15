@@ -6,6 +6,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Service } from '../core/service';
 import { extract } from '../core/extract';
+import { parseWhen, mentionsWhen } from '../core/when';
 import { IntegrationError, type ServiceResult } from './integrations';
 
 export const SLACK_READ_METHODS = new Set(['auth.test', 'conversations.list', 'users.conversations', 'conversations.history', 'conversations.replies', 'users.info']);
@@ -105,6 +106,20 @@ export const ruleJudge: Judge = async (items) => items.map((c) => {
   return { id: c.id, task: ex.label === 'candidate', title: titleOf(c.text) };
 });
 
+/**
+ * The AI's times are checked against what the message itself says (read relative to when it was sent):
+ * a time the text does not mention is dropped; where the text can be read, the text wins over the AI.
+ */
+export function checkTimes(v: Verdict, text: string, sentAt: number): { start: number | null; end: number | null; due: string | null } {
+  const w = parseWhen(text, new Date(sentAt));
+  const said = mentionsWhen(text);
+  let start = said ? v.start ?? null : null, end = start ? v.end ?? null : null, due = said ? v.due ?? null : null;
+  if (w?.kind === 'at') { start = w.startAt; end = w.endAt; due = null; }
+  else if (w?.kind === 'due') { due = w.date; start = null; end = null; }
+  else if (w?.kind === 'on') { start = null; end = null; due = due ?? null; }
+  return { start, end, due };
+}
+
 export function aiJudgePrompt(items: Candidate[], now: number): string {
   return [
     'あなたはタスク管理アプリYOHALIOの仕分け係です。Slackのメッセージ一覧から、「このユーザー本人がやるべき作業(タスク)」だけを選んでください。',
@@ -130,8 +145,9 @@ export function parseAiJudge(raw: string, items: Candidate[]): Verdict[] | null 
     id: x.id as string, task: x.task as boolean,
     title: typeof x.title === 'string' ? x.title.replace(/[\r\n]+/g, ' ').trim().slice(0, 80) : undefined,
     due: typeof x.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.due) ? x.due : null,
-    start: typeof x.start === 'string' && Number.isFinite(Date.parse(x.start)) ? Date.parse(x.start) : null,
-    end: typeof x.end === 'string' && typeof x.start === 'string' && Date.parse(x.end) > Date.parse(x.start) ? Date.parse(x.end) : null,
+    // A start must carry a time of day: a bare "2026-12-16" would be read as UTC midnight (09:00 here).
+    start: typeof x.start === 'string' && /T\d{2}:\d{2}|\d \d{2}:\d{2}/.test(x.start) && Number.isFinite(Date.parse(x.start)) ? Date.parse(x.start) : null,
+    end: typeof x.end === 'string' && typeof x.start === 'string' && /T\d{2}:\d{2}|\d \d{2}:\d{2}/.test(x.start) && Date.parse(x.end) > Date.parse(x.start) ? Date.parse(x.end) : null,
   }));
 }
 
@@ -194,7 +210,8 @@ export async function syncSlack(db: DatabaseSync, svc: Service, cred: SlackCred,
     for (const c of batch) {
       const v = byId.get(c.id);
       if (v?.task) {
-        const res = svc.ingest({ externalId: c.id, text: `${c.text}\n— ${c.who}`, recipient: 'self', sourceUrl: link(c.id), judged: { title: v.title || titleOf(c.text), dueDate: v.due ?? null, startAt: v.start ?? null, endAt: v.end ?? null, reason: c.direct ? 'Slackで自分宛てに頼まれている' : 'Slackの全員宛ての連絡で、自分の対応が必要' } }, 'int_slack');
+        const sentAt = Math.round(Number(c.id.split(':')[2]) * 1000) || now; const tm = checkTimes(v, c.text, sentAt);
+        const res = svc.ingest({ externalId: c.id, text: `${c.text}\n— ${c.who}`, recipient: 'self', sourceUrl: link(c.id), sentAt, judged: { title: v.title || titleOf(c.text), dueDate: tm.due, startAt: tm.start, endAt: tm.end, reason: c.direct ? 'Slackで自分宛てに頼まれている' : 'Slackの全員宛ての連絡で、自分の対応が必要' } }, 'int_slack');
         if (res.ok && !res.data.duplicate) n++;
       }
       if (v) db.prepare('INSERT OR IGNORE INTO slack_seen(id,at) VALUES(?,?)').run(c.id, now); // unjudged ones are retried next time

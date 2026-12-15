@@ -82,7 +82,7 @@ export class Service {
 
   /** Vertical slice step 1-3: synthetic request -> structured -> source-linked task candidate. Idempotent per externalId. */
   /** `judged`: an upstream judge (Slack: AI or rules) already decided this is a request for the user; use its title/due. */
-  ingest(input: { externalId: string; text: string; recipient: Recipient; sourceUrl?: string; judged?: { title: string; dueDate: string | null; reason: string; startAt?: number | null; endAt?: number | null } }, integrationId = 'int_mock'): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
+  ingest(input: { externalId: string; text: string; recipient: Recipient; sourceUrl?: string; /** when the message was sent: relative words (明日) count from here */ sentAt?: number; judged?: { title: string; dueDate: string | null; reason: string; startAt?: number | null; endAt?: number | null } }, integrationId = 'int_mock'): Result<{ duplicate: boolean; extraction: Extraction; taskId: string | null }> {
     if (!input.text.trim()) return err('VALIDATION', '本文が空です');
     const dup = this.db.prepare('SELECT id FROM source_items WHERE integration_id=? AND external_id=?').get(integrationId, input.externalId) as { id: string } | undefined;
     const base = extract(input.text, input.recipient);
@@ -102,7 +102,7 @@ export class Service {
         this.db.prepare("INSERT INTO tasks(id,workspace_id,title,status,commitment,execution_type,due_date,timezone,deadline_certainty,estimated_minutes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
           .run(taskId, WS, ex.title, 'detected', 'proposed', 'human', dueDate, dueDate ? 'Asia/Tokyo' : null, dueDate ? 'inferred' : 'unknown', 60, 'mock_extractor', t, t);
         this.db.prepare('INSERT INTO task_sources(task_id,source_id) VALUES(?,?)').run(taskId, sid);
-        this.applyWhen(taskId, input.judged?.startAt ? { kind: 'at', startAt: input.judged.startAt, endAt: input.judged.endAt ?? null } : parseWhen(input.text), !!input.judged?.dueDate);
+        this.applyWhen(taskId, input.judged?.startAt ? { kind: 'at', startAt: input.judged.startAt, endAt: input.judged.endAt ?? null } : parseWhen(input.text, new Date(input.sentAt ?? Date.now())), !!input.judged?.dueDate);
         this.db.prepare("INSERT INTO task_field_evidence(id,task_id,field_name,source_id,origin,certainty,value_json) VALUES(?,?,?,?,?,?,?)")
           .run(id('ev'), taskId, 'commitment', sid, 'inference', 'inferred', JSON.stringify(ex.commitment));
       }
