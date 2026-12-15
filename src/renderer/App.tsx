@@ -613,22 +613,44 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
     <div className="today-drop" {...dropToday}>
     <div className="section">今日の流れ<span className="aside">予定とタスクを時間順に</span></div>
     {flow.length === 0 ? <div className="empty">今日の予定もタスクもありません。</div> : (
-      <div className="flow">
-        {flow.map((x) => {
-          if (x.kind === 'event') { const past = x.e.end <= nowMin; return (
-            <div className={`row plain flow-event ${past ? 'past' : ''}`} key={x.key}>
-              <div className="tcol">{hm(x.e.start)}</div><img src={calendarIcon} alt="" width={16} height={16} />
-              <div className="grow"><div className="t">{x.e.title}</div></div><span className="meta">{hm(x.e.start)}–{hm(x.e.end)}</span>
-            </div>); }
-          const t = x.t; const kids = kidsOf(t.id); const tm = rowTime(t, kids); const first = focus && (focus.id === t.id || focus.parent_id === t.id); const nxt = first ? focus : next && (next.id === t.id || next.parent_id === t.id) ? next : undefined;
+      <div className="flow tl">
+        {(() => {
+          // Each item's span on the day (minutes). Tasks not on the calendar have none and go at the end.
+          const span = (x: typeof flow[number]) => x.kind === 'event' ? { s: x.e.start, e: x.e.end } : (() => { const p = [x.t, ...kidsOf(x.t.id)].map((k) => placedBy.get(k.id)).filter((k): k is NonNullable<typeof k> => !!k).sort((m, n) => m.start.localeCompare(n.start)); return p.length ? { s: toMin(p[0].start), e: toMin(p[p.length - 1].end) } : null; })();
+          const out: React.ReactNode[] = [];
+          let prevEnd: number | null = null; let nowShown = false;
+          const nowLine = () => <div className="tl-now" key="now"><span className="tl-now-time">{hm(nowMin)}</span><span className="tl-now-line" /></div>;
+          for (const x of flow) {
+            const sp = span(x);
+            if (sp && !nowShown && sp.s > nowMin) { if (prevEnd !== null && prevEnd <= nowMin || prevEnd === null) { out.push(nowLine()); nowShown = true; } }
+            if (sp && prevEnd !== null && sp.s - prevEnd >= 30) { const g = sp.s - prevEnd; out.push(<div className="tl-gap" key={`gap${x.key}`}><span className="tl-gap-txt">空き {g >= 60 ? `${Math.floor(g / 60)}時間${g % 60 ? `${g % 60}分` : ''}` : `${g}分`}</span></div>); }
+            if (sp && !nowShown && sp.s <= nowMin && sp.e > nowMin) { /* in progress now: the now line goes inside this block's time */ }
+            out.push(item(x, sp));
+            if (sp) prevEnd = Math.max(prevEnd ?? 0, sp.e);
+            if (sp && !nowShown && sp.s <= nowMin && sp.e > nowMin) { out.push(nowLine()); nowShown = true; }
+          }
+          if (!nowShown && prevEnd !== null && prevEnd <= nowMin) out.push(nowLine());
+          return out;
+          function item(x: typeof flow[number], sp: { s: number; e: number } | null) {
+            const past = !!sp && sp.e <= nowMin;
+            const timeCol = <div className="tl-time">{sp ? <><b>{hm(sp.s)}</b><span>{hm(sp.e)}</span></> : <span className="tl-none">時間未定</span>}</div>;
+            if (x.kind === 'event') return (
+              <div className={`tl-row tl-event ${past ? 'past' : ''}`} key={x.key}>
+                {timeCol}<div className="tl-rail"><span className="tl-dot ev" /></div>
+                <div className="tl-block ev"><img src={calendarIcon} alt="" width={16} height={16} /><div className="grow"><div className="t" title={x.e.title}>{shortTitle(x.e.title).text}</div><div className="s">予定 ・ {x.e.end - x.e.start}分</div></div></div>
+              </div>);
+            const t = x.t; const kids = kidsOf(t.id); const tm = rowTime(t, kids); const first = focus && (focus.id === t.id || focus.parent_id === t.id); const nxt = first ? focus : next && (next.id === t.id || next.parent_id === t.id) ? next : undefined;
           const ko = kids.filter((k) => k.status !== 'completed'); const n = kids.length; const unfolded = openKids.has(t.id); const d = dueBrief(t);
           const running = t.status === 'in_progress' || ko.some((k) => k.status === 'in_progress');
           return (<Fragment key={x.key}>
-          <div className={`row plain trow today-row ${first ? 'next' : ''} ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
-            <div className={`tcol ${tm.state}`} title={tm.state === 'out' ? '今日のカレンダーに入りきりませんでした' : '右のカレンダーに入っている時間'}>{tm.label}</div>
+          <div className={`tl-row tl-task ${past ? 'past' : ''} ${first ? 'next' : ''}`} key={x.key}>
+          {sp ? timeCol : <div className="tl-time"><span className={`tl-none ${tm.state}`} title={tm.state === 'out' ? '今日のカレンダーに入りきりませんでした' : ''}>{tm.state === 'out' ? '入らず' : '時間未定'}</span></div>}
+          <div className="tl-rail"><span className={`tl-dot ${t.status === 'in_progress' ? 'run' : ''}`} /></div>
+          <div className="tl-body">
+          <div className={`row plain trow today-row tl-block ${first ? 'next' : ''} ${completing.has(t.id) ? 'completing' : ''}`} {...dragProps(t)}>
             <button className="check" aria-label={`${t.title} を完了`} onClick={() => completeAnimated(t)}><Icon name="check" size={13} /></button>
             <div className="grow opener" role="button" tabIndex={0} title={first ? '上の「今やること」に出ています' : sourceLabel(t)} onClick={() => a.edit(t)} onKeyDown={(e) => { if (e.key === 'Enter') a.edit(t); }}>
-              <div className="t pri-line"><PriMark t={t} /><span className="oneline-plain">{t.title}</span>{running && <span className="run-dot" title="作業中" />}</div>
+              <div className="t pri-line"><KindTile t={t} /><PriMark t={t} /><span className="oneline-plain" title={t.title}>{shortTitle(t.title, providerOf(t) === 'classroom').text}</span>{shortTitle(t.title, providerOf(t) === 'classroom').tag && <span className="ttag">{shortTitle(t.title, providerOf(t) === 'classroom').tag}</span>}{running && <span className="run-dot" title="作業中" />}</div>
             </div>
             {n > 0 && <button className={`sub-toggle chip-btn ${unfolded ? 'open' : ''}`} aria-expanded={unfolded} aria-label={`サブタスク ${n}件(完了 ${n - ko.length})`} onClick={() => toggleKids(t.id)}>{n - ko.length}/{n}<Icon name={unfolded ? 'chevronDown' : 'chevronRight'} size={12} /></button>}
             {d && <span className={`due ${d.tone}`} title={`期限 ${deadline(t)}`}>{d.text}</span>}
@@ -638,7 +660,10 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
             </span>
           </div>
           {n > 0 && unfolded && <SubList parent={t} kids={ko} a={a} completing={completing} complete={completeAnimated} />}
-          </Fragment>); })}
+          </div></div>
+          </Fragment>);
+          }
+        })()}
       </div>)}
     </div>
 

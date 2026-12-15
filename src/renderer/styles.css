@@ -712,3 +712,36 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .tcol-due { flex: none; width: 112px; display: inline-flex; justify-content: flex-end; }
 .trow .due.when { color: var(--secondary); font-variant-numeric: tabular-nums; }
 .tboard { grid-template-columns: repeat(5, minmax(220px, 1fr)); overflow-x: auto; }
+/* Today: 今日の流れ as a timeline — times on the left, a rail with dots, blocks for events and tasks, gaps and a now line */
+.tl { display: flex; flex-direction: column; margin-top: 6px; }
+.tl-row { display: grid; grid-template-columns: 56px 22px minmax(0, 1fr); align-items: stretch; min-height: 60px; }
+.tl-time { display: flex; flex-direction: column; align-items: flex-end; padding: 12px 6px 0 0; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.tl-time b { font-size: 14px; font-weight: 600; color: var(--text); }
+.tl-time span { font-size: 12px; color: var(--muted); }
+.tl-time .tl-none { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.tl-time .tl-none.out { color: var(--danger); font-weight: 600; }
+.tl-rail { position: relative; display: flex; justify-content: center; }
+.tl-rail::before { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--border); }
+.tl-row:first-child .tl-rail::before { top: 18px; }
+.tl-row:last-child .tl-rail::before { bottom: calc(100% - 18px); }
+.tl-dot { position: relative; margin-top: 15px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--secondary); box-sizing: border-box; }
+.tl-dot.ev { border-color: #4285F4; }
+.tl-dot.run { background: var(--text); border-color: var(--text); }
+.tl-block { margin: 5px 0 5px 8px; border-radius: 10px; }
+.tl-block.ev { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: color-mix(in srgb, #4285F4 10%, var(--bg)); border-left: 3px solid #4285F4; }
+.tl-block.ev .t { font-size: 14px; font-weight: 600; }
+.tl-block.ev .s { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.tl-body { min-width: 0; }
+.tl-body .tl-block.trow { border: 1px solid var(--border); background: var(--bg); padding: 8px 12px !important; min-height: 50px; border-bottom: 1px solid var(--border) !important; }
+.tl-body .tl-block.trow.next { background: var(--surface); border-color: var(--text); }
+.tl-body .subtasks { margin-left: 8px !important; }
+.tl-row.past { opacity: .5; }
+.tl-gap { display: grid; grid-template-columns: 56px 22px minmax(0, 1fr); min-height: 30px; }
+.tl-gap::before { content: ''; }
+.tl-gap .tl-gap-txt { grid-column: 3; align-self: center; margin-left: 8px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 4px; }
+.tl-gap { position: relative; }
+.tl-gap::after { content: ''; position: absolute; left: 66px; top: 0; bottom: 0; width: 2px; background: var(--border); }
+.tl-now { display: grid; grid-template-columns: 56px 22px minmax(0, 1fr); align-items: center; height: 18px; position: relative; z-index: 1; }
+.tl-now-time { justify-self: end; margin-right: 2px; padding: 1px 6px; border-radius: 6px; background: var(--danger, #C53A2F); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tl-now-line { grid-column: 2 / 4; height: 2px; background: var(--danger, #C53A2F); position: relative; }
+.tl-now-line::before { content: ''; position: absolute; left: 6px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger, #C53A2F); }
