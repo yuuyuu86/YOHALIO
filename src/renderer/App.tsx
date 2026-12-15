@@ -1052,26 +1052,19 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
   const LABEL: Record<string, string> = { candidate: 'タスク候補にしました', review: '要確認として残しました(宛先・担当が不明)', ignore: '依頼ではないため無視しました', review_update: '既存の予定・タスクの更新の可能性があります' };
   return (<>
     <div className="head">
-      <div><h1 className="title">{JA['Inbox']}</h1><div className="subtitle">{candidates.length ? `確認待ち ${candidates.length}件` : '確認待ちはありません'}。タスクに追加しても、「今日」に入れるまで予定には入りません。</div></div>
+      <div><h1 className="title">{JA['Inbox']}</h1><div className="subtitle" title="タスクに追加しても、「今日」に入れるまで予定には入りません">{candidates.length ? `確認待ち ${candidates.length}件` : '確認待ちはありません'}</div></div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         {ts && <label className="auto-toggle" title={ts.ai ? 'はっきりしたタスクはAIが自動で追加し、同じ用件はまとめます。見送りは自動ではせず、提案として出します。あとから元に戻せます' : '設定 › AI で Codex をオンにすると使えます'}>
           <span>自動で仕分け</span>
           <span className="switch"><input type="checkbox" role="switch" aria-label="自動で仕分け" disabled={!ts.ai} checked={ts.prefs.auto && ts.ai} onChange={async (e) => { await api().setTriagePrefs({ auto: e.target.checked }); loadTs(); }} /><span /></span>
         </label>}
-        {candidates.length > 0 && <button className="btn" onClick={() => setTriage(true)}><Icon name="inbox" size={14} />1件ずつ仕分ける</button>}
+        {ts?.ai && ts.agreement.n > 0 && <span className={`chip ${ts.agreement.missed ? 'warn' : ''}`} data-testid="agreement" title={`AIとの一致: 直近${ts.agreement.n}件中${ts.agreement.agree}件${ts.agreement.declineSure.n ? `\n見送り提案: ${ts.agreement.declineSure.n}件中${ts.agreement.declineSure.agree}件が正解` : ''}${ts.agreement.missed ? `\nAIが「不要」としたタスク: ${ts.agreement.missed}件` : ''}\n(自分で追加・見送りを押すたびに記録)`}>AI一致 {Math.round(ts.agreement.agree / ts.agreement.n * 100)}%</span>}
+        {candidates.length > 0 && <button className="btn" title="キーボードでも仕分けられます: A 追加・D 見送る・↑↓ 移動" onClick={() => setTriage(true)}><Icon name="inbox" size={14} />1件ずつ仕分ける</button>}
       </div>
     </div>
-    {ts?.ai && <p className="meta agree-line" data-testid="agreement" title="受信箱で自分が追加・見送りを押すたびに、AIの判定と合っていたかを記録しています(直近50件。AIが迷ったもの・まとめて仕分けたものは数えません)。">
-      {ts.agreement.n === 0 ? 'AIとの一致: まだ記録がありません。追加・見送りを押すたびに記録します' : <>
-        AIとの一致: 直近{ts.agreement.n}件中 <b>{ts.agreement.agree}件</b>({Math.round(ts.agreement.agree / ts.agreement.n * 100)}%)
-        {ts.agreement.missed > 0 && <span className="chip warn" style={{ marginLeft: 8 }}>AIが「不要」としたタスク {ts.agreement.missed}件</span>}
-        {ts.agreement.declineSure.n > 0 && <> · 見送り提案 {ts.agreement.declineSure.n}件中 {ts.agreement.declineSure.agree}件が正解</>}
-      </>}
-    </p>}
     {ts?.suggestions.map((g) => (
       <div className="banner triage-learn" key={g.key} role="status">
-        <div><div className="b-title">{g.label} は{g.count}回続けて{g.action === 'decline' ? '見送りました' : 'タスクに追加しました'}</div>
-          <div className="b-text">今後は届いたら自動で{g.action === 'decline' ? '見送り' : '追加し'}ますか?「自動で仕分けた」からいつでも元に戻せます。</div></div>
+        <div className="b-title" title="「自動で仕分けた」からいつでも元に戻せます">{g.label} は{g.count}回続けて{g.action === 'decline' ? '見送り' : '追加'}。次からも自動で?</div>
         <div className="b-act" style={{ display: 'flex', gap: 8 }}>
           <button className="btn" onClick={() => void tact(api().setTriageRule({ key: g.key, label: g.label, action: 'ask' }))}>今はしない</button>
           <button className="btn primary" onClick={() => void tact(api().setTriageRule({ key: g.key, label: g.label, action: g.action }), g.action === 'decline' ? '次からは自動で見送ります' : '次からは自動で追加します')}>{g.action === 'decline' ? 'いつも見送る' : 'いつも追加する'}</button>
@@ -1080,8 +1073,7 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
     {ts && ts.suggested.length > 0 && (
       <div className="banner triage-suggest" role="status">
         <Icon name="sparkle" size={18} />
-        <div><div className="b-title">AIの提案: {[counts.add && `追加 ${counts.add}件`, counts.drop && `見送り ${counts.drop}件`, counts.merge && `まとめる ${counts.merge}件`].filter(Boolean).join('・')}</div>
-          <div className="b-text">はっきりしたものだけです。各行の提案を見て、まとめて反映できます。</div></div>
+        <div className="b-title" title="はっきりしたものだけです。各行の提案を見てから反映できます">AIの提案: {[counts.add && `追加 ${counts.add}`, counts.drop && `見送り ${counts.drop}`, counts.merge && `まとめる ${counts.merge}`].filter(Boolean).join('・')}</div>
         <button className="btn primary b-act" onClick={() => void tact(api().triageApply({ taskIds: ts.suggested.map((t) => t.id) }), `${ts.suggested.length}件を提案どおりに仕分けました`)}>提案どおりに仕分ける</button>
       </div>)}
     {triage && <SwipeTriage candidates={candidates} act={act} onClose={() => setTriage(false)} />}
@@ -1099,24 +1091,23 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
           <span className="pick"><input type="checkbox" className="rowcheck" aria-label={`${t.title} を選択`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /><ProviderTile p={providerOf(t)} /></span>
           <div className="grow">
             <div className="t">{t.title}{sugg.has(t.id) ? <span className={`chip ai-sugg ${t.triage_kind === 'not' && !t.triage_dup ? '' : 'info'}`} title={t.triage_reason ?? ''}>AI: {suggestLabel(t)}</span>
-              : t.triage_kind === 'unsure' || (t.triage_at && !sugg.has(t.id) && t.triage_by !== 'user') ? <span className="chip ai-sugg" title={t.triage_reason ?? ''}>AI: 迷う{t.triage_reason ? `・${t.triage_reason}` : ''}</span> : null}</div>
-            {t.source_text && <button className={`src-snippet ${expanded === t.id ? 'open' : ''}`} aria-expanded={expanded === t.id} title={expanded === t.id ? '閉じる' : '原文を全部見る'} onClick={() => setExpanded(expanded === t.id ? null : t.id)}>{expanded === t.id ? t.source_text : t.source_text.replace(/\s+/g, ' ').slice(0, 140)}</button>}
-            <div className="s">{PROVIDERS[providerOf(t)].name}{whenLabel(t) ? `・${whenLabel(t)}` : ''}{dueBrief(t) ? <>・<span title={`期限 ${deadline(t)}`}>{dueBrief(t)!.text}</span></> : '・期限なし'}{t.source_url && <> ・ <button className="link" onClick={() => void act(api().openSource({ taskId: t.id }))}>{PROVIDERS[providerOf(t)].name}で開く</button></>}</div>
+              : t.triage_kind === 'unsure' || (t.triage_at && !sugg.has(t.id) && t.triage_by !== 'user') ? <span className="chip ai-sugg" title={t.triage_reason ?? ''}>AI: 迷う</span> : null}</div>
+            {t.source_text && t.source_text.replace(/\s+/g, '').replace(/[。.!！]$/, '') !== t.title.replace(/\s+/g, '') && <button className={`src-snippet ${expanded === t.id ? 'open' : ''}`} aria-expanded={expanded === t.id} title={expanded === t.id ? '閉じる' : '原文を全部見る'} onClick={() => setExpanded(expanded === t.id ? null : t.id)}>{expanded === t.id ? t.source_text : t.source_text.replace(/\s+/g, ' ').slice(0, 140)}</button>}
+            <div className="s">{PROVIDERS[providerOf(t)].name}{whenLabel(t) ? `・${whenLabel(t)}` : ''}{dueBrief(t) ? <>・<span title={`期限 ${deadline(t)}`}>{dueBrief(t)!.text}</span></> : null}{t.source_url && <> ・ <button className="link" onClick={() => void act(api().openSource({ taskId: t.id }))}>{PROVIDERS[providerOf(t)].name}で開く</button></>}</div>
           </div>
           <div className="row-acts">
             <button className="btn sm" title="見送る" onClick={() => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true)}><Icon name="close" size={13} />見送る</button>
             <button className="btn primary sm" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは Today で選べます')}><Icon name="check" size={13} />タスクに追加</button>
           </div>
         </div>))}</div></>)}
-    {candidates.length > 0 && <p className="meta kb-hint">キーボード: <kbd>A</kbd> 追加・<kbd>D</kbd> 見送る・<kbd>↑</kbd><kbd>↓</kbd> 移動</p>}
     {ts && ts.auto.length > 0 && <>
       <button className="tsec-h as-btn hist-toggle" aria-expanded={autoOpen} onClick={() => setAutoOpen(!autoOpen)}><Icon name={autoOpen ? 'chevronDown' : 'chevronRight'} size={14} />自動で仕分けた<span className="n">{ts.auto.length}</span>{unconfirmed.length > 0 && <span className="chip info" style={{ marginLeft: 8 }}>未確認の追加 {unconfirmed.length}</span>}</button>
       {autoOpen && <div className="list auto-list" style={{ marginTop: 8 }}>
         {ts.auto.map((t) => (
           <div className="row" key={t.id}>
             <ProviderTile p={providerOf(t)} />
-            <div className="grow"><div className="t">{t.title}</div>
-              <div className="s">{t.triage_by === 'sender' ? '送り主の決まり' : 'AI'}・{t.triage_reason ?? ''}{t.triage_at ? `・${when(t.triage_at)}` : ''}</div></div>
+            <div className="grow" title={t.triage_reason ?? ''}><div className="t">{t.title}</div>
+              <div className="s">{t.triage_by === 'sender' ? '送り主の決まり' : 'AI'}{t.triage_at ? `・${when(t.triage_at)}` : ''}</div></div>
             <span className={`chip ${t.triage_auto === 'accepted' ? 'ok' : ''}`}>{t.triage_auto === 'accepted' ? '追加した' : t.triage_auto === 'merged' ? 'まとめた' : '見送った'}</span>
             <button className="btn sm" onClick={() => void tact(api().triageUndo({ taskId: t.id }), '受信箱に戻しました')}>元に戻す</button>
             {t.triage_auto === 'accepted' && <button className="btn sm ghost" title="確認済みにすると、AIに作業を任せられるようになります" onClick={() => void tact(api().triageConfirm({ taskIds: [t.id] }))}>確認した</button>}
@@ -1124,7 +1115,7 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
         {unconfirmed.length > 1 && <div className="row"><div className="grow" /><button className="btn sm" onClick={() => void tact(api().triageConfirm({ taskIds: unconfirmed.map((t) => t.id) }), `${unconfirmed.length}件を確認済みにしました`)}>追加したものをすべて確認済みにする</button></div>}
       </div>}
     </>}
-    {ts && ts.rules.length > 0 && <div className="meta triage-rules">決まり: {ts.rules.map((r) => <span key={r.key} className="chip">{r.label} → {r.action === 'decline' ? 'いつも見送る' : 'いつも追加'}<button className="link" aria-label={`${r.label} の決まりを解除`} onClick={() => void tact(api().setTriageRule({ key: r.key, label: r.label, action: null }), '決まりを解除しました')}>×</button></span>)}</div>}
+    {ts && ts.rules.length > 0 && (autoOpen || ts.auto.length === 0) && <div className="meta triage-rules">決まり: {ts.rules.map((r) => <span key={r.key} className="chip">{r.label} → {r.action === 'decline' ? 'いつも見送る' : 'いつも追加'}<button className="link" aria-label={`${r.label} の決まりを解除`} onClick={() => void tact(api().setTriageRule({ key: r.key, label: r.label, action: null }), '決まりを解除しました')}>×</button></span>)}</div>}
     {done.length > 0 && <button className="tsec-h as-btn hist-toggle" aria-expanded={hist} onClick={() => setHist(!hist)}><Icon name={hist ? 'chevronDown' : 'chevronRight'} size={14} />処理済み<span className="n">{done.length}</span></button>}
     {hist && (
       <div className="list" style={{ marginTop: 8 }}>{done.map((i) => (

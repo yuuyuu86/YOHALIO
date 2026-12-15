@@ -63,7 +63,7 @@ try {
   // inbox triage: the auto switch needs AI (off here); the keyboard handles one request
   check('auto-triage switch is shown and off without AI', await ev(`(()=>{const i=document.querySelector('.auto-toggle input');return !!i && i.disabled && !i.checked})()`));
   await type('input[aria-label="依頼の本文"]', '資料を作ってください。'); await submit('input[aria-label="依頼の本文"]'); await sleep(700);
-  check('keyboard hint shown with a candidate', (await text()).includes('A 追加') || await ev(`!!document.querySelector('.kb-hint')`));
+  check('keyboard hint on the triage button', await ev(`(document.querySelector('button[title*="A 追加"]')||{}).title?.length > 0`));
   await ev(`(()=>{const r=document.querySelector('.inbox-list .row');r.focus();r.dispatchEvent(new KeyboardEvent('keydown',{key:'d',bubbles:true}));})()`); await sleep(800);
   check('D declines the focused request', (await text()).includes('確認待ちの依頼はありません'));
   // swipe triage (Slack catch-up style)
