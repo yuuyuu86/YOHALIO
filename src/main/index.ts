@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, powerSaveBlocker, powerMonitor, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
 import { splitOnCalendar, nearOthers } from '../core/calmatch';
-import { backfillJudgments } from '../core/backfill';
+import { backfillJudgments, practiceItem, practiceAnswer } from '../core/backfill';
 import { mergeSetting } from '../core/settings';
 import { STACKABLE, STACK_MIN, trainStack, applyStack, stackStatus, type StackModel } from '../core/stack';
 import { DECISIONS, DECISION_LABEL, type Decision } from '../core/judgments';
@@ -365,9 +365,9 @@ async function learnFromPast() {
   try {
     if (jev) {
       // When the way of asking changes, everything is judged once again: v2 shows the user's other decisions as examples; v3 settles calendar invites by rule and asks whether a mail needs a reply; v4 asks whether a message is part of an existing task (a subtask).
-      const redo = getSetting<number>('backfill_version', 0) < 4;
+      const redo = getSetting<number>('backfill_version', 0) < 5;
       const r = await backfillJudgments(svc, jev, 300, redo);
-      if (redo) putSetting('backfill_version', 4);
+      if (redo) putSetting('backfill_version', 5);
       if (r.judged) putSetting('backfill_last', { ...r, at: Date.now() });
     }
     retrainStacks();
@@ -376,7 +376,7 @@ async function learnFromPast() {
 setTimeout(() => void learnFromPast(), 45_000);
 setInterval(() => void learnFromPast(), 6 * 3_600_000);
 // If the key could not be read yet (a macOS prompt still open), try again every 5 minutes until the past decisions are judged with the current way of asking.
-setInterval(() => { if (getSetting<number>('backfill_version', 0) < 4 && aiPrefs().jev) void learnFromPast(); }, 5 * 60_000);
+setInterval(() => { if (getSetting<number>('backfill_version', 0) < 5 && aiPrefs().jev) void learnFromPast(); }, 5 * 60_000);
 handle('learnFromPast', null, async () => { await learnFromPast(); return { ok: true as const, data: getSetting('backfill_last', null) }; });
 /** The models in use (those that beat Jev on the user's own corrections), as one function. Null when none is. */
 function stacker(): Stacker | null {
@@ -386,6 +386,18 @@ function stacker(): Stacker | null {
 handle('judgmentStats', null, () => {
   const ms = stackModels();
   return { stats: svc.judgments.stats(), stack: DECISIONS.map((d) => ({ decision: d, label: DECISION_LABEL[d], n: svc.judgments.labeled(d).length, status: stackStatus(d, svc.judgments.labeled(d).length, ms[d]) })) };
+});
+let practiced = 0;
+handle('practiceNext', null, async () => {
+  const jev = jevAsk();
+  if (!jev) return { ok: false as const, error: { code: 'NO_JEV', message: '練習には Jev が必要です(設定 › AI でキーを入れてください)', retryable: false } };
+  try { const item = await practiceItem(svc, jev); return { ok: true as const, data: { item, left: svc.practiceLeft(), answered: practiced } }; }
+  catch (e) { return { ok: false as const, error: { code: 'JEV', message: errMsg(e), retryable: true } }; }
+});
+handle('practiceAnswer', z.object({ key: z.string().min(1).max(200), answer: z.enum(['task', 'not', 'skip']) }), (a) => {
+  practiceAnswer(svc, a.key, a.answer); if (a.answer !== 'skip') practiced++;
+  if (practiced % 10 === 0) { try { retrainStacks(); } catch { /* next time */ } }
+  return { ok: true as const, data: { answered: practiced } };
 });
 handle('acceptAsSubtask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), parentId: idS }), (a) => { const r = svc.acceptAsSubtask(a.taskId, a.expectedVersion, a.parentId); notifyAll(); return r; });
 handle('setTaskWeight', z.object({ taskId: idS, weight: z.enum(['work', 'errand', 'life']) }), (a) => svc.setTaskWeight(a.taskId, a.weight));

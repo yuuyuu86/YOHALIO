@@ -1797,17 +1797,53 @@ function AiSetting({ onChange }: { onChange: () => void }) {
 /** How often each AI judgement matched what the user did, and the small model trained on the user's corrections. */
 function AgreementSetting() {
   const [st, setSt] = useState<R<'judgmentStats'> | null>(null);
-  useEffect(() => { void api().judgmentStats().then(setSt); }, []);
+  const [practice, setPractice] = useState(false);
+  const load = useCallback(() => void api().judgmentStats().then(setSt), []);
+  useEffect(() => { load(); }, [load]);
   if (!st) return null;
   return (<>
     <div className="group-label">AIとあなたの判断</div>
     <div className="card pad">
       <div className="meta" style={{ marginBottom: 8 }}>AIの判定をあなたが直したり、そのまま受け入れたりした記録です(このMacの中だけに残ります)。直近50件で、AIの判定と合っていた割合と、記録から学ぶ小さなモデルの状態を出しています。</div>
+      <div style={{ marginBottom: 10 }}><button className="btn sm" onClick={() => setPractice(true)}><Icon name="sparkle" size={13} />練習する</button>
+        <span className="meta" style={{ marginLeft: 8 }}>過去のメールやSlackを1件ずつ見て、タスクかどうかを答えます。答えは学習の材料になります(受信箱やタスクは変わりません)。</span></div>
+      {practice && <PracticeModal onClose={() => { setPractice(false); load(); }} />}
       <table className="agree-table"><thead><tr><th>判断</th><th>AIとの一致(直近)</th><th>あなたに合わせた学習</th></tr></thead>
         <tbody>{st.stats.map((s) => { const k = st.stack.find((x) => x.decision === s.decision); return (
           <tr key={s.decision}><td>{s.label}</td><td>{s.n ? `${s.agree}/${s.n}(${Math.round((s.agree / s.n) * 100)}%)` : 'まだ記録がありません'}</td><td className="meta">{k?.status}</td></tr>); })}</tbody></table>
     </div>
   </>);
+}
+
+/** Practice: one past message at a time. The AI's guess is not shown (so it does not steer the answer). Keys: T task, N not, S skip, Esc close. */
+function PracticeModal({ onClose }: { onClose: () => void }) {
+  type Item = { item: { key: string; title: string; body: string; from: string | null; sender: string | null; slack: boolean } | null; left: number; answered: number };
+  const [cur, setCur] = useState<Item | null>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(true);
+  const next = useCallback(async () => { setBusy(true); setErr(''); const r = await api().practiceNext(); setBusy(false); if (r.ok) setCur(r.data); else setErr(r.error.message); }, []);
+  useEffect(() => { void next(); }, [next]);
+  const answer = useCallback(async (a: 'task' | 'not' | 'skip') => { if (!cur?.item || busy) return; await api().practiceAnswer({ key: cur.item.key, answer: a }); void next(); }, [cur, busy, next]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { const c = e.key.toLowerCase(); if (c === 't' || c === '1') void answer('task'); else if (c === 'n' || c === '2') void answer('not'); else if (c === 's' || c === '0') void answer('skip'); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [answer]);
+  return (
+    <Modal title="練習: これはあなたのタスク?" onClose={onClose}>
+      <div className="practice">
+        {err && <div className="err" role="alert">{err}</div>}
+        {!cur ? <div className="meta">読み込み中…</div> : !cur.item ? <div className="meta">練習できるメッセージはもうありません。今回 {cur.answered}件 答えました。</div> : (<>
+          <div className="meta">{cur.item.slack ? 'Slack' : 'メール'}{cur.item.sender ? ` ・ ${cur.item.sender}` : ''} ・ 今回 {cur.answered}件 ・ 残り {cur.left}件</div>
+          <div className="practice-title">{cur.item.title}</div>
+          <div className="practice-body">{cur.item.body}</div>
+          <div className="practice-acts">
+            <button className="btn primary" disabled={busy} onClick={() => void answer('task')}><Icon name="check" size={14} />タスク(T)</button>
+            <button className="btn" disabled={busy} onClick={() => void answer('not')}><Icon name="close" size={14} />タスクではない(N)</button>
+            <button className="btn ghost" disabled={busy} onClick={() => void answer('skip')}>わからない・飛ばす(S)</button>
+          </div>
+          <div className="meta">返事をすればよいだけのメールは「タスク」です。届いた時点で、自分がやることだったかで答えてください。</div>
+        </>)}
+      </div>
+    </Modal>
+  );
 }
 
 function GasSetting({ onChange }: { onChange: () => void }) {

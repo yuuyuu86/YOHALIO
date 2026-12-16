@@ -119,3 +119,13 @@ describe('part of an existing task', () => {
     expect(jevTriageRequest({ id: 'a', title: 't', text: 'x', from: 'Slack', sender: null }, [], [{ id: 'o6', title: '避難器具訓練に参加する' }], 0).questions.link.criteria.part).toBeDefined();
   });
 });
+
+describe('Slack: work or on the spot', () => {
+  it('an on-the-spot message (gather, bring, react) is left for the user', () => {
+    const res = (n: string) => ({ answers: { kind: ans('task', 0.92), nature: { choice: n, confidence: 0.95, probabilities: { [n]: 0.95 } } } });
+    expect(jevTriageVerdict('a', res('onsite'), [])).toMatchObject({ kind: 'unsure' });
+    expect(jevTriageVerdict('a', res('work'), [])).toMatchObject({ kind: 'task' });
+    expect(jevTriageRequest({ id: 'a', title: 't', text: 'x', from: 'Slack', sender: null }, [], [], 0).questions.nature).toBeDefined();
+    expect(jevTriageRequest({ id: 'a', title: 't', text: 'x', from: 'Gmail', sender: null }, [], [], 0).questions.nature).toBeUndefined();
+  });
+});

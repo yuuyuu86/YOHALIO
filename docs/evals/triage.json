@@ -1,5 +1,5 @@
 {
- "at": "2026-12-16T06:20:20.629Z",
+ "at": "2026-12-16T08:18:03.381Z",
  "bar": {
   "precision": 0.95,
   "costly": 0
@@ -194,15 +194,37 @@
    "coverage": 0
   },
   {
-   "judge": "Jev",
-   "set": "dev",
-   "total": 30,
-   "handled": 17,
-   "right": 17,
+   "judge": "ルール",
+   "set": "day",
+   "total": 10,
+   "handled": 0,
+   "right": 0,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.5666666666666667
+   "coverage": 0
+  },
+  {
+   "judge": "ルール",
+   "set": "finalday",
+   "total": 8,
+   "handled": 0,
+   "right": 0,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0
+  },
+  {
+   "judge": "Jev",
+   "set": "dev",
+   "total": 30,
+   "handled": 16,
+   "right": 16,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0.5333333333333333
   },
   {
    "judge": "Jev",
@@ -230,44 +252,44 @@
    "judge": "Jev",
    "set": "train",
    "total": 70,
-   "handled": 48,
-   "right": 47,
+   "handled": 49,
+   "right": 48,
    "wrong": 1,
    "costly": 0,
-   "precision": 0.9791666666666666,
-   "coverage": 0.6714285714285714
+   "precision": 0.9795918367346939,
+   "coverage": 0.6857142857142857
   },
   {
    "judge": "Jev",
    "set": "hard",
    "total": 36,
-   "handled": 19,
-   "right": 19,
+   "handled": 18,
+   "right": 18,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.5277777777777778
+   "coverage": 0.5
   },
   {
    "judge": "Jev",
    "set": "final",
    "total": 30,
-   "handled": 21,
-   "right": 21,
+   "handled": 18,
+   "right": 18,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.7
+   "coverage": 0.6
   },
   {
    "judge": "Jev",
    "set": "final2",
    "total": 30,
-   "handled": 16,
+   "handled": 17,
    "right": 16,
-   "wrong": 0,
+   "wrong": 1,
    "costly": 0,
-   "precision": 1,
+   "precision": 0.9411764705882353,
    "coverage": 0.5333333333333333
   },
   {
@@ -285,23 +307,23 @@
    "judge": "Jev",
    "set": "finalj",
    "total": 30,
-   "handled": 14,
-   "right": 14,
+   "handled": 13,
+   "right": 13,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.4666666666666667
+   "coverage": 0.43333333333333335
   },
   {
    "judge": "Jev",
    "set": "finalj2",
    "total": 20,
-   "handled": 11,
-   "right": 11,
+   "handled": 10,
+   "right": 10,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.55
+   "coverage": 0.5
   },
   {
    "judge": "Jev",
@@ -362,23 +384,45 @@
    "judge": "Jev",
    "set": "finalr2",
    "total": 10,
-   "handled": 5,
+   "handled": 4,
    "right": 4,
-   "wrong": 1,
+   "wrong": 0,
    "costly": 0,
-   "precision": 0.8,
+   "precision": 1,
    "coverage": 0.4
   },
   {
    "judge": "Jev",
    "set": "finalr3",
    "total": 8,
-   "handled": 4,
-   "right": 2,
+   "handled": 5,
+   "right": 3,
    "wrong": 2,
    "costly": 0,
-   "precision": 0.5,
-   "coverage": 0.25
+   "precision": 0.6,
+   "coverage": 0.375
+  },
+  {
+   "judge": "Jev",
+   "set": "day",
+   "total": 10,
+   "handled": 2,
+   "right": 2,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0.2
+  },
+  {
+   "judge": "Jev",
+   "set": "finalday",
+   "total": 8,
+   "handled": 1,
+   "right": 1,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0.125
   },
   {
    "judge": "AI(Codex)",
@@ -559,6 +603,28 @@
   {
    "judge": "AI(Codex)",
    "set": "finalr3",
+   "total": 8,
+   "handled": 0,
+   "right": 0,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0
+  },
+  {
+   "judge": "AI(Codex)",
+   "set": "day",
+   "total": 10,
+   "handled": 0,
+   "right": 0,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0
+  },
+  {
+   "judge": "AI(Codex)",
+   "set": "finalday",
    "total": 8,
    "handled": 0,
    "right": 0,

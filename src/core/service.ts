@@ -328,6 +328,26 @@ export class Service {
         AND (t.commitment='declined' OR t.commitment='accepted') AND s.integration_id IN ('int_slack','int_gmail_gas','int_mock')
       GROUP BY t.id ORDER BY t.updated_at DESC LIMIT ?`).all(limit) as never;
   }
+  /**
+   * Practice: past mail and Slack messages the user has not decided on (auto-handled, or never made an inbox item), oldest first.
+   * Keyed by the task id when there is one, else 'src:<source id>'. The answer is only recorded: nothing in the inbox or task list changes.
+   */
+  practiceQueue(limit = 1): { key: string; text: string; integrationId: string; externalId: string; at: number }[] {
+    return this.db.prepare(`SELECT COALESCE(ts.task_id, 'src:' || s.id) AS key, COALESCE(s.content,'') AS text, s.integration_id AS integrationId, s.external_id AS externalId, COALESCE(s.occurred_at, s.synced_at) AS at
+      FROM source_items s LEFT JOIN task_sources ts ON ts.source_id=s.id LEFT JOIN tasks t ON t.id=ts.task_id
+      WHERE s.deleted_at IS NULL AND s.integration_id IN ('int_gmail_gas','int_slack') AND COALESCE(s.content,'') <> ''
+        AND NOT EXISTS (SELECT 1 FROM ai_judgments j WHERE j.task_id=COALESCE(ts.task_id, 'src:' || s.id) AND j.decision='triage' AND j.user_value IS NOT NULL)
+        AND (t.id IS NULL OR t.triage_by IS NULL OR t.triage_by <> 'user')
+        AND NOT (t.id IS NOT NULL AND t.commitment IN ('accepted','declined') AND (t.triage_auto IS NULL OR t.triage_auto='confirmed'))
+      GROUP BY s.id ORDER BY RANDOM() LIMIT ?`).all(limit) as never;
+  }
+  practiceLeft(): number {
+    return (this.db.prepare(`SELECT COUNT(DISTINCT s.id) AS n FROM source_items s LEFT JOIN task_sources ts ON ts.source_id=s.id LEFT JOIN tasks t ON t.id=ts.task_id
+      WHERE s.deleted_at IS NULL AND s.integration_id IN ('int_gmail_gas','int_slack') AND COALESCE(s.content,'') <> ''
+        AND NOT EXISTS (SELECT 1 FROM ai_judgments j WHERE j.task_id=COALESCE(ts.task_id, 'src:' || s.id) AND j.decision='triage' AND j.user_value IS NOT NULL)
+        AND (t.id IS NULL OR t.triage_by IS NULL OR t.triage_by <> 'user')
+        AND NOT (t.id IS NOT NULL AND t.commitment IN ('accepted','declined') AND (t.triage_auto IS NULL OR t.triage_auto='confirmed'))`).get() as { n: number }).n;
+  }
   /** Inbox items the user decided themselves that the AI has not been recorded on yet (for learning from past decisions). */
   decidedInbox(limit = 300, all = false): { id: string; title: string; text: string; integrationId: string | null; externalId: string | null; createdAt: number; decision: 'task' | 'not'; projectId: string | null; projectBy: string | null }[] {
     return this.db.prepare(`SELECT t.id, t.title, COALESCE(s.content,'') AS text, s.integration_id AS integrationId, s.external_id AS externalId, t.created_at AS createdAt,

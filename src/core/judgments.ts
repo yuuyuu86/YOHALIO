@@ -38,8 +38,9 @@ export class Judgments {
   stats(limit = 50): { decision: Decision; label: string; n: number; agree: number; total: number }[] {
     return DECISIONS.map((d) => {
       // "unsure" asked the user instead of deciding: it is neither right nor wrong, so it is left out of the score.
-      const rows = this.db.prepare("SELECT ai_value, user_value FROM ai_judgments WHERE decision=? AND user_value IS NOT NULL AND ai_value <> 'unsure' ORDER BY user_at DESC LIMIT ?").all(d, limit) as { ai_value: string; user_value: string }[];
-      const total = (this.db.prepare('SELECT COUNT(*) AS n FROM ai_judgments WHERE decision=? AND user_value IS NOT NULL').get(d) as { n: number }).n;
+      // 'skip': the user passed on it in practice — no answer.
+      const rows = this.db.prepare("SELECT ai_value, user_value FROM ai_judgments WHERE decision=? AND user_value IS NOT NULL AND user_value <> 'skip' AND ai_value <> 'unsure' ORDER BY user_at DESC LIMIT ?").all(d, limit) as { ai_value: string; user_value: string }[];
+      const total = (this.db.prepare("SELECT COUNT(*) AS n FROM ai_judgments WHERE decision=? AND user_value IS NOT NULL AND user_value <> 'skip'").get(d) as { n: number }).n;
       return { decision: d, label: DECISION_LABEL[d], n: rows.length, agree: rows.filter((r) => sameValue(d, r.ai_value, r.user_value)).length, total };
     });
   }

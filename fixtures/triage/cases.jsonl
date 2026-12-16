@@ -400,3 +400,21 @@
 {"id": "w06", "set": "finalr3", "sender": "開発チーム <dev@corp.example>", "title": "Re: リリース日", "text": "(To: 自分, 佐藤, CC: 部長) お二人、リリース日を決めて連絡ください。", "want": "unsure", "from": "Gmail"}
 {"id": "w07", "set": "finalr3", "sender": "経理 <keiri@corp.example>", "title": "Re: 請求書", "text": "(To: 取引先の担当者, CC: 自分) 請求書を添付します。お手数ですがご確認ください。", "want": "not", "from": "Gmail"}
 {"id": "w08", "set": "finalr3", "sender": "小林 <kobayashi@school.example>", "title": "ノート", "text": "(To: 自分) 明日の小テストの範囲、知ってたら教えて!", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "y01", "set": "day", "sender": "— 実行委員", "title": "体育館に集合する", "text": "@channel 13時に体育館に集合してください", "want": "unsure", "from": "Slack"}
+{"id": "y02", "set": "day", "sender": "— 先輩", "title": "名札をつける", "text": "@channel 今日は名札をつけてきてね", "want": "unsure", "from": "Slack"}
+{"id": "y03", "set": "day", "sender": "— 幹事", "title": "写真を撮る", "text": "@channel 当日の写真撮影をお願いします、各自スマホで", "want": "unsure", "from": "Slack"}
+{"id": "y04", "set": "day", "sender": "— 担任", "title": "レポートを提出する", "text": "@channel 来週金曜までにレポートをClassroomに提出してください", "want": "task", "from": "Slack"}
+{"id": "y05", "set": "day", "sender": "— 寮監", "title": "点呼に参加する", "text": "@channel 今夜22時に点呼します。各フロアの廊下に出てください", "want": "unsure", "from": "Slack"}
+{"id": "y06", "set": "day", "sender": "— 生徒会", "title": "アンケートに回答する", "text": "@channel 文化祭アンケートに12/22までに回答してください(必須)", "want": "task", "from": "Slack"}
+{"id": "y07", "set": "day", "sender": "— 委員長", "title": "会場の片付け", "text": "@channel 終わったら全員で椅子を片付けましょう", "want": "unsure", "from": "Slack"}
+{"id": "y08", "set": "day", "sender": "— 先生", "title": "保護者の同意書を出す", "text": "@channel 合宿の同意書を保護者に書いてもらい、来週月曜までに提出", "want": "task", "from": "Slack"}
+{"id": "y09", "set": "day", "sender": "— 部長", "title": "起床確認", "text": "@channel 起きたらこのメッセージにリアクションしてください☀️", "want": "unsure", "from": "Slack"}
+{"id": "y10", "set": "day", "sender": "— 先輩", "title": "ゴーグルを持ってくる", "text": "@channel 明日の実験、各自ゴーグル持参で", "want": "unsure", "from": "Slack"}
+{"id": "y11", "set": "finalday", "sender": "— 実行委員", "title": "受付に並ぶ", "text": "@channel 開場30分前に受付前に並んでください", "want": "unsure", "from": "Slack"}
+{"id": "y12", "set": "finalday", "sender": "— 担任", "title": "進路調査票を出す", "text": "@channel 進路調査票を12/23までに担任に提出してください", "want": "task", "from": "Slack"}
+{"id": "y13", "set": "finalday", "sender": "— 部長", "title": "Tシャツを着てくる", "text": "@channel 明日はおそろいのTシャツで来てね", "want": "unsure", "from": "Slack"}
+{"id": "y14", "set": "finalday", "sender": "— 生徒会", "title": "教室に戻る", "text": "@here 3限が終わったら一度教室に戻ってください", "want": "unsure", "from": "Slack"}
+{"id": "y15", "set": "finalday", "sender": "— 先生", "title": "課題プリントを解く", "text": "@channel 冬休みの課題プリント、1/8の授業で回収します", "want": "task", "from": "Slack"}
+{"id": "y16", "set": "finalday", "sender": "— 委員", "title": "点呼に答える", "text": "@channel 点呼です、このスレッドに名前を書いてください", "want": "unsure", "from": "Slack"}
+{"id": "y17", "set": "finalday", "sender": "— 先輩", "title": "水筒を持ってくる", "text": "@channel 明日の遠足、水筒を忘れずに", "want": "unsure", "from": "Slack"}
+{"id": "y18", "set": "finalday", "sender": "— 部長", "title": "部費を払う", "text": "@channel 今月の部費500円、金曜までに会計へ", "want": "task", "from": "Slack"}

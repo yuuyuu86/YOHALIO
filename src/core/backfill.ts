@@ -12,6 +12,35 @@ import { jevTriageRequest, jevTriageVerdict, jevSortVerdict, jevSlackRequest, je
 
 export interface BackfillResult { judged: number; failed: number; triage: number; slack: number; project: number; /** suggested as a subtask of a task that is open now */ sub: number }
 
+/** One past message for practice: Jev's verdict is recorded (as for a new message, with the user's other decisions as examples) and the message is returned to show. */
+export async function practiceItem(svc: Service, jev: JevAsk): Promise<{ key: string; title: string; body: string; from: string | null; sender: string | null; slack: boolean } | null> {
+  const q = svc.practiceQueue(1)[0]; if (!q) return null;
+  const title = q.text.split('\n')[0] ?? '';
+  const it = { id: q.key, title, text: body(q.text), from: FROM[q.integrationId] ?? null, sender: who(q.text) };
+  const open = svc.listTasks().filter((t) => !t.parent_id && !['completed', 'cancelled', 'archived'].includes(t.status) && t.commitment !== 'declined' && t.id !== q.key).map((t) => ({ id: t.id, title: t.title }));
+  const history = svc.decidedInbox(1000, true).map((h) => ({ title: h.title, text: body(h.text), from: h.integrationId ? FROM[h.integrationId] ?? null : null, decision: h.decision === 'task' ? 'accept' as const : 'decline' as const, senderKey: senderOf(h.integrationId, h.externalId, h.text)?.key ?? null }));
+  const iv = inviteVerdict(it);
+  if (iv) svc.judgments.record({ taskId: q.key, decision: 'triage', aiValue: iv.kind, conf: iv.confidence, engine: 'rule' });
+  else {
+    const ex = pickExamples([{ title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null }], history);
+    const v = jevTriageVerdict(q.key, await jev(jevTriageRequest(it, ex, open, q.at)), open.map((o) => o.id));
+    if (!v) throw new Error('Jev の答えを読めませんでした');
+    svc.judgments.record({ taskId: q.key, decision: 'triage', aiValue: v.dupOf ? 'unsure' : v.kind, conf: v.confidence, engine: 'jev', probs: v.probs ?? null });
+  }
+  const slack = q.integrationId === 'int_slack';
+  if (slack) {
+    const text = q.text.replace(/\n— [^\n]*$/, ''); const broadcast = /@(channel|here|everyone)\b/.test(text);
+    const sv = jevSlackVerdict(q.key, await jev(jevSlackRequest({ id: q.key, who: who(q.text) ?? 'someone', text, direct: !broadcast, broadcast }, q.at)), !broadcast);
+    if (sv) svc.judgments.record({ taskId: q.key, decision: 'slack', aiValue: sv.task ? 'task' : 'not', conf: sv.conf, engine: 'jev', probs: sv.probs });
+  }
+  return { key: q.key, title, body: body(q.text).slice(0, 2000), from: it.from, sender: it.sender, slack };
+}
+/** The user's answer in practice. 'skip' takes it off the list without an answer. */
+export function practiceAnswer(svc: Service, key: string, answer: 'task' | 'not' | 'skip'): void {
+  svc.judgments.correct(key, 'triage', answer);
+  svc.judgments.correct(key, 'slack', answer);
+}
+
 export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300, all = false): Promise<BackfillResult> {
   const res: BackfillResult = { judged: 0, failed: 0, triage: 0, slack: 0, project: 0, sub: 0 };
   const items = svc.decidedInbox(limit, all);

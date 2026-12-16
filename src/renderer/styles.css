@@ -755,3 +755,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .agree-table tr:last-child td { border-bottom: 0; }
 /* Task detail: left off the calendar because the same event is there */
 .cal-same { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+/* Settings › 練習 */
+.practice { display: flex; flex-direction: column; gap: 12px; min-width: 520px; }
+.practice-title { font-size: 16px; font-weight: 600; }
+.practice-body { white-space: pre-wrap; font-size: 13px; max-height: 260px; overflow: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.practice-acts { display: flex; gap: 8px; }

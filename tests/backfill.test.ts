@@ -29,3 +29,31 @@ describe('learning from past inbox decisions', () => {
     expect((await backfillJudgments(svc, jev)).judged).toBe(0);
   });
 });
+
+const gmailDb = () => { const db = openDb(':memory:'); const svc = new Service(db); db.prepare("INSERT INTO integrations(id,workspace_id,provider,account_ref,status,policy_json) VALUES('int_gmail_gas','ws_default','gmail','self','active','{}')").run(); return svc; };
+describe('practice', () => {
+  it('shows past messages the user has not decided, records the AI\'s guess, and the answer only (nothing else changes)', async () => {
+    const svc = gmailDb();
+    const a = svc.ingest({ externalId: 'gmail:p1', text: '提出のお願い\n明日までにレポートを提出してください', recipient: 'self' }, 'int_gmail_gas');
+    const id = a.ok ? a.data.taskId! : '';
+    const jev = async () => ({ answers: { kind: { choice: 'not', confidence: 0.7, probabilities: { task: 0.3, not: 0.7, unsure: 0 } } } });
+    const { practiceItem, practiceAnswer } = await import('../src/core/backfill');
+    const it = await practiceItem(svc, jev);
+    expect(it?.title).toBe('提出のお願い');
+    const before = svc.getTask(id)!;
+    practiceAnswer(svc, it!.key, 'task');
+    expect(svc.getTask(id)).toMatchObject({ status: before.status, commitment: before.commitment });
+    expect(svc.judgments.labeled('triage')[0]).toMatchObject({ aiValue: 'not', userValue: 'task' });
+    expect(svc.practiceLeft()).toBe(0);
+    expect(await practiceItem(svc, jev)).toBeNull();
+  });
+  it('a skipped message leaves the list but does not count as a disagreement', async () => {
+    const svc = gmailDb();
+    svc.ingest({ externalId: 'gmail:p2', text: '件名\n確認してください', recipient: 'self' }, 'int_gmail_gas');
+    const { practiceItem, practiceAnswer } = await import('../src/core/backfill');
+    const it = await practiceItem(svc, async () => ({ answers: { kind: { choice: 'task', confidence: 0.9, probabilities: { task: 0.9, not: 0.1, unsure: 0 } } } }));
+    practiceAnswer(svc, it!.key, 'skip');
+    expect(svc.practiceLeft()).toBe(0);
+    expect(svc.judgments.stats().find((s) => s.decision === 'triage')).toMatchObject({ n: 0, total: 0 });
+  });
+});
