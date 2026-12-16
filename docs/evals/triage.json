@@ -1,5 +1,5 @@
 {
- "at": "2026-12-16T02:43:22.767Z",
+ "at": "2026-12-16T03:41:15.574Z",
  "bar": {
   "precision": 0.95,
   "costly": 0
@@ -117,15 +117,26 @@
    "coverage": 0
   },
   {
-   "judge": "Jev",
-   "set": "dev",
+   "judge": "ルール",
+   "set": "finalh",
    "total": 30,
-   "handled": 17,
-   "right": 17,
+   "handled": 0,
+   "right": 0,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.5666666666666667
+   "coverage": 0
+  },
+  {
+   "judge": "Jev",
+   "set": "dev",
+   "total": 30,
+   "handled": 19,
+   "right": 18,
+   "wrong": 1,
+   "costly": 0,
+   "precision": 0.9473684210526315,
+   "coverage": 0.6
   },
   {
    "judge": "Jev",
@@ -175,12 +186,12 @@
    "judge": "Jev",
    "set": "final",
    "total": 30,
-   "handled": 20,
-   "right": 20,
+   "handled": 19,
+   "right": 19,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.6666666666666666
+   "coverage": 0.6333333333333333
   },
   {
    "judge": "Jev",
@@ -197,12 +208,12 @@
    "judge": "Jev",
    "set": "final3",
    "total": 30,
-   "handled": 16,
-   "right": 16,
+   "handled": 17,
+   "right": 17,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.5333333333333333
+   "coverage": 0.5666666666666667
   },
   {
    "judge": "Jev",
@@ -219,12 +230,23 @@
    "judge": "Jev",
    "set": "finalj2",
    "total": 20,
-   "handled": 11,
-   "right": 11,
+   "handled": 10,
+   "right": 10,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.55
+   "coverage": 0.5
+  },
+  {
+   "judge": "Jev",
+   "set": "finalh",
+   "total": 30,
+   "handled": 16,
+   "right": 16,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0.5333333333333333
   },
   {
    "judge": "AI(Codex)",
@@ -329,6 +351,17 @@
    "judge": "AI(Codex)",
    "set": "finalj2",
    "total": 20,
+   "handled": 0,
+   "right": 0,
+   "wrong": 0,
+   "costly": 0,
+   "precision": 1,
+   "coverage": 0
+  },
+  {
+   "judge": "AI(Codex)",
+   "set": "finalh",
+   "total": 30,
    "handled": 0,
    "right": 0,
    "wrong": 0,

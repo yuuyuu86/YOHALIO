@@ -12,7 +12,7 @@ import { jevTriageRequest, jevTriageVerdict, pool } from '../src/core/jev';
 import { jevEval } from './jev-client';
 const JEV_REPLAY = 'fixtures/triage/jev-replay.json';
 
-type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final' | 'hard' | 'final2' | 'final3' | 'finalj' | 'finalj2'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
+type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final' | 'hard' | 'final2' | 'final3' | 'finalj' | 'finalj2' | 'finalh'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
 const all: Case[] = readFileSync('fixtures/triage/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 /** The final set is sealed: it is only asked and scored with `-- final`, once tuning is over. */
 const SEALED = !(process.env.EVAL_ARGS ?? '').includes('final');
@@ -80,7 +80,7 @@ describe('triage judges', () => {
     if (jrec) judges.push(['Jev', cases.flatMap((c) => { const r = jrec![c.id] as { answers?: Record<string, never> } | undefined; const v = r ? jevTriageVerdict(c.id, r, open.map((o) => o.id)) : null; return v ? [v] : []; })]);
     if (rec) judges.push(['AI(Codex)', rec.flatMap((b) => parseAiTriage(b.raw, b.ids, open.map((o) => o.id)) ?? [])]);
     const ms: M[] = []; const bad: string[] = [];
-    for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train', 'hard'] : ['dev', 'holdout', 'fresh', 'train', 'hard', 'final', 'final2', 'final3', 'finalj', 'finalj2']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
+    for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train', 'hard'] : ['dev', 'holdout', 'fresh', 'train', 'hard', 'final', 'final2', 'final3', 'finalj', 'finalj2', 'finalh']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
     const ai = ms.filter((m) => m.judge.startsWith('AI'));
 
     // Only the sealed final set decides (the others were looked at while tuning).

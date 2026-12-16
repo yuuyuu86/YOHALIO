@@ -21,6 +21,7 @@
     "jev:key": "node scripts/jev-key.mjs",
     "eval:jev-more": "node -e \"process.env.EVAL_ARGS=process.argv.slice(1).join(' ');require('child_process').execFileSync('npx',['vitest','run','--config','evals/vitest.config.mts','evals/jev-more.eval.ts'],{stdio:'inherit',env:process.env})\"",
     "eval:jev-combined": "node -e \"process.env.EVAL_ARGS=process.argv.slice(1).join(' ');require('child_process').execFileSync('npx',['vitest','run','--config','evals/vitest.config.mts','evals/jev-combined.eval.ts'],{stdio:'inherit',env:process.env})\"",
+    "eval:stack-sim": "vitest run --config evals/vitest.config.mts evals/stack-sim.eval.ts",
     "eval:priority": "node -e \"process.env.EVAL_ARGS=process.argv.slice(1).join(' ');require('child_process').execFileSync('npx',['vitest','run','--config','evals/vitest.config.mts'],{stdio:'inherit',env:process.env})\""
   },
   "devDependencies": {

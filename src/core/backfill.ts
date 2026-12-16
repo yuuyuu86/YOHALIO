@@ -1,0 +1,44 @@
+/**
+ * Learning from the user's past inbox decisions: each item the user decided themselves (added or declined) is judged again by Jev,
+ * as of when it arrived and without the user's own decisions as examples (they would give the answer away), and recorded together
+ * with what the user decided. This is the agreement record and the training data for the model stacked on Jev.
+ * Runs inside the app; the mail goes only to Jev, as for any new message.
+ */
+import type { Service } from './service';
+import { FROM, body, who } from './triage-run';
+import { jevTriageRequest, jevTriageVerdict, jevSortVerdict, jevSlackRequest, jevSlackVerdict, projectQuestion, pool, type JevAsk } from './jev';
+
+export interface BackfillResult { judged: number; failed: number; triage: number; slack: number; project: number }
+
+export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300): Promise<BackfillResult> {
+  const res: BackfillResult = { judged: 0, failed: 0, triage: 0, slack: 0, project: 0 };
+  const items = svc.decidedInbox(limit);
+  if (!items.length) return res;
+  const open = svc.listTasks().filter((t) => !t.parent_id && !['completed', 'cancelled', 'archived'].includes(t.status) && t.commitment !== 'declined').map((t) => ({ id: t.id, title: t.title }));
+  const pq = projectQuestion(svc.listProjects().map((p) => ({ id: p.id, name: p.name })), svc.courseNames());
+  await pool(items, 4, async (q) => {
+    try {
+      const it = { id: q.id, title: q.title, text: body(q.text), from: q.integrationId ? FROM[q.integrationId] ?? null : null, sender: who(q.text) };
+      const ans = await jev(jevTriageRequest(it, [], open.filter((o) => o.id !== q.id), q.createdAt, pq?.question));
+      const v = jevTriageVerdict(q.id, ans, open.map((o) => o.id));
+      if (!v) { res.failed++; return; }
+      // Only the kind is learned from here: a duplicate link to a task that exists now may not have existed when the message came.
+      svc.judgments.record({ taskId: q.id, decision: 'triage', aiValue: v.dupOf ? 'unsure' : v.kind, conf: v.confidence, engine: 'jev', probs: v.probs ?? null });
+      svc.judgments.correct(q.id, 'triage', q.decision); res.triage++;
+      // The project the user put it in themselves is the answer for the project question.
+      if (pq && q.decision === 'task' && q.projectBy === 'user') {
+        const pv = jevSortVerdict(q.id, ans, pq.options);
+        if (pv) { svc.judgments.record({ taskId: q.id, decision: 'project', aiValue: pv.project ?? 'none', conf: pv.confidence, engine: 'jev', probs: pv.probs ?? null }); svc.judgments.correct(q.id, 'project', q.projectId ?? 'none'); res.project++; }
+      }
+      // A Slack message: was it a request? (It passed the Slack judge to reach the inbox; the user's decision says whether it was right.)
+      if (q.integrationId === 'int_slack') {
+        // It reached the inbox because it mentioned the user or everyone: without @channel / @here it was a mention of the user.
+        const text = q.text.replace(/\n— [^\n]*$/, ''); const broadcast = /@(channel|here|everyone)\b/.test(text);
+        const sv = jevSlackVerdict(q.id, await jev(jevSlackRequest({ id: q.id, who: who(q.text) ?? 'someone', text, direct: !broadcast, broadcast }, q.createdAt)), !broadcast);
+        if (sv) { svc.judgments.record({ taskId: q.id, decision: 'slack', aiValue: sv.task ? 'task' : 'not', conf: sv.conf, engine: 'jev', probs: sv.probs }); svc.judgments.correct(q.id, 'slack', q.decision); res.slack++; }
+      }
+      res.judged++;
+    } catch { res.failed++; }
+  });
+  return res;
+}

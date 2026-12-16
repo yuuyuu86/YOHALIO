@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, powerSaveBlocker, powerMonitor, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
 import { splitOnCalendar, nearOthers } from '../core/calmatch';
-import { STACKABLE, trainStack, applyStack, stackStatus, type StackModel } from '../core/stack';
+import { backfillJudgments } from '../core/backfill';
+import { STACKABLE, STACK_MIN, trainStack, applyStack, stackStatus, type StackModel } from '../core/stack';
 import { DECISIONS, DECISION_LABEL, type Decision } from '../core/judgments';
 import { PopWatch } from '../core/popwatch';
 import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, CAL_AHEAD_DAYS, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
@@ -343,11 +344,18 @@ async function calCheck(jev: JevAsk): Promise<number> {
 const stackModels = () => getSetting<Partial<Record<Decision, StackModel>>>('stack_models', {});
 function retrainStacks() {
   const out: Partial<Record<Decision, StackModel>> = {};
-  for (const d of Object.keys(STACKABLE) as Decision[]) { const m = trainStack(d, svc.judgments.labeled(d)); if (m) out[d] = m; }
+  for (const d of Object.keys(STACKABLE) as Decision[]) { const rows = svc.judgments.labeled(d); const m = trainStack(d, rows, Date.now(), rows.length < STACK_MIN); if (m) out[d] = m; }
   putSetting('stack_models', out);
 }
-setTimeout(() => { try { retrainStacks(); } catch { /* next time */ } }, 30_000);
-setInterval(() => { try { retrainStacks(); } catch { /* next time */ } }, 6 * 3_600_000);
+/** Past inbox decisions the AI has no record on are judged by Jev and recorded with the user's decision; then the models are retrained. */
+let learning = false;
+async function learnFromPast() {
+  const jev = jevAsk(); if (learning) return; learning = true;
+  try { if (jev) { const r = await backfillJudgments(svc, jev); if (r.judged) putSetting('backfill_last', { ...r, at: Date.now() }); } retrainStacks(); } catch { /* next time */ } finally { learning = false; }
+}
+setTimeout(() => void learnFromPast(), 45_000);
+setInterval(() => void learnFromPast(), 6 * 3_600_000);
+handle('learnFromPast', null, async () => { await learnFromPast(); return { ok: true as const, data: getSetting('backfill_last', null) }; });
 /** The models in use (those that beat Jev on the user's own corrections), as one function. Null when none is. */
 function stacker(): Stacker | null {
   const ms = stackModels(); if (!Object.values(ms).some((m) => m?.use)) return null;
