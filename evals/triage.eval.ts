@@ -6,13 +6,13 @@
  */
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, type TriageVerdict, type TriageItem } from '../src/core/triage';
+import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, inviteVerdict, type TriageVerdict, type TriageItem } from '../src/core/triage';
 import { codexRun } from '../src/main/integrations';
 import { jevTriageRequest, jevTriageVerdict, pool } from '../src/core/jev';
 import { jevEval } from './jev-client';
 const JEV_REPLAY = 'fixtures/triage/jev-replay.json';
 
-type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final' | 'hard' | 'final2' | 'final3' | 'finalj' | 'finalj2' | 'finalh'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
+type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final' | 'hard' | 'final2' | 'final3' | 'finalj' | 'finalj2' | 'finalh' | 'reply' | 'finalr'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
 const all: Case[] = readFileSync('fixtures/triage/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 /** The final set is sealed: it is only asked and scored with `-- final`, once tuning is over. */
 const SEALED = !(process.env.EVAL_ARGS ?? '').includes('final');
@@ -77,10 +77,12 @@ describe('triage judges', () => {
     let jrec: Record<string, unknown> | null = null;
     if (args.includes('jev')) { jrec = existsSync(JEV_REPLAY) ? JSON.parse(readFileSync(JEV_REPLAY, 'utf8')).answers : {}; const got = await pool(cases, 6, async (c) => [c.id, await jevEval(jevTriageRequest(items([c])[0], [], open, NOW)).catch((e) => ({ error: String(e) }))] as const); for (const [id, a] of got) jrec![id] = a; writeFileSync(JEV_REPLAY, JSON.stringify({ at: new Date().toISOString(), answers: jrec }, null, 1) + '\n'); }
     else if (existsSync(JEV_REPLAY)) jrec = JSON.parse(readFileSync(JEV_REPLAY, 'utf8')).answers;
-    if (jrec) judges.push(['Jev', cases.flatMap((c) => { const r = jrec![c.id] as { answers?: Record<string, never> } | undefined; const v = r ? jevTriageVerdict(c.id, r, open.map((o) => o.id)) : null; return v ? [v] : []; })]);
-    if (rec) judges.push(['AI(Codex)', rec.flatMap((b) => parseAiTriage(b.raw, b.ids, open.map((o) => o.id)) ?? [])]);
+    // As in the app: calendar invites are settled by the rule before any AI is asked.
+    const invite = (vs: TriageVerdict[]) => { const by = new Map(vs.map((v) => [v.id, v])); return cases.flatMap((c) => { const iv = inviteVerdict(items([c])[0] as TriageItem & { sender?: string }); const v = iv ?? by.get(c.id); return v ? [v] : []; }); };
+    if (jrec) judges.push(['Jev', invite(cases.flatMap((c) => { const r = jrec![c.id] as { answers?: Record<string, never> } | undefined; const v = r ? jevTriageVerdict(c.id, r, open.map((o) => o.id)) : null; return v ? [v] : []; }))]);
+    if (rec) judges.push(['AI(Codex)', invite(rec.flatMap((b) => parseAiTriage(b.raw, b.ids, open.map((o) => o.id)) ?? []))]);
     const ms: M[] = []; const bad: string[] = [];
-    for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train', 'hard'] : ['dev', 'holdout', 'fresh', 'train', 'hard', 'final', 'final2', 'final3', 'finalj', 'finalj2', 'finalh']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
+    for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train', 'hard', 'reply'] : ['dev', 'holdout', 'fresh', 'train', 'hard', 'final', 'final2', 'final3', 'finalj', 'finalj2', 'finalh', 'reply', 'finalr']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
     const ai = ms.filter((m) => m.judge.startsWith('AI'));
 
     // Only the sealed final set decides (the others were looked at while tuning).
@@ -95,6 +97,12 @@ describe('triage judges', () => {
       `結果: **${SEALED ? 'final セットは未採点(調整中)' : pass ? 'final セットで基準を満たした' : 'final セットで基準に届かない'}**`, '',
       '| 判定 | セット | 件数 | 自動で仕分け | 正しい | 間違い | タスクを見送った | 正しさ | 自動で片付いた割合 |', '|---|---|---|---|---|---|---|---|---|',
       ...ms.map((m) => `| ${m.judge} | ${m.set} | ${m.total} | ${m.handled} | ${m.right} | ${m.wrong} | ${m.costly} | ${pct(m.precision)} | ${pct(m.coverage)} |`), '',
+      '## メールの返信(返信がタスクか)', '', '返信がタスクの例で、タスクにしたうえで「返信: 」と付けたか。返信すべきか分からない例を受信箱に残したか。', '',
+      '| 判定 | セット | 返信がタスクの例 | 「返信」と判定 | 返信すべきか分からない例 | 受信箱に残した |', '|---|---|---|---|---|---|',
+      ...judges.flatMap(([name, vs]) => { const by = new Map(vs.map((v) => [v.id, v])); return [...new Set(cases.filter((c) => c.set === 'reply' || c.set === 'finalr').map((c) => c.set))].map((set) => {
+        const cs = cases.filter((c) => c.set === set); const rp = cs.filter((c) => (c as { reply?: boolean }).reply); const un = cs.filter((c) => c.want === 'unsure');
+        const keptU = un.filter((c) => { const v = by.get(c.id); return !v || decide(v, null, true).action === 'keep'; }).length;
+        return `| ${name} | ${set} | ${rp.length} | ${rp.filter((c) => by.get(c.id)?.reply).length} | ${un.length} | ${keptU} |`; }); }), '',
       '## 確信度ごとの正しさ(final 以外)', '', '判定ごとに、この確信度以上だけを仕分けたときの正しさ。基準値の決め方に使う。', '',
       '| 判定 | 0.8 | 0.85 | 0.9 | 0.95 |', '|---|---|---|---|---|',
       ...calib(judges.find((j) => j[0].startsWith('AI'))?.[1] ?? []), '',

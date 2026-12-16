@@ -53,3 +53,14 @@ describe('record of AI judgements and the user\'s corrections', () => {
     expect(svc.judgments.stats().every((s) => s.total === 0)).toBe(true);
   });
 });
+
+describe('reply tasks are named', () => {
+  it('「返信: 件名」 when the mail\'s task is the reply', () => {
+    const svc = setup();
+    const r = svc.ingest({ externalId: 'm9', text: '面談の日程について\n都合のよい日を返信してください', recipient: 'self' });
+    const id = r.ok ? r.data.taskId! : '';
+    svc.applyTriage(id, { action: 'keep', by: 'ai', reason: '', confidence: 0.9, kind: 'task', reply: true });
+    svc.acceptTask(id, svc.getTask(id)!.version);
+    expect(svc.getTask(id)!.title.startsWith('返信: ')).toBe(true);
+  });
+});

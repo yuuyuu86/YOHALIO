@@ -84,3 +84,27 @@ describe('jev version', () => {
     expect(JEV_MODEL).not.toBe('jev-latest');
   });
 });
+
+describe('calendar invites and replies (the user\'s rules, 2026-12-16)', () => {
+  it('an invite mail is not a task; one that asks for preparation is left to the user', async () => {
+    const { inviteVerdict } = await import('../src/core/triage');
+    const it = (title: string, text = '', sender = '') => ({ id: 'x', title, text, from: 'Gmail', sender });
+    expect(inviteVerdict(it('招待 - 更新: 化学 - 2027年 1月 14日 (木) 午前9時'))?.kind).toBe('not');
+    expect(inviteVerdict(it('Updated invitation: Weekly sync @ Mon Dec 21'))?.kind).toBe('not');
+    expect(inviteVerdict(it('承諾: 打ち合わせ @ 12月20日(日) 14:00'))?.kind).toBe('not');
+    expect(inviteVerdict(it('キャンセルされた予定: 面談'))?.kind).toBe('not');
+    expect(inviteVerdict(it('招待: 発表練習', '各自スライドを完成させて持ってきてください'))?.kind).toBe('unsure');
+    expect(inviteVerdict(it('面談の日程について', '都合のよい日を返信してください'))).toBeNull();
+  });
+  it('a mail whose task is the reply is marked; "should I reply?" unclear goes to the user', () => {
+    const res = (act: string, p = 0.9) => ({ answers: { kind: ans('task', 0.95), act: { choice: act, confidence: p, probabilities: { [act]: p } } } });
+    expect(jevTriageVerdict('a', res('reply'), [])).toMatchObject({ kind: 'task', reply: true });
+    expect(jevTriageVerdict('a', res('do'), [])).toMatchObject({ kind: 'task', reply: false });
+    expect(jevTriageVerdict('a', res('unclear'), [])).toMatchObject({ kind: 'unsure' });
+  });
+  it('only mail gets the reply question', () => {
+    const base = { id: 'a', title: 't', text: 'x', sender: null };
+    expect(jevTriageRequest({ ...base, from: 'Gmail' }, [], [], 0).questions.act).toBeDefined();
+    expect(jevTriageRequest({ ...base, from: 'Slack' }, [], [], 0).questions.act).toBeUndefined();
+  });
+});

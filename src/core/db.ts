@@ -32,7 +32,9 @@ export function openDb(path = ':memory:'): DatabaseSync {
     // v1.13: the user set the kind themselves (the AI does not judge it again); the user said a calendar event with the same name is a different thing.
     ['weight_by', 'TEXT'], ['cal_unmatch', 'INTEGER'],
     // cal_same: Jev said the calendar event starting at this time (ms) is this task, though the names differ; cal_checked: the time it was asked for.
-    ['cal_same', 'INTEGER'], ['cal_checked', 'INTEGER']]) {
+    ['cal_same', 'INTEGER'], ['cal_checked', 'INTEGER'],
+    // triage_reply: the AI judged that the task in this mail is to reply (named 「返信: 件名」 when it becomes a task).
+    ['triage_reply', 'INTEGER']]) {
     if (!(db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).some((x) => x.name === c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} ${ty}`);
   }
   // v1.10: how often the user's own decision matched the AI's verdict (one row per item, the latest decision wins).

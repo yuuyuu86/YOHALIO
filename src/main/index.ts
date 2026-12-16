@@ -353,10 +353,10 @@ async function learnFromPast() {
   const jev = jevAsk(); if (learning) return; learning = true;
   try {
     if (jev) {
-      // Version 2 shows Jev the user's other decisions as examples (as for new messages): judge everything once again.
-      const redo = getSetting<number>('backfill_version', 0) < 2;
+      // When the way of asking changes, everything is judged once again: v2 shows the user's other decisions as examples; v3 settles calendar invites by rule and asks whether a mail needs a reply.
+      const redo = getSetting<number>('backfill_version', 0) < 3;
       const r = await backfillJudgments(svc, jev, 300, redo);
-      if (redo) putSetting('backfill_version', 2);
+      if (redo) putSetting('backfill_version', 3);
       if (r.judged) putSetting('backfill_last', { ...r, at: Date.now() });
     }
     retrainStacks();

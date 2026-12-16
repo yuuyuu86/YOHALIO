@@ -142,10 +142,15 @@ export class Service {
     this.noteAgreement(taskId, 'accept', expectedVersion);
     const r = this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL AND status IN ('detected','triaged')").run(now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', 'タスクに追加できる状態ではないか、他の操作で更新されています。再読み込みしてください', true);
+    this.nameReply(taskId);
     this.audit('accept_task', taskId, 'ok', 'user accepted');
     return ok(this.getTask(taskId)!);
   }
 
+  /** A mail whose task is the reply becomes 「返信: 件名」 (once). */
+  private nameReply(taskId: string): void {
+    this.db.prepare("UPDATE tasks SET title='返信: ' || title WHERE id=? AND triage_reply=1 AND title NOT LIKE '返信:%' AND title NOT LIKE 'Re:%返信%'").run(taskId);
+  }
   /** The user declines a candidate: it leaves the Inbox but stays auditable. */
   declineTask(taskId: string, expectedVersion: number): Result<TaskRow> {
     this.noteAgreement(taskId, 'decline', expectedVersion);
@@ -164,7 +169,7 @@ export class Service {
       WHERE t.deleted_at IS NULL AND t.status='detected' AND t.triage_at IS NULL GROUP BY t.id ORDER BY t.created_at LIMIT ?`).all(limit).map((r) => ({ ...(r as object), text: (r as { text: string | null }).text ?? '' })) as never;
   }
   /** Record a judgement and act on it. accept / decline / merge are done by the app and can be undone from the Inbox. */
-  applyTriage(taskId: string, d: { action: 'accept' | 'decline' | 'merge' | 'keep'; by: string; reason: string; confidence: number; kind: string; dupOf?: string | null }): Result<TaskRow> {
+  applyTriage(taskId: string, d: { action: 'accept' | 'decline' | 'merge' | 'keep'; by: string; reason: string; confidence: number; kind: string; dupOf?: string | null; reply?: boolean }): Result<TaskRow> {
     const t = this.getTask(taskId);
     if (!t || t.status !== 'detected') return err('CONFLICT', '仕分けできる状態ではありません', true);
     const at = now();
@@ -172,8 +177,8 @@ export class Service {
     try {
       const meta = this.db.prepare('UPDATE tasks SET triage_by=?, triage_reason=?, triage_kind=?, triage_conf=?, triage_at=?, updated_at=? WHERE id=?');
       meta.run(d.by, d.reason.slice(0, 60), d.kind, d.confidence, at, at, taskId);
-      this.db.prepare('UPDATE tasks SET triage_dup=? WHERE id=?').run(d.dupOf ?? null, taskId);
-      if (d.action === 'accept') this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', triage_auto='accepted', version=version+1 WHERE id=?").run(taskId);
+      this.db.prepare('UPDATE tasks SET triage_dup=?, triage_reply=? WHERE id=?').run(d.dupOf ?? null, d.reply ? 1 : null, taskId);
+      if (d.action === 'accept') { this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', triage_auto='accepted', version=version+1 WHERE id=?").run(taskId); this.nameReply(taskId); }
       else if (d.action === 'decline') this.db.prepare("UPDATE tasks SET commitment='declined', status='cancelled', triage_auto='declined', version=version+1 WHERE id=?").run(taskId);
       else if (d.action === 'merge') {
         const target = d.dupOf ? this.getTask(d.dupOf) : undefined;

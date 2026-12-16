@@ -12,9 +12,11 @@ export interface OpenTask { id: string; title: string }
 /** engine 'jev': Jev's confidences are calibrated differently (measured), so it has its own thresholds. */
 export interface TriageVerdict { id: string; kind: TriageKind; confidence: number; reason: string; dupOf: string | null; engine?: 'jev';
   /** Jev's probability for each kind (what the stacked model learns from); stacked: the kind came from that model. */
-  probs?: Record<string, number>; stacked?: boolean }
+  probs?: Record<string, number>; stacked?: boolean;
+  /** A mail whose task is to reply (the task is named 「返信: 件名」). */
+  reply?: boolean }
 export type TriageAction = 'accept' | 'decline' | 'merge' | 'keep';
-export interface TriageDecision { action: TriageAction; by: 'ai' | 'rule' | 'sender' | 'dup'; reason: string; confidence: number; dupOf: string | null; kind: TriageKind }
+export interface TriageDecision { action: TriageAction; by: 'ai' | 'rule' | 'sender' | 'dup' | 'invite'; reason: string; confidence: number; dupOf: string | null; kind: TriageKind; reply?: boolean }
 
 /** Auto-handle only when the judge is at least this sure. Throwing a request away costs more than an extra task, so declining needs more. */
 export const THRESHOLDS = { accept: 0.9, decline: 0.95, merge: 0.85 };
@@ -79,6 +81,22 @@ export function parseAiTriage(raw: string, ids: string[], openIds: string[]): Tr
 export const normTitle = (s: string) => s.normalize('NFKC').toLowerCase().replace(/^(re|fw|fwd)\s*:\s*/g, '').replace(/[\s\p{P}\p{S}]/gu, '');
 
 /** Without AI: only exact duplicates and obvious non-requests are clear; everything else is a suggestion, never auto. */
+/**
+ * A calendar invite mail (an invitation, an update, an acceptance, a cancellation) is not a task: the event is already on the calendar
+ * (the user's rule, 2026-12-16). 'prep': the invite asks for something to be prepared or answered, which is the user's to decide.
+ */
+const INVITE = /^\s*(?:招待|招待\s*-\s*更新|更新された招待|招待を更新しました|会議出席依頼|承諾済み|承諾|辞退|仮承諾|キャンセルされた予定|予定がキャンセルされました|invitation|updated invitation|accepted|declined|tentatively accepted|canceled event|cancelled event)\s*[:：-]/i;
+const PREP = /準備|持参|持って|資料|スライド|まとめて|作って|提出|返信|回答|ご連絡|報告して|教えて|prepare|bring|send|reply|let me know/i;
+export function inviteOf(it: { title: string; text: string; sender?: string | null }): 'not' | 'prep' | null {
+  if (!INVITE.test(it.title) && !/calendar-notification@/i.test(it.sender ?? '')) return null;
+  return PREP.test(it.text) ? 'prep' : 'not';
+}
+export function inviteVerdict(it: TriageItem): TriageVerdict | null {
+  const k = inviteOf(it);
+  if (!k) return null;
+  return k === 'not' ? { id: it.id, kind: 'not', confidence: 0.99, reason: 'カレンダーの招待(予定はカレンダーにある)', dupOf: null }
+    : { id: it.id, kind: 'unsure', confidence: 0.5, reason: '招待に準備や返事の頼みがある', dupOf: null };
+}
 export function ruleTriage(items: TriageItem[], open: OpenTask[]): TriageVerdict[] {
   const byTitle = new Map<string, string>(); for (const t of open) { const k = normTitle(t.title); if (!byTitle.has(k)) byTitle.set(k, t.id); } // the oldest one is the original
   return items.map((x) => {
@@ -93,7 +111,7 @@ export function ruleTriage(items: TriageItem[], open: OpenTask[]): TriageVerdict
 
 /** What to do with one candidate. A rule the user set for this sender comes first; then a sure duplicate; then a sure verdict. */
 export function decide(v: TriageVerdict, senderRule: 'accept' | 'decline' | null, auto: boolean): TriageDecision {
-  const base = { confidence: v.confidence, dupOf: v.dupOf, kind: v.kind };
+  const base = { confidence: v.confidence, dupOf: v.dupOf, kind: v.kind, reply: v.reply };
   const T = v.engine === 'jev' ? JEV_THRESHOLDS : THRESHOLDS;
   if (senderRule) return { ...base, action: senderRule, by: 'sender', reason: senderRule === 'accept' ? 'この送り主はいつも追加' : 'この送り主はいつも見送り' };
   if (!auto) return { ...base, action: 'keep', by: 'ai', reason: v.reason };

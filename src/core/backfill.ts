@@ -7,7 +7,7 @@
  */
 import type { Service } from './service';
 import { FROM, body, who } from './triage-run';
-import { pickExamples, senderOf } from './triage';
+import { pickExamples, senderOf, inviteVerdict } from './triage';
 import { jevTriageRequest, jevTriageVerdict, jevSortVerdict, jevSlackRequest, jevSlackVerdict, projectQuestion, pool, type JevAsk } from './jev';
 
 export interface BackfillResult { judged: number; failed: number; triage: number; slack: number; project: number }
@@ -23,6 +23,9 @@ export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300, 
   await pool(items, 4, async (q) => {
     try {
       const it = { id: q.id, title: q.title, text: body(q.text), from: q.integrationId ? FROM[q.integrationId] ?? null : null, sender: who(q.text) };
+      // A calendar invite is settled by the rule, as in the app (recorded as the rule's verdict, not learned from).
+      const iv = inviteVerdict(it);
+      if (iv) { svc.judgments.record({ taskId: q.id, decision: 'triage', aiValue: iv.kind, conf: iv.confidence, engine: 'rule' }); svc.judgments.correct(q.id, 'triage', q.decision); res.triage++; res.judged++; return; }
       const ex = pickExamples([{ title: q.title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null }], history.filter((h) => h.id !== q.id));
       const ans = await jev(jevTriageRequest(it, ex, open.filter((o) => o.id !== q.id), q.createdAt, pq?.question));
       const v = jevTriageVerdict(q.id, ans, open.map((o) => o.id));
