@@ -202,7 +202,17 @@ const aiPrefs = () => getSetting<{ codex: boolean; jev: boolean }>('ai_prefs', {
 /* ---- Jev (TypeSafe AI): the API key is encrypted like the others, never returned to the renderer, never logged ---- */
 const jevPath = () => join(app.getPath('userData'), 'jev.cred');
 /** The key saved from Settings, else the one `npm run jev:key` put in the Keychain. */
+/**
+ * The key is read once and kept in memory: every Keychain read can bring up a macOS prompt, and one that times out
+ * (the prompt still open) is not remembered, so the next call tries again.
+ */
+let jevKeyCache: string | null = null;
 function readJevKey(): string | null {
+  if (jevKeyCache) return jevKeyCache;
+  jevKeyCache = readJevKeyNow();
+  return jevKeyCache;
+}
+function readJevKeyNow(): string | null {
   // The Keychain key is the installed app's (dev and test runs, unpackaged, never pick it up).
   try { if (!existsSync(jevPath()) || !safeStorage.isEncryptionAvailable()) return app.isPackaged ? readKeychainJevKey() : null; return (JSON.parse(safeStorage.decryptString(readFileSync(jevPath()))) as { key: string }).key; } catch { return null; }
 }
@@ -364,6 +374,8 @@ async function learnFromPast() {
 }
 setTimeout(() => void learnFromPast(), 45_000);
 setInterval(() => void learnFromPast(), 6 * 3_600_000);
+// If the key could not be read yet (a macOS prompt still open), try again every 5 minutes until the past decisions are judged with the current way of asking.
+setInterval(() => { if (getSetting<number>('backfill_version', 0) < 3 && aiPrefs().jev) void learnFromPast(); }, 5 * 60_000);
 handle('learnFromPast', null, async () => { await learnFromPast(); return { ok: true as const, data: getSetting('backfill_last', null) }; });
 /** The models in use (those that beat Jev on the user's own corrections), as one function. Null when none is. */
 function stacker(): Stacker | null {
@@ -492,11 +504,11 @@ handle('jevSetKey', z.object({ key: z.string().trim().min(10).max(400) }), (a) =
   const r = await jevCall(a.key, { model: JEV_MODEL, state: '件名: 明日までにアンケートに回答してください', questions: { kind: { type: 'choice', instructions: 'これは本人がやるべきことか', criteria: { task: 'やるべきこと', not: 'やらなくてよい' } } } });
   const c = readChoice(r.answers?.kind, ['task', 'not']);
   if (!c) throw new IntegrationError('UPSTREAM', 'jevの応答を読めませんでした');
-  writeFileSync(jevPath(), safeStorage.encryptString(JSON.stringify({ key: a.key })), { mode: 0o600 });
+  writeFileSync(jevPath(), safeStorage.encryptString(JSON.stringify({ key: a.key })), { mode: 0o600 }); jevKeyCache = a.key;
   putSetting('ai_prefs', { ...aiPrefs(), jev: true }); triageSoon();
   return { check: c.choice, confidence: c.confidence };
 }));
-handle('jevClearKey', null, () => { try { rmSync(jevPath(), { force: true }); } catch { /* gone */ } putSetting('ai_prefs', { ...aiPrefs(), jev: false }); return { ok: true as const, data: null }; });
+handle('jevClearKey', null, () => { jevKeyCache = null; try { rmSync(jevPath(), { force: true }); } catch { /* gone */ } putSetting('ai_prefs', { ...aiPrefs(), jev: false }); return { ok: true as const, data: null }; });
 setTimeout(() => { void syncAll(); void syncSlackNow(); }, 8000).unref();
 setInterval(() => { void syncAll(); void syncSlackNow(); }, 15 * 60_000).unref();
 
