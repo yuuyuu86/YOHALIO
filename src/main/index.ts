@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globa
 import { answer } from '../core/assistant';
 import { splitOnCalendar, nearOthers } from '../core/calmatch';
 import { backfillJudgments } from '../core/backfill';
+import { mergeSetting } from '../core/settings';
 import { STACKABLE, STACK_MIN, trainStack, applyStack, stackStatus, type StackModel } from '../core/stack';
 import { DECISIONS, DECISION_LABEL, type Decision } from '../core/judgments';
 import { PopWatch } from '../core/popwatch';
@@ -194,7 +195,7 @@ handle('setLoginItem', z.object({ openAtLogin: z.boolean() }), (a) => {
 });
 
 // ---- Integrations: GasAPI (Calendar / Classroom / Gmail) and Codex (AI) ----
-const getSetting = <T,>(key: string, fallback: T): T => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key=?").get(key) as { v: string } | undefined; try { return r ? { ...fallback, ...JSON.parse(r.v) } : fallback; } catch { return fallback; } };
+const getSetting = <T,>(key: string, fallback: T): T => { const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key=?").get(key) as { v: string } | undefined; try { return r ? mergeSetting(fallback, JSON.parse(r.v)) : fallback; } catch { return fallback; } };
 const putSetting = (key: string, v: unknown) => db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default',?,?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json, version=version+1").run(key, JSON.stringify(v));
 const gasPrefs = () => getSetting<GasPrefs>('gas_prefs', { calendar: false, classroom: false, gmail: false, pushPlan: false });
 // Jev is on by default once a key exists (the switch in Settings turns it off).
