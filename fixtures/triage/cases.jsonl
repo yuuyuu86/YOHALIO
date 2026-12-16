@@ -382,3 +382,21 @@
 {"id": "u18", "set": "finalsub", "sender": "研究室 <lab@school.example>", "title": "発表会の要旨提出", "text": "発表会の要旨(A4 1枚)を12/20までに提出してください。", "want": "unsure", "dup": "o8", "sub": true, "from": "Gmail"}
 {"id": "u19", "set": "finalsub", "sender": "— 佐藤", "title": "写真を共有する", "text": "@channel 今日撮った写真、このスレッドに上げてください", "want": "unsure", "from": "Slack"}
 {"id": "u20", "set": "finalsub", "sender": "— 総務", "title": "防災グッズの申込", "text": "@channel 防災グッズの共同購入、希望者は今週中にフォームから", "want": "unsure", "from": "Slack"}
+{"id": "v01", "set": "finalr2", "sender": "部署メール <dept@corp.example>", "title": "Re: 出張精算", "text": "(To: 経理の山本さん, CC: 部署全員) 山本さん、先週の出張精算を確認してください。", "want": "not", "from": "Gmail"}
+{"id": "v02", "set": "finalr2", "sender": "佐々木 <sasaki@corp.example>", "title": "資料のご確認", "text": "(To: 自分) 添付の資料をご確認のうえ、明日までにご意見をいただけますか。", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "v03", "set": "finalr2", "sender": "研究室ML <lab-ml@school.example>", "title": "Re: 年末の掃除", "text": "(To: 先生, CC: 研究室全員) 先生、掃除の日程は27日でよろしいでしょうか。", "want": "not", "from": "Gmail"}
+{"id": "v04", "set": "finalr2", "sender": "全社員 <all@corp.example>", "title": "忘年会の出欠(必須)", "text": "(全社員宛) 忘年会の出欠を12/20までに必ず回答してください。", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "v05", "set": "finalr2", "sender": "チーム <team@corp.example>", "title": "Re: バグの件", "text": "(To: 田中さん, CC: 自分) 田中さん、昨日のバグは直りましたか?", "want": "not", "from": "Gmail"}
+{"id": "v06", "set": "finalr2", "sender": "岡本 <okamoto@school.example>", "title": "来週の勉強会", "text": "(To: 自分, 石田) 二人のどちらかで、来週の勉強会の資料を作ってもらえる?", "want": "unsure", "from": "Gmail"}
+{"id": "v07", "set": "finalr2", "sender": "教授 <prof@univ.example>", "title": "Re: 論文の件", "text": "(To: 自分) 修正版を受け取りました。問題ありません。", "want": "not", "from": "Gmail"}
+{"id": "v08", "set": "finalr2", "sender": "サークル <circle@example.org>", "title": "誰か車出せる?", "text": "(サークル全員宛) 合宿の日、車を出せる人いたら教えてください。", "want": "unsure", "from": "Gmail"}
+{"id": "v09", "set": "finalr2", "sender": "課長 <kacho@corp.example>", "title": "Re: 来週の会議", "text": "(To: 部長, 自分) 部長と〇〇さん(自分)、来週の会議の議題案を送ってください。", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "v10", "set": "finalr2", "sender": "総務 <soumu@corp.example>", "title": "【CC共有】契約更新のご連絡", "text": "(To: 取引先, CC: 自分) 契約更新の書類をお送りします。ご確認ください。", "want": "not", "from": "Gmail"}
+{"id": "w01", "set": "finalr3", "sender": "営業部 <sales@corp.example>", "title": "Re: 見積書の再送", "text": "(To: 鈴木さん, CC: 営業部全員) 鈴木さん、見積書を再送してもらえますか。", "want": "not", "from": "Gmail"}
+{"id": "w02", "set": "finalr3", "sender": "ゼミ <seminar@school.example>", "title": "Re: 発表順", "text": "(To: 先生, CC: ゼミ全員) 先生、発表順はこれで確定でよいでしょうか。", "want": "not", "from": "Gmail"}
+{"id": "w03", "set": "finalr3", "sender": "上田 <ueda@corp.example>", "title": "確認お願いします", "text": "(To: 自分, CC: 課長) 提案書のドラフトです。金曜までにコメントをお願いします。", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "w04", "set": "finalr3", "sender": "寮 <dorm@school.example>", "title": "Re: 騒音の件", "text": "(To: 302号室の方, CC: 寮生全員) 302号室の方、夜間の音量にご配慮ください。", "want": "not", "from": "Gmail"}
+{"id": "w05", "set": "finalr3", "sender": "部活 <club@school.example>", "title": "遠征の出欠(全員回答)", "text": "(部員全員宛) 遠征に参加するか、全員12/22までに返信してください。", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "w06", "set": "finalr3", "sender": "開発チーム <dev@corp.example>", "title": "Re: リリース日", "text": "(To: 自分, 佐藤, CC: 部長) お二人、リリース日を決めて連絡ください。", "want": "unsure", "from": "Gmail"}
+{"id": "w07", "set": "finalr3", "sender": "経理 <keiri@corp.example>", "title": "Re: 請求書", "text": "(To: 取引先の担当者, CC: 自分) 請求書を添付します。お手数ですがご確認ください。", "want": "not", "from": "Gmail"}
+{"id": "w08", "set": "finalr3", "sender": "小林 <kobayashi@school.example>", "title": "ノート", "text": "(To: 自分) 明日の小テストの範囲、知ってたら教えて!", "want": "task", "reply": true, "from": "Gmail"}
