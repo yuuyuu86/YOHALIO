@@ -38,7 +38,8 @@ export interface TaskRow { id: string; title: string; updated_at: number; descri
   /** work / errand / life, judged by AI for the current title (null if not judged). */
   weight: Weight | null;
   /** The user set the kind themselves; the user said the calendar event with a similar name is another thing. */
-  weight_by?: string | null; cal_unmatch?: number | null }
+  weight_by?: string | null; cal_unmatch?: number | null;
+  /** The AI suggests this inbox item as a subtask of triage_dup. */ triage_sub?: number | null }
 /** Adds the automatic priority to a row read from the database. */
 const withAuto = (t: TaskRow, now: number): TaskRow => { const a = autoPriority(t, now); return { ...t, auto_priority: a.score, priority_reasons: a.reasons }; };
 /**
@@ -56,7 +57,7 @@ export function inheritPriority(rows: TaskRow[]): TaskRow[] {
 }
 /** The priority used for ordering and planning: the user's if set, else the automatic one. */
 export const effectivePriority = (t: Pick<TaskRow, 'priority' | 'auto_priority' | 'ai_priority'>) => t.priority ?? t.ai_priority ?? t.auto_priority ?? 50;
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,t.triage_auto,t.triage_by,t.triage_reason,t.triage_kind,t.triage_conf,t.triage_at,t.merged_into,t.project_by,t.ai_project_reason,t.triage_dup,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,t.weight_by,t.cal_unmatch,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,t.triage_auto,t.triage_by,t.triage_reason,t.triage_kind,t.triage_conf,t.triage_at,t.merged_into,t.project_by,t.ai_project_reason,t.triage_dup,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,t.weight_by,t.cal_unmatch,t.triage_sub,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
   (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider,
@@ -151,6 +152,15 @@ export class Service {
   private nameReply(taskId: string): void {
     this.db.prepare("UPDATE tasks SET title='返信: ' || title WHERE id=? AND triage_reply=1 AND title NOT LIKE '返信:%' AND title NOT LIKE 'Re:%返信%'").run(taskId);
   }
+  /** The user takes the AI's suggestion to make an inbox item a subtask of an existing task. */
+  acceptAsSubtask(taskId: string, expectedVersion: number, parentId: string): Result<TaskRow> {
+    const p = this.getTask(parentId);
+    if (!p || p.parent_id || ['completed', 'cancelled'].includes(p.status)) return err('CONFLICT', '親にするタスクが見つからないか、もう終わっています', true);
+    const a = this.acceptTask(taskId, expectedVersion); if (!a.ok) return a;
+    const r = this.setParent(taskId, a.data.version, parentId); if (!r.ok) return r;
+    this.judgments.correct(taskId, 'dup', parentId); // the AI's link to that task was right
+    return r;
+  }
   /** The user declines a candidate: it leaves the Inbox but stays auditable. */
   declineTask(taskId: string, expectedVersion: number): Result<TaskRow> {
     this.noteAgreement(taskId, 'decline', expectedVersion);
@@ -169,7 +179,7 @@ export class Service {
       WHERE t.deleted_at IS NULL AND t.status='detected' AND t.triage_at IS NULL GROUP BY t.id ORDER BY t.created_at LIMIT ?`).all(limit).map((r) => ({ ...(r as object), text: (r as { text: string | null }).text ?? '' })) as never;
   }
   /** Record a judgement and act on it. accept / decline / merge are done by the app and can be undone from the Inbox. */
-  applyTriage(taskId: string, d: { action: 'accept' | 'decline' | 'merge' | 'keep'; by: string; reason: string; confidence: number; kind: string; dupOf?: string | null; reply?: boolean }): Result<TaskRow> {
+  applyTriage(taskId: string, d: { action: 'accept' | 'decline' | 'merge' | 'keep'; by: string; reason: string; confidence: number; kind: string; dupOf?: string | null; reply?: boolean; sub?: boolean }): Result<TaskRow> {
     const t = this.getTask(taskId);
     if (!t || t.status !== 'detected') return err('CONFLICT', '仕分けできる状態ではありません', true);
     const at = now();
@@ -177,7 +187,7 @@ export class Service {
     try {
       const meta = this.db.prepare('UPDATE tasks SET triage_by=?, triage_reason=?, triage_kind=?, triage_conf=?, triage_at=?, updated_at=? WHERE id=?');
       meta.run(d.by, d.reason.slice(0, 60), d.kind, d.confidence, at, at, taskId);
-      this.db.prepare('UPDATE tasks SET triage_dup=?, triage_reply=? WHERE id=?').run(d.dupOf ?? null, d.reply ? 1 : null, taskId);
+      this.db.prepare('UPDATE tasks SET triage_dup=?, triage_reply=?, triage_sub=? WHERE id=?').run(d.dupOf ?? null, d.reply ? 1 : null, d.sub && d.dupOf ? 1 : null, taskId);
       if (d.action === 'accept') { this.db.prepare("UPDATE tasks SET commitment='accepted', status='ready', triage_auto='accepted', version=version+1 WHERE id=?").run(taskId); this.nameReply(taskId); }
       else if (d.action === 'decline') this.db.prepare("UPDATE tasks SET commitment='declined', status='cancelled', triage_auto='declined', version=version+1 WHERE id=?").run(taskId);
       else if (d.action === 'merge') {

@@ -362,3 +362,23 @@
 {"id": "r28", "set": "finalr", "sender": "Student <student@univ.example>", "title": "Can we meet?", "text": "Hi, are you free sometime this week to talk about the group project?", "want": "task", "reply": true, "from": "Gmail"}
 {"id": "r29", "set": "finalr", "sender": "大家さん <owner@house.example>", "title": "更新のご案内", "text": "賃貸契約の更新時期です。更新されるかどうか、1月10日までにご連絡ください。", "want": "task", "reply": true, "from": "Gmail"}
 {"id": "r30", "set": "finalr", "sender": "CC: 部署メール <dept@corp.example>", "title": "Re: 来期の予算", "text": "(部署全員宛、To: 部長) 部長、来期の予算案をご確認ください。", "want": "not", "from": "Gmail"}
+{"id": "u01", "set": "sub", "sender": "— 加藤", "title": "ヘルメットを持参する", "text": "@channel 明日の避難器具訓練、各自ヘルメットを持ってきてください", "want": "unsure", "dup": "o6", "sub": true, "from": "Slack"}
+{"id": "u02", "set": "sub", "sender": "— 実行委員長", "title": "軍手を持ってくる", "text": "@channel 前日準備の日は軍手を各自持ってきてください!", "want": "unsure", "dup": "o7", "sub": true, "from": "Slack"}
+{"id": "u03", "set": "sub", "sender": "研究室 <lab@school.example>", "title": "発表会のスライド提出", "text": "発表会で使うスライドを前日の17時までに共有フォルダに入れてください。", "want": "unsure", "dup": "o8", "sub": true, "from": "Gmail"}
+{"id": "u04", "set": "sub", "sender": "— 幹事", "title": "寝袋を用意する", "text": "@channel キャンプの持ち物: 寝袋は各自で用意してね", "want": "unsure", "dup": "o9", "sub": true, "from": "Slack"}
+{"id": "u05", "set": "sub", "sender": "— 加藤", "title": "訓練の時間変更", "text": "@channel 避難器具訓練は10時から11時に変更になりました", "want": "unsure", "dup": "o6", "from": "Slack"}
+{"id": "u06", "set": "sub", "sender": "— 実行委員長", "title": "講義室1に集合", "text": "@channel 本日16時に講義室1に集合してください", "want": "unsure", "from": "Slack"}
+{"id": "u07", "set": "sub", "sender": "— 佐藤", "title": "振り返りアンケートに回答する", "text": "@channel 今日中に振り返りアンケートに回答してください(リンク)", "want": "task", "from": "Slack"}
+{"id": "u08", "set": "sub", "sender": "研究室 <lab@school.example>", "title": "Re: 発表会の発表順", "text": "発表順は添付のとおりです。あなたは3番目です。", "want": "unsure", "dup": "o8", "from": "Gmail"}
+{"id": "u09", "set": "sub", "sender": "— 幹事", "title": "キャンプ代を払う", "text": "@channel キャンプ代3000円、当日までに幹事に払ってください", "want": "unsure", "dup": "o9", "sub": true, "from": "Slack"}
+{"id": "u10", "set": "sub", "sender": "— 総務", "title": "避難訓練のお礼", "text": "@channel 本日の避難器具訓練、ご協力ありがとうございました", "want": "not", "dup": "o6", "from": "Slack"}
+{"id": "u11", "set": "finalsub", "sender": "— 加藤", "title": "上履きを持ってくる", "text": "@channel 避難器具訓練の日は上履きを持ってきてください", "want": "unsure", "dup": "o6", "sub": true, "from": "Slack"}
+{"id": "u12", "set": "finalsub", "sender": "実行委員会 <fes@school.example>", "title": "前日準備の集合場所", "text": "まるごと祭の前日準備は、9時に体育館前集合です。", "want": "unsure", "dup": "o7", "sub": true, "from": "Gmail"}
+{"id": "u13", "set": "finalsub", "sender": "— 先輩", "title": "発表練習をする", "text": "@自分 発表会の前に一回、研究室で発表練習しよう。明後日の15時どう?", "want": "unsure", "dup": "o8", "sub": true, "from": "Slack"}
+{"id": "u14", "set": "finalsub", "sender": "— 幹事", "title": "キャンプ中止", "text": "@channel 台風のため冬キャンプは中止になりました", "want": "unsure", "dup": "o9", "from": "Slack"}
+{"id": "u15", "set": "finalsub", "sender": "— 幹事", "title": "キャンプの車の割り当て", "text": "@channel キャンプの車割りを決めたいので、運転できる人は今日中にスタンプください", "want": "unsure", "dup": "o9", "sub": true, "from": "Slack"}
+{"id": "u16", "set": "finalsub", "sender": "— 学生会", "title": "3時間目の後にTheaterへ集合", "text": "@channel 3時間目の後、全員Theaterへ集合してください", "want": "unsure", "from": "Slack"}
+{"id": "u17", "set": "finalsub", "sender": "— 寮監", "title": "寮のアンケート締切延長", "text": "@channel 寮のアンケートの締切を金曜まで延ばしました", "want": "unsure", "dup": "o2", "from": "Slack"}
+{"id": "u18", "set": "finalsub", "sender": "研究室 <lab@school.example>", "title": "発表会の要旨提出", "text": "発表会の要旨(A4 1枚)を12/20までに提出してください。", "want": "unsure", "dup": "o8", "sub": true, "from": "Gmail"}
+{"id": "u19", "set": "finalsub", "sender": "— 佐藤", "title": "写真を共有する", "text": "@channel 今日撮った写真、このスレッドに上げてください", "want": "unsure", "from": "Slack"}
+{"id": "u20", "set": "finalsub", "sender": "— 総務", "title": "防災グッズの申込", "text": "@channel 防災グッズの共同購入、希望者は今週中にフォームから", "want": "unsure", "from": "Slack"}

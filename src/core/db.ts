@@ -34,7 +34,9 @@ export function openDb(path = ':memory:'): DatabaseSync {
     // cal_same: Jev said the calendar event starting at this time (ms) is this task, though the names differ; cal_checked: the time it was asked for.
     ['cal_same', 'INTEGER'], ['cal_checked', 'INTEGER'],
     // triage_reply: the AI judged that the task in this mail is to reply (named 「返信: 件名」 when it becomes a task).
-    ['triage_reply', 'INTEGER']]) {
+    ['triage_reply', 'INTEGER'],
+    // triage_sub: the AI suggests this item as a subtask of the task in triage_dup.
+    ['triage_sub', 'INTEGER']]) {
     if (!(db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).some((x) => x.name === c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} ${ty}`);
   }
   // v1.10: how often the user's own decision matched the AI's verdict (one row per item, the latest decision wins).

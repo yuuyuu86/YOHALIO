@@ -10,10 +10,10 @@ import { FROM, body, who } from './triage-run';
 import { pickExamples, senderOf, inviteVerdict } from './triage';
 import { jevTriageRequest, jevTriageVerdict, jevSortVerdict, jevSlackRequest, jevSlackVerdict, projectQuestion, pool, type JevAsk } from './jev';
 
-export interface BackfillResult { judged: number; failed: number; triage: number; slack: number; project: number }
+export interface BackfillResult { judged: number; failed: number; triage: number; slack: number; project: number; /** suggested as a subtask of a task that is open now */ sub: number }
 
 export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300, all = false): Promise<BackfillResult> {
-  const res: BackfillResult = { judged: 0, failed: 0, triage: 0, slack: 0, project: 0 };
+  const res: BackfillResult = { judged: 0, failed: 0, triage: 0, slack: 0, project: 0, sub: 0 };
   const items = svc.decidedInbox(limit, all);
   // Every decided item (recorded or not) can be an example for the others.
   const history = svc.decidedInbox(1000, true).map((h) => ({ id: h.id, title: h.title, text: body(h.text), from: h.integrationId ? FROM[h.integrationId] ?? null : null, decision: h.decision === 'task' ? 'accept' as const : 'decline' as const, senderKey: senderOf(h.integrationId, h.externalId, h.text)?.key ?? null }));
@@ -32,6 +32,7 @@ export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300, 
       if (!v) { res.failed++; return; }
       // Only the kind is learned from here: a duplicate link to a task that exists now may not have existed when the message came.
       svc.judgments.record({ taskId: q.id, decision: 'triage', aiValue: v.dupOf ? 'unsure' : v.kind, conf: v.confidence, engine: 'jev', probs: v.probs ?? null });
+      if (v.sub) res.sub++;
       svc.judgments.correct(q.id, 'triage', q.decision); res.triage++;
       // The project the user put it in themselves is the answer for the project question.
       if (pq && q.decision === 'task' && q.projectBy === 'user') {

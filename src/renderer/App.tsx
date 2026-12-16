@@ -270,7 +270,7 @@ export function App() {
         {error && <div role="alert" className="err">{error}</div>}
         {screen === 'Today' && <Today inboxCount={candidates.length} go={go} tasks={active} plan={plan} runs={runs} jobs={jobs} a={taskActions} act={act} openRun={(k, id) => { setSelected({ kind: k, id }); go('AI Agents'); }} />}
         {screen === 'Tasks' && <TasksScreen tasks={tasks} projects={projects} a={taskActions} act={act} />}
-        {screen === 'Inbox' && <Inbox inbox={inbox} candidates={candidates} act={act} />}
+        {screen === 'Inbox' && <Inbox inbox={inbox} candidates={candidates} tasks={tasks} act={act} />}
         {screen === 'Projects' && <Projects projects={projects} tasks={tasks} act={act} a={taskActions} refresh={refresh} />}
         {screen === 'Calendar' && <CalendarScreen plan={plan} caps={caps} onEdit={setEvEdit} onMove={moveEvent} />}
         {screen === 'AI Agents' && <Agents runs={runs} jobs={jobs} tasks={active} selected={selected} setSelected={setSelected} act={act} refresh={refresh} />}
@@ -1097,7 +1097,7 @@ function SwipeTriage({ candidates, act, onClose }: { candidates: TaskRow[]; act:
   </div>);
 }
 
-function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: TaskRow[]; act: Act }) {
+function Inbox({ inbox, candidates, tasks, act }: { inbox: InboxItem[]; candidates: TaskRow[]; tasks: TaskRow[]; act: Act }) {
   const [hist, setHist] = useState(false);
   const [triage, setTriage] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -1114,7 +1114,8 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
   useEffect(() => { loadTs(); return window.yohalioEvents.on((e) => { if (e.type === 'synced') loadTs(); }); }, [loadTs, candidates.length]);
   const tact = async <T,>(p: Promise<Result<T>>, msg?: string) => { const r = await act(p, msg); loadTs(); return r; };
   const sugg = new Map((ts?.suggested ?? []).map((t) => [t.id, t]));
-  const byId = new Map(candidates.map((c) => [c.id, c]));
+  // Duplicates and subtask suggestions point at existing tasks as well as other inbox items.
+  const byId = new Map(tasks.map((c) => [c.id, c]));
   const dupTitle = (t: TaskRow) => (t.triage_dup && (byId.get(t.triage_dup)?.title)) || 'ほかのタスク';
   const suggestLabel = (t: TaskRow) => t.triage_dup ? `まとめる(「${dupTitle(t).slice(0, 14)}」と同じ)` : t.triage_kind === 'task' ? 'タスクに追加' : '見送る';
   const counts = { add: (ts?.suggested ?? []).filter((t) => !t.triage_dup && t.triage_kind === 'task').length, drop: (ts?.suggested ?? []).filter((t) => !t.triage_dup && t.triage_kind === 'not').length, merge: (ts?.suggested ?? []).filter((t) => !!t.triage_dup).length };
@@ -1186,13 +1187,14 @@ function Inbox({ inbox, candidates, act }: { inbox: InboxItem[]; candidates: Tas
         <div className={`row ${sel.has(t.id) ? 'selected' : ''} ${i === focus ? 'kb' : ''}`} key={t.id} data-i={i} tabIndex={i === focus ? 0 : -1} onFocus={() => setFocus(i)}>
           <span className="pick"><input type="checkbox" className="rowcheck" aria-label={`${t.title} を選択`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /><ProviderTile p={providerOf(t)} /></span>
           <div className="grow">
-            <div className="t">{t.title}{sugg.has(t.id) ? <span className={`chip ai-sugg ${t.triage_kind === 'not' && !t.triage_dup ? '' : 'info'}`} title={t.triage_reason ?? ''}>AI: {suggestLabel(t)}</span>
+            <div className="t">{t.title}{t.triage_sub && t.triage_dup && byId.get(t.triage_dup) ? <span className="chip ai-sugg info" title={t.triage_reason ?? ''}>AI: 「{dupTitle(t).slice(0, 16)}」のサブタスク</span> : sugg.has(t.id) ? <span className={`chip ai-sugg ${t.triage_kind === 'not' && !t.triage_dup ? '' : 'info'}`} title={t.triage_reason ?? ''}>AI: {suggestLabel(t)}</span>
               : t.triage_kind === 'unsure' || (t.triage_at && !sugg.has(t.id) && t.triage_by !== 'user') ? <span className="chip ai-sugg" title={t.triage_reason ?? ''}>AI: 迷う</span> : null}</div>
             {t.source_text && t.source_text.replace(/\s+/g, '').replace(/[。.!！]$/, '') !== t.title.replace(/\s+/g, '') && <button className={`src-snippet ${expanded === t.id ? 'open' : ''}`} aria-expanded={expanded === t.id} title={expanded === t.id ? '閉じる' : '原文を全部見る'} onClick={() => setExpanded(expanded === t.id ? null : t.id)}>{expanded === t.id ? t.source_text : t.source_text.replace(/\s+/g, ' ').slice(0, 140)}</button>}
             <div className="s">{PROVIDERS[providerOf(t)].name}{whenLabel(t) ? `・${whenLabel(t)}` : ''}{dueBrief(t) ? <>・<span title={`期限 ${deadline(t)}`}>{dueBrief(t)!.text}</span></> : null}{t.source_url && <> ・ <button className="link" onClick={() => void act(api().openSource({ taskId: t.id }))}>{PROVIDERS[providerOf(t)].name}で開く</button></>}</div>
           </div>
           <div className="row-acts">
             <button className="btn sm" title="見送る" onClick={() => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true)}><Icon name="close" size={13} />見送る</button>
+            {t.triage_sub && t.triage_dup && byId.get(t.triage_dup) && <button className="btn sm" title={`「${dupTitle(t)}」のサブタスクとして追加`} onClick={() => act(api().acceptAsSubtask({ taskId: t.id, expectedVersion: t.version, parentId: t.triage_dup! }), `「${dupTitle(t).slice(0, 20)}」のサブタスクにしました`)}><Icon name="plus" size={13} />サブタスクにする</button>}
             <button className="btn primary sm" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは Today で選べます')}><Icon name="check" size={13} />タスクに追加</button>
           </div>
         </div>))}</div></>)}

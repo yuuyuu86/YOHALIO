@@ -64,3 +64,18 @@ describe('reply tasks are named', () => {
     expect(svc.getTask(id)!.title.startsWith('返信: ')).toBe(true);
   });
 });
+
+describe('taking a subtask suggestion', () => {
+  it('adds the inbox item under the existing task and counts the AI\'s link as right', () => {
+    const svc = setup();
+    const p = svc.createTask({ title: '避難器具訓練に参加する' }); const pid = p.ok ? p.data.id : '';
+    const r = svc.ingest({ externalId: 's1', text: 'ヘルメット\n明日の訓練にヘルメットを持ってきてください', recipient: 'self' });
+    const id = r.ok ? r.data.taskId! : '';
+    svc.applyTriage(id, { action: 'keep', by: 'ai', reason: '', confidence: 0.9, kind: 'unsure', dupOf: pid, sub: true });
+    svc.judgments.record({ taskId: id, decision: 'dup', aiValue: pid, conf: 0.9, engine: 'jev' });
+    const a = svc.acceptAsSubtask(id, svc.getTask(id)!.version, pid);
+    expect(a.ok).toBe(true);
+    expect(svc.getTask(id)).toMatchObject({ parent_id: pid, status: 'ready' });
+    expect(svc.judgments.stats().find((s) => s.decision === 'dup')).toMatchObject({ n: 1, agree: 1 });
+  });
+});

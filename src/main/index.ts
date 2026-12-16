@@ -364,10 +364,10 @@ async function learnFromPast() {
   const jev = jevAsk(); if (learning) return; learning = true;
   try {
     if (jev) {
-      // When the way of asking changes, everything is judged once again: v2 shows the user's other decisions as examples; v3 settles calendar invites by rule and asks whether a mail needs a reply.
-      const redo = getSetting<number>('backfill_version', 0) < 3;
+      // When the way of asking changes, everything is judged once again: v2 shows the user's other decisions as examples; v3 settles calendar invites by rule and asks whether a mail needs a reply; v4 asks whether a message is part of an existing task (a subtask).
+      const redo = getSetting<number>('backfill_version', 0) < 4;
       const r = await backfillJudgments(svc, jev, 300, redo);
-      if (redo) putSetting('backfill_version', 3);
+      if (redo) putSetting('backfill_version', 4);
       if (r.judged) putSetting('backfill_last', { ...r, at: Date.now() });
     }
     retrainStacks();
@@ -376,7 +376,7 @@ async function learnFromPast() {
 setTimeout(() => void learnFromPast(), 45_000);
 setInterval(() => void learnFromPast(), 6 * 3_600_000);
 // If the key could not be read yet (a macOS prompt still open), try again every 5 minutes until the past decisions are judged with the current way of asking.
-setInterval(() => { if (getSetting<number>('backfill_version', 0) < 3 && aiPrefs().jev) void learnFromPast(); }, 5 * 60_000);
+setInterval(() => { if (getSetting<number>('backfill_version', 0) < 4 && aiPrefs().jev) void learnFromPast(); }, 5 * 60_000);
 handle('learnFromPast', null, async () => { await learnFromPast(); return { ok: true as const, data: getSetting('backfill_last', null) }; });
 /** The models in use (those that beat Jev on the user's own corrections), as one function. Null when none is. */
 function stacker(): Stacker | null {
@@ -387,6 +387,7 @@ handle('judgmentStats', null, () => {
   const ms = stackModels();
   return { stats: svc.judgments.stats(), stack: DECISIONS.map((d) => ({ decision: d, label: DECISION_LABEL[d], n: svc.judgments.labeled(d).length, status: stackStatus(d, svc.judgments.labeled(d).length, ms[d]) })) };
 });
+handle('acceptAsSubtask', z.object({ taskId: idS, expectedVersion: z.number().int().min(1), parentId: idS }), (a) => { const r = svc.acceptAsSubtask(a.taskId, a.expectedVersion, a.parentId); notifyAll(); return r; });
 handle('setTaskWeight', z.object({ taskId: idS, weight: z.enum(['work', 'errand', 'life']) }), (a) => svc.setTaskWeight(a.taskId, a.weight));
 handle('setCalUnmatch', z.object({ taskId: idS, different: z.boolean() }), (a) => { const r = svc.setCalUnmatch(a.taskId, a.different); notifyAll(); return r; });
 let triageTimer: ReturnType<typeof setTimeout> | undefined;

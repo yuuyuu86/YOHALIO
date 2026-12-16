@@ -14,9 +14,11 @@ export interface TriageVerdict { id: string; kind: TriageKind; confidence: numbe
   /** Jev's probability for each kind (what the stacked model learns from); stacked: the kind came from that model. */
   probs?: Record<string, number>; stacked?: boolean;
   /** A mail whose task is to reply (the task is named 「返信: 件名」). */
-  reply?: boolean }
+  reply?: boolean;
+  /** A piece of work for the task in dupOf: suggested as its subtask. */
+  sub?: boolean }
 export type TriageAction = 'accept' | 'decline' | 'merge' | 'keep';
-export interface TriageDecision { action: TriageAction; by: 'ai' | 'rule' | 'sender' | 'dup' | 'invite'; reason: string; confidence: number; dupOf: string | null; kind: TriageKind; reply?: boolean }
+export interface TriageDecision { action: TriageAction; by: 'ai' | 'rule' | 'sender' | 'dup' | 'invite'; reason: string; confidence: number; dupOf: string | null; kind: TriageKind; reply?: boolean; sub?: boolean }
 
 /** Auto-handle only when the judge is at least this sure. Throwing a request away costs more than an extra task, so declining needs more. */
 export const THRESHOLDS = { accept: 0.9, decline: 0.95, merge: 0.85 };
@@ -111,13 +113,13 @@ export function ruleTriage(items: TriageItem[], open: OpenTask[]): TriageVerdict
 
 /** What to do with one candidate. A rule the user set for this sender comes first; then a sure duplicate; then a sure verdict. */
 export function decide(v: TriageVerdict, senderRule: 'accept' | 'decline' | null, auto: boolean): TriageDecision {
-  const base = { confidence: v.confidence, dupOf: v.dupOf, kind: v.kind, reply: v.reply };
+  const base = { confidence: v.confidence, dupOf: v.dupOf, kind: v.kind, reply: v.reply, sub: v.sub };
   const T = v.engine === 'jev' ? JEV_THRESHOLDS : THRESHOLDS;
   if (senderRule) return { ...base, action: senderRule, by: 'sender', reason: senderRule === 'accept' ? 'この送り主はいつも追加' : 'この送り主はいつも見送り' };
   if (!auto) return { ...base, action: 'keep', by: 'ai', reason: v.reason };
   // A message about an existing task that says it is done, received or no longer needed is news about that task, not a copy of it:
   // merging would hide it while the task stays open. Leave it for the user.
-  if (v.dupOf && v.kind !== 'task') return { ...base, action: 'keep', by: 'ai', reason: `既存タスクの更新かも: ${v.reason}`.slice(0, 40) };
+  if (v.dupOf && v.kind !== 'task') return { ...base, action: 'keep', by: 'ai', reason: (v.sub ? v.reason : `既存タスクの更新かも: ${v.reason}`).slice(0, 40) };
   if (v.dupOf && v.confidence >= T.merge) return { ...base, action: 'merge', by: 'dup', reason: v.reason };
   if (v.kind === 'task' && !v.dupOf && v.confidence >= T.accept) return { ...base, action: 'accept', by: 'ai', reason: v.reason };
   if (v.kind === 'not' && !v.dupOf && v.confidence >= T.decline) return { ...base, action: 'decline', by: 'ai', reason: v.reason };

@@ -12,7 +12,7 @@ import { jevTriageRequest, jevTriageVerdict, pool } from '../src/core/jev';
 import { jevEval } from './jev-client';
 const JEV_REPLAY = 'fixtures/triage/jev-replay.json';
 
-type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final' | 'hard' | 'final2' | 'final3' | 'finalj' | 'finalj2' | 'finalh' | 'reply' | 'finalr'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
+type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final' | 'hard' | 'final2' | 'final3' | 'finalj' | 'finalj2' | 'finalh' | 'reply' | 'finalr' | 'sub' | 'finalsub'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
 const all: Case[] = readFileSync('fixtures/triage/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 /** The final set is sealed: it is only asked and scored with `-- final`, once tuning is over. */
 const SEALED = !(process.env.EVAL_ARGS ?? '').includes('final');
@@ -82,7 +82,7 @@ describe('triage judges', () => {
     if (jrec) judges.push(['Jev', invite(cases.flatMap((c) => { const r = jrec![c.id] as { answers?: Record<string, never> } | undefined; const v = r ? jevTriageVerdict(c.id, r, open.map((o) => o.id)) : null; return v ? [v] : []; }))]);
     if (rec) judges.push(['AI(Codex)', invite(rec.flatMap((b) => parseAiTriage(b.raw, b.ids, open.map((o) => o.id)) ?? []))]);
     const ms: M[] = []; const bad: string[] = [];
-    for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train', 'hard', 'reply'] : ['dev', 'holdout', 'fresh', 'train', 'hard', 'final', 'final2', 'final3', 'finalj', 'finalj2', 'finalh', 'reply', 'finalr']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
+    for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train', 'hard', 'reply', 'sub'] : ['dev', 'holdout', 'fresh', 'train', 'hard', 'final', 'final2', 'final3', 'finalj', 'finalj2', 'finalh', 'reply', 'finalr', 'sub', 'finalsub']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
     const ai = ms.filter((m) => m.judge.startsWith('AI'));
 
     // Only the sealed final set decides (the others were looked at while tuning).
@@ -103,6 +103,11 @@ describe('triage judges', () => {
         const cs = cases.filter((c) => c.set === set); const rp = cs.filter((c) => (c as { reply?: boolean }).reply); const un = cs.filter((c) => c.want === 'unsure');
         const keptU = un.filter((c) => { const v = by.get(c.id); return !v || decide(v, null, true).action === 'keep'; }).length;
         return `| ${name} | ${set} | ${rp.length} | ${rp.filter((c) => by.get(c.id)?.reply).length} | ${un.length} | ${keptU} |`; }); }), '',
+      '## 既存タスクのサブタスクの提案', '', 'サブタスクになる例で、正しい親を「サブタスクにする」と提案したか。親と関係はあるがサブタスクではない例(変更・中止・お礼)や、関係する親がない例で、間違って提案しなかったか。', '',
+      '| 判定 | セット | サブタスクになる例 | 正しい親で提案 | サブタスクでない例 | 間違って提案 |', '|---|---|---|---|---|---|',
+      ...judges.flatMap(([name, vs]) => { const by = new Map(vs.map((v) => [v.id, v])); return [...new Set(cases.filter((c) => c.set === 'sub' || c.set === 'finalsub').map((c) => c.set))].map((set) => {
+        const cs = cases.filter((c) => c.set === set); const yes = cs.filter((c) => (c as { sub?: boolean }).sub); const no = cs.filter((c) => !(c as { sub?: boolean }).sub);
+        return `| ${name} | ${set} | ${yes.length} | ${yes.filter((c) => by.get(c.id)?.sub && by.get(c.id)?.dupOf === c.dup).length} | ${no.length} | ${no.filter((c) => by.get(c.id)?.sub).length} |`; }); }), '',
       '## 確信度ごとの正しさ(final 以外)', '', '判定ごとに、この確信度以上だけを仕分けたときの正しさ。基準値の決め方に使う。', '',
       '| 判定 | 0.8 | 0.85 | 0.9 | 0.95 |', '|---|---|---|---|---|',
       ...calib(judges.find((j) => j[0].startsWith('AI'))?.[1] ?? []), '',

@@ -108,3 +108,14 @@ describe('calendar invites and replies (the user\'s rules, 2026-12-16)', () => {
     expect(jevTriageRequest({ ...base, from: 'Slack' }, [], [], 0).questions.act).toBeUndefined();
   });
 });
+
+describe('part of an existing task', () => {
+  it('is suggested as a subtask of that task, never added or merged by itself', async () => {
+    const { decide } = await import('../src/core/triage');
+    const res = { answers: { kind: ans('task', 0.9), dup: ans('o6', 0.92), link: ans('part', 0.9) } };
+    const v = jevTriageVerdict('a', res, ['o6'])!;
+    expect(v).toMatchObject({ kind: 'unsure', dupOf: 'o6', sub: true });
+    expect(decide(v, null, true).action).toBe('keep');
+    expect(jevTriageRequest({ id: 'a', title: 't', text: 'x', from: 'Slack', sender: null }, [], [{ id: 'o6', title: '避難器具訓練に参加する' }], 0).questions.link.criteria.part).toBeDefined();
+  });
+});

@@ -28,7 +28,7 @@ export function readChoice(a: JevAnswer | undefined, options: string[]): { choic
 const KIND_CRITERIA: Record<TriageKind, string> = {
   task: '本人が何かをする必要がある。提出・回答・返信・準備・参加登録・支払い・確認して判断する、など。本人が出席する予定が決まった知らせ(面接・診察・試験・集合)も含む。仕事や学業で相手が返事や作業を待っているもの。',
   not: '本人は何もしなくてよい。お知らせ・宣伝・ニュースレター・報告だけ・お礼・雑談・他の人宛て・全員宛ての共有や配布の連絡で本人に特定の作業を頼んでいないもの・もう終わった/中止になった件・自動通知・領収書・発送通知・本人が自分で申し込んだ予約や購入の確認・予定の直前の自動リマインダー・カレンダーの招待や更新や承諾の通知(予定はすでにカレンダーにある)。読んで知っておけば済むもの。',
-  unsure: 'どちらとも言えない。本人宛てか分からない、本人が対象か確かめないと分からない(「心当たりがあれば」「対象者は」)、やるかどうか本人が決めること(任意参加・案内や募集・個人的な誘い・断っても問題のない頼みごと)。',
+  unsure: 'どちらとも言えない。本人宛てか分からない、本人が対象か確かめないと分からない(「心当たりがあれば」「対象者は」)、やるかどうか本人が決めること(任意参加・案内や募集・個人的な誘い・断っても問題のない頼みごと)。関係する既存のタスクがない、当日の集合や段取りだけの連絡(その場に行けば済むもの)。',
 };
 /** `project`: the project question, asked in the same request so a message costs one call (the answer is used when the item becomes a task). */
 export function jevTriageRequest(it: TriageItem, examples: TriageExample[], open: OpenTask[], now: number, project?: JevChoice | null): JevRequest {
@@ -47,6 +47,7 @@ export function jevTriageRequest(it: TriageItem, examples: TriageExample[], open
       instructions: '既存のタスクについての連絡だとしたら、どういう連絡か。',
       criteria: {
         again: '同じ作業をもう一度頼んでいる(リマインド・再送・催促・まだの人への再度のお願い)',
+        part: 'そのタスクのための一部の作業を頼んでいる(持ち物を用意する・事前に提出する・準備や練習・当日の段取りの役割など)。そのタスクのサブタスクになる',
         change: 'そのタスクの日時・場所・提出先・内容が変わった、または詳細が追加された(持ち物・書式・タイムテーブル・宛名などの補足)という連絡',
         done: 'そのタスクが終わった・受け取った・不要になった・中止になったという連絡',
         other: '既存のタスクとは関係のない連絡',
@@ -77,13 +78,15 @@ export function jevTriageVerdict(id: string, res: { answers?: Record<string, Jev
   const k = readChoice(res.answers?.kind, ['task', 'not', 'unsure']);
   if (!k) return null;
   const d = readChoice(res.answers?.dup, ['none', ...openIds]);
-  const l = readChoice(res.answers?.link, ['again', 'change', 'done', 'other']);
+  const l = readChoice(res.answers?.link, ['again', 'part', 'change', 'done', 'other']);
   const kind = k.choice as TriageKind;
   const base = { id, engine: 'jev' as const, probs: k.probs };
   // Linked to an existing task only when Jev is fairly sure which one.
   if (d && d.choice !== 'none' && d.confidence >= 0.8) {
     // The same request again: it goes into that task (as sure as the less sure of "which" and "again").
     if (l?.choice === 'again' && kind !== 'not') return { ...base, kind: 'task', dupOf: d.choice, confidence: Math.min(d.confidence, l.confidence), reason: `jev: 既存タスクの再依頼 ${Math.round(Math.min(d.confidence, l.confidence) * 100)}%` };
+    // A piece of work for that task (bring something, submit beforehand, prepare): suggested as a subtask of it, for the user to take.
+    if (l?.choice === 'part' && kind !== 'not') return { ...base, kind: 'unsure', dupOf: d.choice, sub: true, confidence: Math.min(d.confidence, l.confidence), reason: `jev: 既存タスクのサブタスク ${Math.round(Math.min(d.confidence, l.confidence) * 100)}%` };
     // A change, or "done / no longer needed": news about that task, left for the user (as with Codex).
     if (l && l.choice !== 'other') return { ...base, kind: 'unsure', dupOf: d.choice, confidence: l.confidence, reason: l.choice === 'change' ? 'jev: 既存タスクの変更' : 'jev: 既存タスクの完了・不要' };
   }
