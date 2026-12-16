@@ -7,19 +7,24 @@
  */
 import type { Service } from './service';
 import { FROM, body, who } from './triage-run';
-import { pickExamples, senderOf, inviteVerdict } from './triage';
+import { pickExamples, senderOf, inviteVerdict, type TriageItem, type TriageVerdict } from './triage';
+import { salutedOther, namePieces } from './addressee';
+/** The rules the app applies before asking any AI: calendar invites, and mails greeting someone else by name. */
+function ruleFirst(it: TriageItem, myNames: string[]): TriageVerdict | null {
+  return inviteVerdict(it) ?? (it.from === 'Gmail' && salutedOther(it.text, namePieces(myNames)) ? { id: it.id, kind: 'unsure', confidence: 0.5, reason: 'ほかの人宛て(本文の宛名)', dupOf: null } : null);
+}
 import { jevTriageRequest, jevTriageVerdict, jevSortVerdict, jevSlackRequest, jevSlackVerdict, projectQuestion, pool, type JevAsk } from './jev';
 
 export interface BackfillResult { judged: number; failed: number; triage: number; slack: number; project: number; /** suggested as a subtask of a task that is open now */ sub: number }
 
 /** One past message for practice: Jev's verdict is recorded (as for a new message, with the user's other decisions as examples) and the message is returned to show. */
-export async function practiceItem(svc: Service, jev: JevAsk): Promise<{ key: string; title: string; body: string; from: string | null; sender: string | null; slack: boolean } | null> {
+export async function practiceItem(svc: Service, jev: JevAsk, myNames: string[] = []): Promise<{ key: string; title: string; body: string; from: string | null; sender: string | null; slack: boolean } | null> {
   const q = svc.practiceQueue(1)[0]; if (!q) return null;
   const title = q.text.split('\n')[0] ?? '';
   const it = { id: q.key, title, text: body(q.text), from: FROM[q.integrationId] ?? null, sender: who(q.text) };
   const open = svc.listTasks().filter((t) => !t.parent_id && !['completed', 'cancelled', 'archived'].includes(t.status) && t.commitment !== 'declined' && t.id !== q.key).map((t) => ({ id: t.id, title: t.title }));
   const history = svc.decidedInbox(1000, true).map((h) => ({ title: h.title, text: body(h.text), from: h.integrationId ? FROM[h.integrationId] ?? null : null, decision: h.decision === 'task' ? 'accept' as const : 'decline' as const, senderKey: senderOf(h.integrationId, h.externalId, h.text)?.key ?? null }));
-  const iv = inviteVerdict(it);
+  const iv = ruleFirst(it, myNames);
   if (iv) svc.judgments.record({ taskId: q.key, decision: 'triage', aiValue: iv.kind, conf: iv.confidence, engine: 'rule' });
   else {
     const ex = pickExamples([{ title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null }], history);
@@ -36,7 +41,7 @@ export async function practiceItem(svc: Service, jev: JevAsk): Promise<{ key: st
   return { key: q.key, title, body: body(q.text).slice(0, 2000), from: it.from, sender: it.sender, slack };
 }
 /** Judge the practice answers again (a new way of asking): Jev's record changes, the user's answers stay. */
-export async function rejudgePractice(svc: Service, jev: JevAsk): Promise<number> {
+export async function rejudgePractice(svc: Service, jev: JevAsk, myNames: string[] = []): Promise<number> {
   const items = svc.practiced(); let n = 0;
   const open = svc.listTasks().filter((t) => !t.parent_id && !['completed', 'cancelled', 'archived'].includes(t.status) && t.commitment !== 'declined').map((t) => ({ id: t.id, title: t.title }));
   const history = svc.decidedInbox(1000, true).map((h) => ({ id: h.id, title: h.title, text: body(h.text), from: h.integrationId ? FROM[h.integrationId] ?? null : null, decision: h.decision === 'task' ? 'accept' as const : 'decline' as const, senderKey: senderOf(h.integrationId, h.externalId, h.text)?.key ?? null }));
@@ -44,7 +49,7 @@ export async function rejudgePractice(svc: Service, jev: JevAsk): Promise<number
     try {
       const title = q.text.split('\n')[0] ?? '';
       const it = { id: q.key, title, text: body(q.text), from: FROM[q.integrationId] ?? null, sender: who(q.text) };
-      const iv = inviteVerdict(it);
+      const iv = ruleFirst(it, myNames);
       if (iv) { svc.judgments.record({ taskId: q.key, decision: 'triage', aiValue: iv.kind, conf: iv.confidence, engine: 'rule' }); n++; return; }
       const ex = pickExamples([{ title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null }], history.filter((h) => h.id !== q.key));
       const v = jevTriageVerdict(q.key, await jev(jevTriageRequest(it, ex, open.filter((o) => o.id !== q.key), q.at)), open.map((o) => o.id));
@@ -59,7 +64,7 @@ export function practiceAnswer(svc: Service, key: string, answer: 'task' | 'not'
   svc.judgments.correct(key, 'slack', answer);
 }
 
-export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300, all = false): Promise<BackfillResult> {
+export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300, all = false, myNames: string[] = []): Promise<BackfillResult> {
   const res: BackfillResult = { judged: 0, failed: 0, triage: 0, slack: 0, project: 0, sub: 0 };
   const items = svc.decidedInbox(limit, all);
   // Every decided item (recorded or not) can be an example for the others.
@@ -71,7 +76,7 @@ export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300, 
     try {
       const it = { id: q.id, title: q.title, text: body(q.text), from: q.integrationId ? FROM[q.integrationId] ?? null : null, sender: who(q.text) };
       // A calendar invite is settled by the rule, as in the app (recorded as the rule's verdict, not learned from).
-      const iv = inviteVerdict(it);
+      const iv = ruleFirst(it, myNames);
       if (iv) { svc.judgments.record({ taskId: q.id, decision: 'triage', aiValue: iv.kind, conf: iv.confidence, engine: 'rule' }); svc.judgments.correct(q.id, 'triage', q.decision); res.triage++; res.judged++; return; }
       const ex = pickExamples([{ title: q.title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null }], history.filter((h) => h.id !== q.id));
       const ans = await jev(jevTriageRequest(it, ex, open.filter((o) => o.id !== q.id), q.createdAt, pq?.question));

@@ -365,10 +365,12 @@ async function learnFromPast() {
   try {
     if (jev) {
       // When the way of asking changes, everything is judged once again: v2 shows the user's other decisions as examples; v3 settles calendar invites by rule and asks whether a mail needs a reply; v4 asks whether a message is part of an existing task (a subtask).
-      const redo = getSetting<number>('backfill_version', 0) < 6;
-      const r = await backfillJudgments(svc, jev, 300, redo);
+      const redo = getSetting<number>('backfill_version', 0) < 7;
+      const myNames = getSetting<string[]>('my_names', []);
+      const r = await backfillJudgments(svc, jev, 300, redo, myNames);
       // v6 also judges the practice answers again (notices that only say "please check", phishing).
-      if (redo) { await rejudgePractice(svc, jev); putSetting('backfill_version', 6); }
+      // v7 applies the greeting rule too.
+      if (redo) { await rejudgePractice(svc, jev, myNames); putSetting('backfill_version', 7); }
       if (r.judged) putSetting('backfill_last', { ...r, at: Date.now() });
     }
     retrainStacks();
@@ -377,7 +379,7 @@ async function learnFromPast() {
 setTimeout(() => void learnFromPast(), 45_000);
 setInterval(() => void learnFromPast(), 6 * 3_600_000);
 // If the key could not be read yet (a macOS prompt still open), try again every 5 minutes until the past decisions are judged with the current way of asking.
-setInterval(() => { if (getSetting<number>('backfill_version', 0) < 6 && aiPrefs().jev) void learnFromPast(); }, 5 * 60_000);
+setInterval(() => { if (getSetting<number>('backfill_version', 0) < 7 && aiPrefs().jev) void learnFromPast(); }, 5 * 60_000);
 handle('learnFromPast', null, async () => { await learnFromPast(); return { ok: true as const, data: getSetting('backfill_last', null) }; });
 /** The models in use (those that beat Jev on the user's own corrections), as one function. Null when none is. */
 function stacker(): Stacker | null {
@@ -392,7 +394,7 @@ let practiced = 0;
 handle('practiceNext', null, async () => {
   const jev = jevAsk();
   if (!jev) return { ok: false as const, error: { code: 'NO_JEV', message: '練習には Jev が必要です(設定 › AI でキーを入れてください)', retryable: false } };
-  try { const item = await practiceItem(svc, jev); return { ok: true as const, data: { item, left: svc.practiceLeft(), answered: practiced } }; }
+  try { const item = await practiceItem(svc, jev, getSetting<string[]>('my_names', [])); return { ok: true as const, data: { item, left: svc.practiceLeft(), answered: practiced } }; }
   catch (e) { return { ok: false as const, error: { code: 'JEV', message: errMsg(e), retryable: true } }; }
 });
 handle('practiceAnswer', z.object({ key: z.string().min(1).max(200), answer: z.enum(['task', 'not', 'skip']) }), (a) => {
