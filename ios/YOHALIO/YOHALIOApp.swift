@@ -49,6 +49,7 @@ struct RootView: View {
     @ObservedObject var router = LaunchRouter.shared
     @State private var tab = 0
     @AppStorage("yohalio.onboarded") private var onboarded = false
+    @AppStorage(Prefs.appearance) private var appearance = "system"
 
     var body: some View {
         TabView(selection: $tab) {
@@ -68,6 +69,7 @@ struct RootView: View {
             if r == .inbox { tab = 1 } else if r == .today { tab = 0 }
         }
         .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) { OnboardingView(done: { onboarded = true }) }
+        .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
     }
 }
 
@@ -81,7 +83,7 @@ struct CaptureButton: View {
                 .frame(width: 56, height: 56).background(Circle().fill(Color.primary))
         }
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.35).onEnded { _ in
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            Haptics.impact(.medium)
             model.captureVoice = true; model.showCapture = true
         })
         .accessibilityLabel("追加。長押しで話して追加")
@@ -93,10 +95,18 @@ struct ToastView: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         if let t = model.toast {
-            Text(t).font(.subheadline.weight(.medium)).padding(.horizontal, 16).padding(.vertical, 10)
-                .background(Capsule().fill(.regularMaterial)).padding(.top, 8)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .task(id: t) { try? await Task.sleep(for: .seconds(2)); withAnimation { model.toast = nil } }
+            // Undo lives here now: right after an action, while it has not reached the Mac yet.
+            HStack(spacing: 14) {
+                Text(t).font(.subheadline.weight(.medium))
+                if model.toastUndo && !model.pending.isEmpty {
+                    Button("取り消す") { withAnimation { model.toast = nil }; model.undo() }
+                        .font(.subheadline.weight(.bold))
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(Capsule().fill(.regularMaterial)).padding(.top, 8)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .task(id: t) { try? await Task.sleep(for: .seconds(model.toastUndo ? 4 : 2)); withAnimation { model.toast = nil } }
         }
     }
 }

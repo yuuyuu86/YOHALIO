@@ -46,6 +46,16 @@ enum SharedStore {
         var p = readPending(); guard let last = p.popLast() else { return nil }
         writePending(p); return last
     }
+    /// Take back one queued op (from the pending list in Settings).
+    static func remove(_ id: String) {
+        lock.lock(); writePending(readPending().filter { $0.id != id }); lock.unlock()
+        reloadWidgets()
+    }
+    /// Forget everything this iPhone holds (Mac data and queued ops); the next sync fetches the Mac's data again.
+    static func resetAll() {
+        lock.lock(); try? FileManager.default.removeItem(at: snapshotURL); try? FileManager.default.removeItem(at: pendingURL); lock.unlock()
+        reloadWidgets()
+    }
     /// Drop ops the Mac says it has applied.
     static func prune(applied: Set<String>) {
         lock.lock(); let p = readPending(); let keep = p.filter { !applied.contains($0.id) }

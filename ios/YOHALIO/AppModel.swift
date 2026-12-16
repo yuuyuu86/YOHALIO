@@ -14,7 +14,8 @@ final class AppModel: ObservableObject {
     @Published var syncError: String?
     @Published var showCapture = false
     @Published var captureVoice = false
-    @Published var toast: String?
+    @Published var toast: String? { didSet { if toast == nil { toastUndo = false } } }
+    @Published var toastUndo = false
     @Published var seenRejected: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "yohalio.seenRejected") ?? [])
     private var watcher: NSMetadataQuery?
     private var ticker: Timer?
@@ -58,25 +59,60 @@ final class AppModel: ObservableObject {
             let s = try await Task.detached { try CloudSync.sync() }.value
             snapshot = s; pending = SharedStore.pending(); lastSync = Date(); syncError = nil
             await refreshFocus()
+            Notifier.refresh(s, today: today)
         } catch { syncError = error.localizedDescription; reloadLocal() }
     }
 
     func act(_ kind: OpKind, _ t: SnapshotTask) {
         SharedStore.enqueue(.make(kind, taskId: t.id))
-        reloadLocal()
-        let gen = UINotificationFeedbackGenerator()
+        reloadLocal(); say(kind)
         switch kind {
-        case .complete: gen.notificationOccurred(.success); Task { await endFocus(t.id) }
-        case .start: UIImpactFeedbackGenerator(style: .medium).impactOccurred(); Task { await startFocus(t) }
-        default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        case .complete: Haptics.success(); Task { await endFocus(t.id) }
+        case .start: Haptics.impact(.medium); Task { await startFocus(t) }
+        default: Haptics.impact(.light)
         }
         Task { await sync() }
     }
 
+    /// Same as act, without its own haptic (the caller already gave one at the moment of the swipe).
+    func actQuiet(_ kind: OpKind, _ t: SnapshotTask) {
+        SharedStore.enqueue(.make(kind, taskId: t.id)); reloadLocal(); say(kind)
+        Task { await sync() }
+    }
+    /// Take back one op that has not reached the Mac yet.
+    func discard(_ op: PhoneOp) {
+        SharedStore.remove(op.id); reloadLocal(); Haptics.impact(.light)
+        Task { await sync() }
+    }
+    /// Forget this iPhone's copy and fetch the Mac's data again.
+    func resetLocal() async {
+        for a in Activity<FocusAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+        SharedStore.resetAll(); Notifier.clearAll()
+        UserDefaults.standard.removeObject(forKey: "yohalio.seenRejected"); seenRejected = []
+        reloadLocal(); toast = "この iPhone のデータを消しました"
+        await sync()
+    }
+
+    /// For screens that show their own confirmation (Inbox): no toast.
+    func actSilent(_ kind: OpKind, _ t: SnapshotTask) {
+        SharedStore.enqueue(.make(kind, taskId: t.id)); reloadLocal()
+        Task { await sync() }
+    }
+
+    private func say(_ kind: OpKind) {
+        let m: String
+        switch kind {
+        case .accept: m = "タスクに追加しました"; case .decline: m = "入れないにしました"; case .complete: m = "完了にしました"
+        case .start: m = "開始しました"; case .today: m = "今日やるに入れました"; case .untoday: m = "今日やるから外しました"
+        default: m = "記録しました"
+        }
+        withAnimation { toast = m; toastUndo = true }
+    }
+
     func capture(_ op: PhoneOp) {
         SharedStore.enqueue(op); reloadLocal()
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        toast = op.today == true ? "今日やるに追加しました" : "追加しました"
+        Haptics.success()
+        toast = op.today == true ? "今日やるに追加しました" : "追加しました"; toastUndo = true
         Task { await sync() }
     }
 
@@ -89,7 +125,7 @@ final class AppModel: ObservableObject {
     // MARK: Live Activity — the task being worked on, on the Lock Screen and Dynamic Island.
 
     func startFocus(_ t: SnapshotTask) async {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard Prefs.bool(Prefs.liveActivity, default: true), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         for a in Activity<FocusAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
         let ends = t.minutes.map { Date().addingTimeInterval(Double($0) * 60) }
         let next = today.first { !$0.task.isDone && $0.id != t.id }?.task.title

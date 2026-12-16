@@ -28,7 +28,7 @@ struct OnboardingView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.snappy, value: page)
-            .onChange(of: page) { _, _ in UISelectionFeedbackGenerator().selectionChanged() }
+            .onChange(of: page) { _, _ in Haptics.select() }
 
             VStack {
                 HStack {
@@ -123,7 +123,7 @@ private struct WelcomePage: View {
             withAnimation(.easeInOut(duration: 1.1)) { draw = 1 }
             withAnimation(.spring(duration: 0.8).delay(0.9)) { text = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                UIImpactFeedbackGenerator(style: .soft).impactOccurred(); rings = true
+                Haptics.impact(.soft); rings = true
             }
         }
     }
@@ -175,7 +175,7 @@ private struct TodayDemo: View {
                 try? await Task.sleep(for: .seconds(0.8))
                 for k in 1...2 {
                     withAnimation(.spring(duration: 0.35)) { done = k }
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    Haptics.success()
                     try? await Task.sleep(for: .seconds(0.9))
                 }
                 withAnimation(.spring(duration: 0.5)) { slide = 96 }
@@ -231,7 +231,7 @@ private struct InboxDemo: View {
                 try? await Task.sleep(for: .seconds(0.7))
                 withAnimation(.easeInOut(duration: 0.55)) { offset = CGSize(width: moves[m].width * 0.4, height: moves[m].height * 0.4) }
                 try? await Task.sleep(for: .seconds(0.6))
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Haptics.impact(.light)
                 withAnimation(.easeIn(duration: 0.25)) { offset = moves[m] }
                 try? await Task.sleep(for: .seconds(0.3))
                 offset = .zero; withAnimation(.spring(duration: 0.4)) { index += 1 }
@@ -279,7 +279,7 @@ private struct VoiceDemo: View {
                 listening = false
                 try? await Task.sleep(for: .seconds(0.4))
                 withAnimation(.spring(duration: 0.5, bounce: 0.3)) { chips = true }
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                Haptics.success()
                 try? await Task.sleep(for: .seconds(2.4))
             }
         }
@@ -337,13 +337,13 @@ private struct ActionDemo: View {
                 bubble = false; sent = false
                 try? await Task.sleep(for: .seconds(0.8))
                 withAnimation(.easeOut(duration: 0.15)) { press = true }
-                UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                Haptics.impact(.rigid)
                 try? await Task.sleep(for: .seconds(0.25))
                 withAnimation(.spring(duration: 0.3)) { press = false }
                 withAnimation(.spring(duration: 0.5, bounce: 0.35)) { bubble = true }
                 try? await Task.sleep(for: .seconds(1.3))
                 withAnimation(.spring(duration: 0.4)) { sent = true }
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                Haptics.success()
                 try? await Task.sleep(for: .seconds(1.8))
                 withAnimation(.easeOut(duration: 0.3)) { bubble = false; sent = false }
                 try? await Task.sleep(for: .seconds(0.5))
@@ -390,7 +390,7 @@ private struct IslandDemo: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1.2))
                 withAnimation(.spring(duration: 0.6, bounce: 0.3)) { expanded = true }
-                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                Haptics.impact(.soft)
                 try? await Task.sleep(for: .seconds(2.6))
                 withAnimation(.spring(duration: 0.5)) { expanded = false }
             }
@@ -456,7 +456,7 @@ private struct LinkPage: View {
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.padding(.horizontal, 28)
             Spacer(minLength: 24)
-            Button { UINotificationFeedbackGenerator().notificationOccurred(.success); done() } label: {
+            Button { Haptics.success(); done() } label: {
                 Text("YOHALIO をはじめる").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 16)
                     .foregroundStyle(Color(uiColor: .systemBackground)).background(Capsule().fill(Color.primary))
             }.padding(.horizontal, 24).padding(.bottom, 24)
@@ -495,7 +495,9 @@ struct GuideView: View {
             Item(icon: "circle", title: "完了にする", how: "丸をタップ。Mac にも完了として届きます。"),
             Item(icon: "play.fill", title: "始める", how: "タスクを右へスワイプ。ロック画面と Dynamic Island にタイマーが出ます。"),
             Item(icon: "minus.circle", title: "今日から外す", how: "タスクを左へスワイプ。タスク自体は消えません。"),
-            Item(icon: "arrow.uturn.backward", title: "取り消す", how: "右上の矢印。Mac に届く前の操作だけ取り消せます。"),
+            Item(icon: "arrow.uturn.backward", title: "取り消す", how: "操作のあと上に出る「取り消す」をタップ。Mac に届く前の操作だけ取り消せます。"),
+            Item(icon: "arrow.clockwise", title: "今すぐ同期", how: "今日の画面の右上。Mac の最新を取りに行きます。"),
+            Item(icon: "info.circle", title: "アプリの情報", how: "左上の O をタップすると、バージョンと Mac とのつながりが出ます。"),
             Item(icon: "arrow.down", title: "最新にする", how: "画面を下に引っ張ると Mac と同期します。"),
         ]),
         ("Inbox", [
