@@ -34,8 +34,9 @@ describe('jev: requests and answers', () => {
     expect(jevTriageVerdict('a', { answers: {} }, [])).toBeNull();
   });
   it('triage: Jev has its own thresholds', () => {
-    expect(decide({ id: 'a', kind: 'task', confidence: 0.82, reason: '', dupOf: null, engine: 'jev' }, null, true).action).toBe('accept');
-    expect(decide({ id: 'a', kind: 'task', confidence: 0.82, reason: '', dupOf: null }, null, true).action).toBe('keep');
+    expect(decide({ id: 'a', kind: 'task', confidence: 0.87, reason: '', dupOf: null, engine: 'jev' }, null, true).action).toBe('accept');
+    expect(decide({ id: 'a', kind: 'task', confidence: 0.82, reason: '', dupOf: null, engine: 'jev' }, null, true).action).toBe('keep');
+    expect(decide({ id: 'a', kind: 'task', confidence: 0.87, reason: '', dupOf: null }, null, true).action).toBe('keep');
   });
   it('project sort: projects and registered courses without a project are the options', () => {
     const { req, options } = jevSortRequest({ id: 't', title: '演習', text: '', from: null, sender: null }, [{ id: 'P1', name: '基礎数学I' }], ['基礎数学I(1年生)', '現代社会A(1年生)']);
@@ -73,5 +74,13 @@ describe('jev in the runners', () => {
     const r = await runProjectSort(s, { ai: null, jev: async () => ({ answers: { project: ans('p0', 0.95) } }) });
     expect(r.moved).toBe(1);
     expect(s.getTask(t)!.project_id).toBe(dorm);
+  });
+});
+
+describe('jev version', () => {
+  it('is pinned to the version the thresholds were tuned on', async () => {
+    const { JEV_MODEL } = await import('../src/core/jev');
+    expect(JEV_MODEL).toMatch(/^jev-\d+\.\d+\.\d+$/);
+    expect(JEV_MODEL).not.toBe('jev-latest');
   });
 });

@@ -18,7 +18,7 @@ export interface TriageDecision { action: TriageAction; by: 'ai' | 'rule' | 'sen
 export const THRESHOLDS = { accept: 0.9, decline: 0.95, merge: 0.85 };
 export const AUTO_CONFIDENCE = Math.min(THRESHOLDS.accept, THRESHOLDS.decline, THRESHOLDS.merge);
 /** Jev's own thresholds, set from the evals (docs/evals/triage.md): its answers at these levels were as right as Codex's at the ones above. */
-export const JEV_THRESHOLDS = { accept: 0.8, decline: 0.85, merge: 0.85 };
+export const JEV_THRESHOLDS = { accept: 0.85, decline: 0.85, merge: 0.85 };
 
 const strip = (s: string) => s.replace(/[<>]/g, '');
 export function aiTriagePrompt(items: TriageItem[], examples: TriageExample[], open: OpenTask[], now: number): string {

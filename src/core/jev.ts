@@ -7,7 +7,8 @@
 import type { TriageItem, TriageExample, OpenTask, TriageVerdict, TriageKind } from './triage';
 import { courseCore, sameProject, type SortItem, type Proj, type SortVerdict } from './projsort';
 
-export const JEV_MODEL = 'jev-latest';
+/** Pinned: thresholds were tuned on this version. A new version is measured on the evals before switching. */
+export const JEV_MODEL = 'jev-1.14.0';
 export interface JevChoice { type: 'choice'; instructions?: string; criteria: Record<string, string> }
 export interface JevRequest { model: string; state: string; questions: Record<string, JevChoice> }
 export interface JevAnswer { type?: string; choice?: unknown; confidence?: unknown; probabilities?: Record<string, unknown> }

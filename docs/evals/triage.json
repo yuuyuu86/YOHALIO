@@ -1,5 +1,5 @@
 {
- "at": "2026-12-15T16:30:18.127Z",
+ "at": "2026-12-16T02:43:22.767Z",
  "bar": {
   "precision": 0.95,
   "costly": 0
@@ -120,12 +120,12 @@
    "judge": "Jev",
    "set": "dev",
    "total": 30,
-   "handled": 18,
-   "right": 18,
+   "handled": 17,
+   "right": 17,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.6
+   "coverage": 0.5666666666666667
   },
   {
    "judge": "Jev",
@@ -142,12 +142,12 @@
    "judge": "Jev",
    "set": "fresh",
    "total": 12,
-   "handled": 9,
-   "right": 9,
+   "handled": 10,
+   "right": 10,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.75
+   "coverage": 0.8333333333333334
   },
   {
    "judge": "Jev",
@@ -164,12 +164,12 @@
    "judge": "Jev",
    "set": "hard",
    "total": 36,
-   "handled": 18,
-   "right": 18,
+   "handled": 19,
+   "right": 19,
    "wrong": 0,
    "costly": 0,
    "precision": 1,
-   "coverage": 0.5
+   "coverage": 0.5277777777777778
   },
   {
    "judge": "Jev",
@@ -197,12 +197,12 @@
    "judge": "Jev",
    "set": "final3",
    "total": 30,
-   "handled": 19,
-   "right": 18,
-   "wrong": 1,
+   "handled": 16,
+   "right": 16,
+   "wrong": 0,
    "costly": 0,
-   "precision": 0.9473684210526315,
-   "coverage": 0.6
+   "precision": 1,
+   "coverage": 0.5333333333333333
   },
   {
    "judge": "Jev",

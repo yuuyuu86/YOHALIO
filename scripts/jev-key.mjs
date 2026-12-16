@@ -12,7 +12,7 @@ const sec = (args, opts = {}) => execFileSync('/usr/bin/security', args, { encod
 const read = () => { try { return sec(['find-generic-password', '-s', S, '-a', A, '-w']).trim() || null; } catch { return null; } };
 async function check(key) {
   const res = await fetch('https://api.typesafe.ai/v1/systemone', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: 'jev-latest', state: '件名: 明日までにアンケートに回答してください', questions: { kind: { type: 'choice', instructions: 'これは本人がやるべきことか', criteria: { task: 'やるべきこと', not: 'やらなくてよい' } } } }),
+    body: JSON.stringify({ model: 'jev-1.14.0', state: '件名: 明日までにアンケートに回答してください', questions: { kind: { type: 'choice', instructions: 'これは本人がやるべきことか', criteria: { task: 'やるべきこと', not: 'やらなくてよい' } } } }),
     signal: AbortSignal.timeout(30_000) });
   if (!res.ok) return `応答 ${res.status}${res.status === 401 ? '(キーが正しくありません)' : ''}`;
   const j = await res.json(); const a = j.answers?.kind;

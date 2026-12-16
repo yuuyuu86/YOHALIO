@@ -1,5 +1,5 @@
 {
- "at": "2026-12-15T16:29:37.094Z",
+ "at": "2026-12-16T02:43:31.315Z",
  "bar": {
   "precision": 0.95
  },
@@ -79,12 +79,12 @@
    "judge": "ルール+Jev",
    "set": "finalj",
    "total": 20,
-   "handled": 10,
-   "right": 10,
+   "handled": 9,
+   "right": 9,
    "precision": 1,
    "wantN": 15,
-   "coverage": 0.6666666666666666,
-   "missed": 5,
+   "coverage": 0.6,
+   "missed": 6,
    "proposalHits": 0,
    "emptyN": 5,
    "abstainOk": 5
@@ -163,12 +163,12 @@
    "judge": "ルール+Jev+Codex",
    "set": "finalj",
    "total": 20,
-   "handled": 10,
-   "right": 10,
+   "handled": 9,
+   "right": 9,
    "precision": 1,
    "wantN": 15,
-   "coverage": 0.6666666666666666,
-   "missed": 5,
+   "coverage": 0.6,
+   "missed": 6,
    "proposalHits": 0,
    "emptyN": 5,
    "abstainOk": 5
