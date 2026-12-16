@@ -38,3 +38,13 @@
 {"id":"w38","set":"final","title":"新しいスニーカーを見に行く","want":"errand"}
 {"id":"w39","set":"final","title":"眼科で検査","want":"life"}
 {"id":"w40","set":"final","title":"共同研究のミーティング資料","want":"work"}
+{"id": "wp01", "set": "finalpat", "title": "歯医者の定期検診", "want": "life"}
+{"id": "wp02", "set": "finalpat", "title": "マンガを読む", "want": "errand"}
+{"id": "wp03", "set": "finalpat", "title": "ゼミのレジュメを作る", "want": "work"}
+{"id": "wp04", "set": "finalpat", "title": "税金の支払い", "want": "life"}
+{"id": "wp05", "set": "finalpat", "title": "ランニング", "want": "errand"}
+{"id": "wp06", "set": "finalpat", "title": "先生にメールを返す", "want": "work"}
+{"id": "wp07", "set": "finalpat", "title": "パスポートの更新", "want": "life"}
+{"id": "wp08", "set": "finalpat", "title": "YouTubeを見る", "want": "errand"}
+{"id": "wp09", "set": "finalpat", "title": "バイトの面接", "want": "work"}
+{"id": "wp10", "set": "finalpat", "title": "実家に電話", "want": "life"}

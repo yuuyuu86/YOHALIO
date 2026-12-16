@@ -34,3 +34,19 @@
 {"id":"c34","set":"final2","task":"中間テストの勉強","events":["中間テスト"],"want":null}
 {"id":"c35","set":"final2","task":"招待: 委員会(臨時)","events":["委員会"],"want":0}
 {"id":"c36","set":"final2","task":"バイトの面接","events":["バイト"],"want":null}
+{"id": "cp01", "set": "finalpat", "task": "招待: 研究会 - 2027年 1月 9日", "events": ["研究会"], "want": 0}
+{"id": "cp02", "set": "finalpat", "task": "MTG準備", "events": ["MTG"], "want": null}
+{"id": "cp03", "set": "finalpat", "task": "Invitation: Sync with Lee", "events": ["Lee 1on1"], "want": 0}
+{"id": "cp04", "set": "finalpat", "task": "病院", "events": ["歯科クリニック"], "want": 0}
+{"id": "cp05", "set": "finalpat", "task": "レポート提出", "events": ["レポート提出締切"], "want": 0}
+{"id": "cp06", "set": "finalpat", "task": "飲み会の店を予約", "events": ["忘年会"], "want": null}
+{"id": "cp07", "set": "finalpat", "task": "招待: 面接(ABC社)", "events": ["ABC社 最終面接"], "want": 0}
+{"id": "cp08", "set": "finalpat", "task": "合宿の荷造り", "events": ["合宿"], "want": null}
+{"id": "cq01", "set": "finalprep", "task": "発表の準備", "events": ["発表会"], "want": null}
+{"id": "cq02", "set": "finalprep", "task": "面接対策", "events": ["XYZ社 面接"], "want": null}
+{"id": "cq03", "set": "finalprep", "task": "打ち合わせの資料作り", "events": ["打ち合わせ"], "want": null}
+{"id": "cq04", "set": "finalprep", "task": "会議", "events": ["定例会議"], "want": 0}
+{"id": "cq05", "set": "finalprep", "task": "懇親会の会場予約", "events": ["懇親会"], "want": null}
+{"id": "cq06", "set": "finalprep", "task": "招待: 歓迎会", "events": ["新人歓迎会"], "want": 0}
+{"id": "cq07", "set": "finalprep", "task": "勉強会の復習", "events": ["勉強会"], "want": null}
+{"id": "cq08", "set": "finalprep", "task": "健康診断", "events": ["健康診断(学内)"], "want": 0}

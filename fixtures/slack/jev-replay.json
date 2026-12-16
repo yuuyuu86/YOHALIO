@@ -113,10 +113,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.76,
+    "confidence": 0.78,
     "probabilities": {
-     "task": 0.88,
-     "not": 0.12
+     "task": 0.89,
+     "not": 0.11
     }
    }
   },
@@ -131,10 +131,10 @@
    "task": {
     "type": "choice",
     "choice": "not",
-    "confidence": 0.72,
+    "confidence": 0.8,
     "probabilities": {
-     "task": 0.14,
-     "not": 0.86
+     "task": 0.1,
+     "not": 0.9
     }
    }
   },
@@ -149,10 +149,10 @@
    "task": {
     "type": "choice",
     "choice": "not",
-    "confidence": 0.96,
+    "confidence": 0.98,
     "probabilities": {
-     "task": 0.02,
-     "not": 0.98
+     "task": 0.01,
+     "not": 0.99
     }
    }
   },
@@ -221,10 +221,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.58,
+    "confidence": 0.7,
     "probabilities": {
-     "task": 0.79,
-     "not": 0.21
+     "task": 0.85,
+     "not": 0.15
     }
    }
   },
@@ -239,10 +239,10 @@
    "task": {
     "type": "choice",
     "choice": "not",
-    "confidence": 0.98,
+    "confidence": 0.96,
     "probabilities": {
-     "task": 0.01,
-     "not": 0.99
+     "task": 0.02,
+     "not": 0.98
     }
    }
   },
@@ -257,10 +257,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.88,
+    "confidence": 0.9,
     "probabilities": {
-     "task": 0.94,
-     "not": 0.06
+     "task": 0.95,
+     "not": 0.05
     }
    }
   },
@@ -329,10 +329,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.8,
+    "confidence": 0.76,
     "probabilities": {
-     "task": 0.9,
-     "not": 0.1
+     "task": 0.88,
+     "not": 0.12
     }
    }
   },
@@ -347,10 +347,10 @@
    "task": {
     "type": "choice",
     "choice": "not",
-    "confidence": 0.34,
+    "confidence": 0.3,
     "probabilities": {
-     "task": 0.33,
-     "not": 0.67
+     "task": 0.35,
+     "not": 0.65
     }
    }
   },
@@ -401,10 +401,10 @@
    "task": {
     "type": "choice",
     "choice": "not",
-    "confidence": 0.2,
+    "confidence": 0.34,
     "probabilities": {
-     "task": 0.4,
-     "not": 0.6
+     "task": 0.33,
+     "not": 0.67
     }
    }
   },
@@ -419,10 +419,10 @@
    "task": {
     "type": "choice",
     "choice": "not",
-    "confidence": 0.96,
+    "confidence": 0.98,
     "probabilities": {
-     "task": 0.02,
-     "not": 0.98
+     "task": 0.01,
+     "not": 0.99
     }
    }
   },
@@ -437,10 +437,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.72,
+    "confidence": 0.7,
     "probabilities": {
-     "task": 0.86,
-     "not": 0.14
+     "task": 0.85,
+     "not": 0.15
     }
    }
   },
@@ -473,10 +473,10 @@
    "task": {
     "type": "choice",
     "choice": "not",
-    "confidence": 0.78,
+    "confidence": 0.68,
     "probabilities": {
-     "task": 0.11,
-     "not": 0.89
+     "task": 0.16,
+     "not": 0.84
     }
    }
   },
@@ -545,10 +545,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.98,
+    "confidence": 0.96,
     "probabilities": {
-     "task": 0.99,
-     "not": 0.01
+     "task": 0.98,
+     "not": 0.02
     }
    }
   },
@@ -581,10 +581,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.14,
+    "confidence": 0.08,
     "probabilities": {
-     "task": 0.57,
-     "not": 0.43
+     "task": 0.54,
+     "not": 0.46
     }
    }
   },
@@ -599,10 +599,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.8,
+    "confidence": 0.82,
     "probabilities": {
-     "task": 0.9,
-     "not": 0.1
+     "task": 0.91,
+     "not": 0.09
     }
    }
   },
@@ -653,10 +653,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.9,
+    "confidence": 0.88,
     "probabilities": {
-     "task": 0.95,
-     "not": 0.05
+     "task": 0.94,
+     "not": 0.06
     }
    }
   },
@@ -671,10 +671,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.52,
+    "confidence": 0.48,
     "probabilities": {
-     "task": 0.76,
-     "not": 0.24
+     "task": 0.74,
+     "not": 0.26
     }
    }
   },
@@ -707,10 +707,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.44,
+    "confidence": 0.32,
     "probabilities": {
-     "task": 0.72,
-     "not": 0.28
+     "task": 0.66,
+     "not": 0.34
     }
    }
   },
@@ -725,10 +725,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.58,
+    "confidence": 0.46,
     "probabilities": {
-     "task": 0.79,
-     "not": 0.21
+     "task": 0.73,
+     "not": 0.27
     }
    }
   },
@@ -743,10 +743,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.28,
+    "confidence": 0.24,
     "probabilities": {
-     "task": 0.64,
-     "not": 0.36
+     "task": 0.62,
+     "not": 0.38
     }
    }
   },
@@ -851,10 +851,10 @@
    "task": {
     "type": "choice",
     "choice": "task",
-    "confidence": 0.82,
+    "confidence": 0.84,
     "probabilities": {
-     "task": 0.91,
-     "not": 0.09
+     "task": 0.92,
+     "not": 0.08
     }
    }
   },
@@ -905,10 +905,10 @@
    "task": {
     "type": "choice",
     "choice": "not",
-    "confidence": 0.2,
+    "confidence": 0.04,
     "probabilities": {
-     "task": 0.4,
-     "not": 0.6
+     "task": 0.48,
+     "not": 0.52
     }
    }
   },
@@ -986,6 +986,186 @@
   },
   "usage": {
    "input_tokens": 597,
+   "output_tokens": 31
+  }
+ },
+ "sp01": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "task",
+    "confidence": 0.98,
+    "probabilities": {
+     "task": 0.99,
+     "not": 0.01
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 593,
+   "output_tokens": 31
+  }
+ },
+ "sp02": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "not",
+    "confidence": 0.88,
+    "probabilities": {
+     "task": 0.06,
+     "not": 0.94
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 587,
+   "output_tokens": 31
+  }
+ },
+ "sp03": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "task",
+    "confidence": 0.82,
+    "probabilities": {
+     "task": 0.91,
+     "not": 0.09
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 583,
+   "output_tokens": 31
+  }
+ },
+ "sp04": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "task",
+    "confidence": 1,
+    "probabilities": {
+     "task": 1,
+     "not": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 590,
+   "output_tokens": 31
+  }
+ },
+ "sp05": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "not",
+    "confidence": 1,
+    "probabilities": {
+     "task": 0,
+     "not": 1
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 580,
+   "output_tokens": 31
+  }
+ },
+ "sp06": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "not",
+    "confidence": 1,
+    "probabilities": {
+     "task": 0,
+     "not": 1
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 581,
+   "output_tokens": 31
+  }
+ },
+ "sp07": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "task",
+    "confidence": 0.82,
+    "probabilities": {
+     "task": 0.91,
+     "not": 0.09
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 585,
+   "output_tokens": 31
+  }
+ },
+ "sp08": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "task",
+    "confidence": 0.98,
+    "probabilities": {
+     "task": 0.99,
+     "not": 0.01
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 586,
+   "output_tokens": 31
+  }
+ },
+ "sp09": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "not",
+    "confidence": 1,
+    "probabilities": {
+     "task": 0,
+     "not": 1
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 585,
+   "output_tokens": 31
+  }
+ },
+ "sp10": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "task": {
+    "type": "choice",
+    "choice": "task",
+    "confidence": 0.98,
+    "probabilities": {
+     "task": 0.99,
+     "not": 0.01
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 584,
    "output_tokens": 31
   }
  }

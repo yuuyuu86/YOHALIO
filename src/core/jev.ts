@@ -216,7 +216,7 @@ export function jevPriorityVerdict(id: string, res: { answers?: Record<string, J
 
 /* ---- Calendar: is the event at the same time this task, though the names differ? ---- */
 export function jevCalendarRequest(task: { title: string; source?: string | null }, events: { title: string }[]): JevRequest {
-  const criteria: Record<string, string> = { none: 'どの予定とも別のこと(同じ時間に別の予定が入っているだけ)' };
+  const criteria: Record<string, string> = { none: 'どの予定とも別のこと(同じ時間に別の予定が入っているだけ)。その予定のための準備・資料作り・対策・予約・復習・荷造りは、予定そのものではないので別のこと' };
   events.slice(0, 8).forEach((e, i) => { criteria[`e${i}`] = `予定「${clip(e.title, 100)}」と同じこと(呼び方が違うだけ)`; });
   const state = [`タスク: ${clip(task.title, 200)}`, task.source ? `元の文: ${clip(task.source, 600)}` : ''].filter(Boolean).join('\n');
   return { model: JEV_MODEL, state, questions: { same: { type: 'choice', instructions: 'このタスクは、同じ時間にカレンダーに入っている予定のどれかと同じことか。会議の招待やその予定についての連絡なら同じ。名前が似ていても別の集まりなら none。', criteria } } };

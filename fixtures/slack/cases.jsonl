@@ -53,3 +53,13 @@
 {"id":"s53","set":"finalh","who":"小野","direct":true,"broadcast":false,"text":"@自分 例のデータ、どこまで進んでる?締切明日だよね","want":"task"}
 {"id":"s54","set":"finalh","who":"松田","direct":false,"broadcast":true,"text":"@channel 本日の議事録です。次回までの宿題: 各自、担当パートの原稿を書いてくる(全員)","want":"task"}
 {"id":"s55","set":"finalh","who":"山口","direct":true,"broadcast":false,"text":"@自分 ありがとう、助かりました!また今度ご飯行こう","want":"not"}
+{"id": "sp01", "set": "finalpat", "who": "先輩", "direct": true, "broadcast": false, "text": "@自分 明日の資料、印刷しておいてくれる?", "want": "task"}
+{"id": "sp02", "set": "finalpat", "who": "先生", "direct": false, "broadcast": true, "text": "@channel 期末試験の範囲を掲示しました", "want": "not"}
+{"id": "sp03", "set": "finalpat", "who": "友達", "direct": true, "broadcast": false, "text": "@自分 来週の土曜ひま?", "want": "task"}
+{"id": "sp04", "set": "finalpat", "who": "委員長", "direct": false, "broadcast": true, "text": "@channel 全員、明日までに出欠フォーム回答", "want": "task"}
+{"id": "sp05", "set": "finalpat", "who": "先輩", "direct": true, "broadcast": false, "text": "@自分 おつかれ!", "want": "not"}
+{"id": "sp06", "set": "finalpat", "who": "bot", "direct": false, "broadcast": true, "text": "@here デプロイが完了しました", "want": "not"}
+{"id": "sp07", "set": "finalpat", "who": "同僚", "direct": true, "broadcast": false, "text": "@自分 例の件どうなった?", "want": "task"}
+{"id": "sp08", "set": "finalpat", "who": "部長", "direct": false, "broadcast": true, "text": "@channel 合宿費1万円、今月中に振込", "want": "task"}
+{"id": "sp09", "set": "finalpat", "who": "先輩", "direct": true, "broadcast": false, "text": "@自分 写真ありがとう🙏", "want": "not"}
+{"id": "sp10", "set": "finalpat", "who": "先生", "direct": false, "broadcast": true, "text": "@channel 明日のテスト、電卓持参", "want": "not"}
