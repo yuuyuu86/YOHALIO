@@ -9,6 +9,8 @@ import { createHash } from 'node:crypto';
 import { aiPriorityPrompt, parseAiPriority, aiWeightPrompt, parseAiWeight, needsWeight } from '../src/core/priority';
 import { EVAL_NOW, resolveDue, ruleJudge, score, report, padded, hasMessage, compare, consistencyReport, ruleConsistency, type EvalCase, type Metrics, type Prediction, type Consistency, type Weights } from '../src/core/priority-eval';
 import { codexRun } from '../src/main/integrations';
+import { jevPriorityRequest, jevPriorityVerdict, jevWeightRequest, jevWeightVerdict, WEIGHT_LINE, pool } from '../src/core/jev';
+import { jevEval } from './jev-client';
 
 const args = (process.env.EVAL_ARGS ?? '').split(/\s+/).filter(Boolean);
 const cases: EvalCase[] = readFileSync('fixtures/priority/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -56,14 +58,30 @@ describe('priority judges', () => {
     if (args.includes('ai')) { const r = await aiLive(); writeFileSync(REPLAY, JSON.stringify(r.rec, null, 1) + '\n'); ai = r; ms.push(score('AI(Codex)', cases, r.preds)); }
     else { ai = aiReplay(); if (ai) ms.push(score('AI(Codex・記録の再生)', cases, ai.preds)); }
     if (ai?.pad.length) { const withMsg = new Set(cases.filter(hasMessage).map((c) => c.id)); cons.ai = [compare('あいさつ文を前後に足す', ai.preds, ai.pad.filter((p) => withMsg.has(p.id.split('~')[0])), 'same')]; }
+    // Jev: one task per request (`-- jev` asks now; otherwise the recorded answers).
+    const JREP = 'fixtures/priority/jev-replay.json';
+    let jrec: Record<string, unknown> = existsSync(JREP) ? JSON.parse(readFileSync(JREP, 'utf8')) : {};
+    if (args.includes('jev')) { const its = items(cases); const got = await pool(its, 6, async (it) => [it.id, await jevEval(jevPriorityRequest(it, EVAL_NOW)).catch((e) => ({ error: String(e) }))] as const); jrec = Object.fromEntries(got); writeFileSync(JREP, JSON.stringify(jrec, null, 1) + '\n'); }
+    const jp = cases.flatMap((c) => { const v = jrec[c.id] ? jevPriorityVerdict(c.id, jrec[c.id] as never) : null; return v ? [{ id: c.id, level: v.level, reason: `jev ${Math.round(v.conf * 100)}%` }] : []; });
+    if (jp.length) ms.push(score(args.includes('jev') ? 'Jev' : 'Jev(記録の再生)', cases, jp as Prediction[]));
     // Rules, with the AI only telling light errands apart (what the app does in the background).
     const w = weights();
     if (w) { ms.splice(1, 0, score('ルール+AIの私用判定', cases, ruleJudge(cases, EVAL_NOW, w))); cons.hybrid = await ruleConsistency(cases, w); }
+    // The same with Jev telling the kinds apart (what the app does now when Jev is on).
+    const JW = 'fixtures/priority/jev-weight-replay.json';
+    const wcs = cases.filter((c) => needsWeight({ source_text: c.source ?? null, provider: c.provider ?? null }));
+    let jw: Record<string, unknown> = existsSync(JW) ? JSON.parse(readFileSync(JW, 'utf8')) : {};
+    if (args.includes('jev')) { jw = Object.fromEntries(await pool(wcs, 6, async (c) => [c.id, await jevEval(jevWeightRequest(c.title)).catch((e) => ({ error: String(e) }))] as const)); writeFileSync(JW, JSON.stringify(jw, null, 1) + '\n'); }
+    const jwm: Weights = new Map(wcs.flatMap((c) => { const v = jw[c.id] ? jevWeightVerdict(c.id, jw[c.id] as never) : null; return v ? [[c.id, v.weight] as const] : []; }));
+    if (jwm.size) ms.splice(2, 0, score('ルール+Jevの私用判定', cases, ruleJudge(cases, EVAL_NOW, jwm)));
+    // What the app does: Jev's kind when it is fairly sure (WEIGHT_LINE), Codex for the rest.
+    const sure: Weights = new Map(wcs.flatMap((c) => { const v = jw[c.id] ? jevWeightVerdict(c.id, jw[c.id] as never) : null; return v && v.conf >= WEIGHT_LINE ? [[c.id, v.weight] as const] : w?.has(c.id) ? [[c.id, w.get(c.id)!] as const] : []; }));
+    if (jwm.size && w) ms.splice(3, 0, score('ルール+Jevの私用判定(自信がないときはCodex)', cases, ruleJudge(cases, EVAL_NOW, sure)));
     mkdirSync('docs/evals', { recursive: true });
     writeFileSync('docs/evals/priority.md', report(ms) + consistencyReport('ルール', cons.rules) + (cons.hybrid ? consistencyReport('ルール+AIの私用判定', cons.hybrid) : '') + (cons.ai ? consistencyReport('AI(Codex)', cons.ai) : ''));
     writeFileSync('docs/evals/priority.json', JSON.stringify(ms.map(({ misses, ...m }) => ({ ...m, misses: misses.map((x) => x.id) })), null, 1) + '\n');
     console.log(report(ms));
-    const key = (j: string) => (j.startsWith('AI') ? 'ai' : j.includes('私用') ? 'hybrid' : 'rules');
+    const key = (j: string) => (j.startsWith('AI') ? 'ai' : j.startsWith('Jev') ? 'jev' : j.includes('Codex)') ? 'jev-codex' : j.includes('Jevの私用') ? 'jev-hybrid' : j.includes('私用') ? 'hybrid' : 'rules');
     const held = (k: string) => Object.fromEntries((cons[k] ?? []).map((c) => [c.name, c.checked ? c.held / c.checked : 1]));
     if (args.includes('baseline')) { writeFileSync(BASE, JSON.stringify(Object.fromEntries(ms.map((m) => [key(m.judge), { accuracy: m.accuracy, severe: m.severe, consistency: held(key(m.judge)) }])), null, 1) + '\n'); return; }
     const base = existsSync(BASE) ? JSON.parse(readFileSync(BASE, 'utf8')) as Record<string, { accuracy: number; severe: number; consistency?: Record<string, number> }> : {};

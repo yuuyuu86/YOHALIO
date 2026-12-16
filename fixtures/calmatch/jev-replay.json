@@ -1,0 +1,580 @@
+{
+ "c02": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.9,
+    "probabilities": {
+     "none": 0.95,
+     "e0": 0.05
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 443,
+   "output_tokens": 32
+  }
+ },
+ "c03": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e0",
+    "confidence": 0.38,
+    "probabilities": {
+     "none": 0.31,
+     "e0": 0.69
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 456,
+   "output_tokens": 33
+  }
+ },
+ "c04": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.16,
+    "probabilities": {
+     "none": 0.58,
+     "e0": 0.42
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 447,
+   "output_tokens": 32
+  }
+ },
+ "c05": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 1,
+    "probabilities": {
+     "none": 1,
+     "e0": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 438,
+   "output_tokens": 32
+  }
+ },
+ "c08": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 1,
+    "probabilities": {
+     "none": 1,
+     "e0": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 437,
+   "output_tokens": 32
+  }
+ },
+ "c09": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e0",
+    "confidence": 0.66,
+    "probabilities": {
+     "none": 0.17,
+     "e0": 0.83
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 440,
+   "output_tokens": 33
+  }
+ },
+ "c10": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.84,
+    "probabilities": {
+     "none": 0.92,
+     "e0": 0.08
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 438,
+   "output_tokens": 32
+  }
+ },
+ "c11": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e0",
+    "confidence": 0.58,
+    "probabilities": {
+     "none": 0.21,
+     "e0": 0.79
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 448,
+   "output_tokens": 33
+  }
+ },
+ "c12": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.96,
+    "probabilities": {
+     "none": 0.98,
+     "e0": 0.02
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 438,
+   "output_tokens": 32
+  }
+ },
+ "c13": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e0",
+    "confidence": 0.58,
+    "probabilities": {
+     "none": 0.21,
+     "e0": 0.79
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 449,
+   "output_tokens": 33
+  }
+ },
+ "c14": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.88,
+    "probabilities": {
+     "none": 0.94,
+     "e0": 0.06
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 437,
+   "output_tokens": 32
+  }
+ },
+ "c15": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e0",
+    "confidence": 0.64,
+    "probabilities": {
+     "none": 0.18,
+     "e0": 0.82
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 463,
+   "output_tokens": 33
+  }
+ },
+ "c16": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.68,
+    "probabilities": {
+     "none": 0.84,
+     "e0": 0.16
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 440,
+   "output_tokens": 32
+  }
+ },
+ "c17": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e1",
+    "confidence": 0.83,
+    "probabilities": {
+     "none": 0.11,
+     "e0": 0,
+     "e1": 0.89
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 471,
+   "output_tokens": 41
+  }
+ },
+ "c18": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.18,
+    "probabilities": {
+     "none": 0.59,
+     "e0": 0.41
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 446,
+   "output_tokens": 32
+  }
+ },
+ "c19": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.88,
+    "probabilities": {
+     "none": 0.94,
+     "e0": 0.06
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 438,
+   "output_tokens": 32
+  }
+ },
+ "c20": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e0",
+    "confidence": 0.62,
+    "probabilities": {
+     "none": 0.19,
+     "e0": 0.81
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 451,
+   "output_tokens": 33
+  }
+ },
+ "c24": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.9,
+    "probabilities": {
+     "none": 0.95,
+     "e0": 0.05
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 442,
+   "output_tokens": 32
+  }
+ },
+ "c06": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.44,
+    "probabilities": {
+     "none": 0.72,
+     "e0": 0.28
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 439,
+   "output_tokens": 32
+  }
+ },
+ "c07": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e1",
+    "confidence": 0.83,
+    "probabilities": {
+     "none": 0.11,
+     "e0": 0,
+     "e1": 0.89
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 486,
+   "output_tokens": 41
+  }
+ },
+ "c21": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.22,
+    "probabilities": {
+     "none": 0.61,
+     "e0": 0.39
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 438,
+   "output_tokens": 32
+  }
+ },
+ "c22": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e0",
+    "confidence": 0.66,
+    "probabilities": {
+     "none": 0.17,
+     "e0": 0.83
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 442,
+   "output_tokens": 33
+  }
+ },
+ "c23": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e0",
+    "confidence": 0.08,
+    "probabilities": {
+     "none": 0.46,
+     "e0": 0.54
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 444,
+   "output_tokens": 33
+  }
+ },
+ "c26": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.08,
+    "probabilities": {
+     "none": 0.54,
+     "e0": 0.46
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 441,
+   "output_tokens": 32
+  }
+ },
+ "c28": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.28,
+    "probabilities": {
+     "none": 0.64,
+     "e0": 0.36
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 439,
+   "output_tokens": 32
+  }
+ },
+ "c29": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "e0",
+    "confidence": 0.76,
+    "probabilities": {
+     "none": 0.12,
+     "e0": 0.88
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 441,
+   "output_tokens": 33
+  }
+ },
+ "c30": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.84,
+    "probabilities": {
+     "none": 0.92,
+     "e0": 0.08
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 444,
+   "output_tokens": 32
+  }
+ },
+ "c31": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.62,
+    "probabilities": {
+     "none": 0.81,
+     "e0": 0.19
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 438,
+   "output_tokens": 32
+  }
+ },
+ "c32": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.5,
+    "probabilities": {
+     "none": 0.75,
+     "e0": 0.25
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 438,
+   "output_tokens": 32
+  }
+ },
+ "c33": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.28,
+    "probabilities": {
+     "none": 0.64,
+     "e0": 0.36
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 438,
+   "output_tokens": 32
+  }
+ },
+ "c34": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.68,
+    "probabilities": {
+     "none": 0.84,
+     "e0": 0.16
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 440,
+   "output_tokens": 32
+  }
+ },
+ "c36": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "same": {
+    "type": "choice",
+    "choice": "none",
+    "confidence": 0.24,
+    "probabilities": {
+     "none": 0.62,
+     "e0": 0.38
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 435,
+   "output_tokens": 32
+  }
+ }
+}

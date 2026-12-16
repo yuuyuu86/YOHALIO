@@ -95,7 +95,9 @@ export const titleOf = (text: string) => (text.split('\n').map((l) => l.replace(
 
 /** One message waiting to be judged. `direct`: mentions you. `broadcast`: @channel/@here/@everyone or a user group. */
 export type Candidate = { id: string; channel: string; who: string; text: string; direct: boolean; broadcast: boolean };
-export type Verdict = { id: string; task: boolean; title?: string; due?: string | null; start?: number | null; end?: number | null };
+export type Verdict = { id: string; task: boolean; title?: string; due?: string | null; start?: number | null; end?: number | null;
+  /** Who judged it (for the record of AI judgements) and how sure. Rules leave these out. */
+  engine?: 'jev' | 'codex'; conf?: number; probs?: Record<string, number> };
 /** Decides which messages are tasks for the user. AI when available; otherwise the rules in `ruleJudge`. */
 export type Judge = (items: Candidate[], now: number) => Promise<Verdict[]>;
 
@@ -213,6 +215,7 @@ export async function syncSlack(db: DatabaseSync, svc: Service, cred: SlackCred,
         const sentAt = Math.round(Number(c.id.split(':')[2]) * 1000) || now; const tm = checkTimes(v, c.text, sentAt);
         const res = svc.ingest({ externalId: c.id, text: `${c.text}\n— ${c.who}`, recipient: 'self', sourceUrl: link(c.id), sentAt, judged: { title: v.title || titleOf(c.text), dueDate: tm.due, startAt: tm.start, endAt: tm.end, reason: c.direct ? 'Slackで自分宛てに頼まれている' : 'Slackの全員宛ての連絡で、自分の対応が必要' } }, 'int_slack');
         if (res.ok && !res.data.duplicate) n++;
+        if (res.ok && res.data.taskId && v.engine) svc.judgments.record({ taskId: res.data.taskId, decision: 'slack', aiValue: 'task', conf: v.conf ?? null, engine: v.engine, probs: v.probs ?? null });
       }
       if (v) db.prepare('INSERT OR IGNORE INTO slack_seen(id,at) VALUES(?,?)').run(c.id, now); // unjudged ones are retried next time
     }

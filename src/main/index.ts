@@ -1,10 +1,12 @@
 import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, powerSaveBlocker, powerMonitor, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
-import { splitOnCalendar } from '../core/calmatch';
+import { splitOnCalendar, nearOthers } from '../core/calmatch';
+import { STACKABLE, trainStack, applyStack, stackStatus, type StackModel } from '../core/stack';
+import { DECISIONS, DECISION_LABEL, type Decision } from '../core/judgments';
 import { PopWatch } from '../core/popwatch';
 import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, CAL_AHEAD_DAYS, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
 import { runPrep } from './prep-runner';
-import { aiJudgePrompt, parseAiJudge, ruleJudge, slackChannels, slackPrivateAllowed, slackTest, slackThread, syncSlack, type Judge, type SlackCred, type SlackPrefs } from './slack';
+import { aiJudgePrompt, parseAiJudge, ruleJudge, slackChannels, slackPrivateAllowed, slackTest, slackThread, syncSlack, type Judge, type Verdict, type SlackCred, type SlackPrefs } from './slack';
 import { CalendarMirror } from '../core/calendar';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
@@ -12,11 +14,11 @@ import { validateGasUrl, validateApiKey } from '../core/credentials';
 import { z } from 'zod';
 import { openDb, localDay } from '../core/db';
 import { Service, effectivePriority } from '../core/service';
-import { runTriage, suggestions, type Ask, type TriageRunResult } from '../core/triage-run';
+import { runTriage, type Stacker, suggestions, type Ask, type TriageRunResult } from '../core/triage-run';
 import { runProjectSort, projectProposals } from '../core/projsort-run';
 import { sameProject } from '../core/projsort';
 import { readKeychainJevKey } from './keychain';
-import { JEV_MODEL, readChoice, type JevAsk, type JevAnswer, type JevRequest } from '../core/jev';
+import { JEV_MODEL, readChoice, pool as jevPool, jevSlackRequest, jevSlackVerdict, jevWeightRequest, jevWeightVerdict, jevCalendarRequest, jevCalendarVerdict, WEIGHT_LINE, CAL_SAME_LINE, type JevAsk, type JevAnswer, type JevRequest } from '../core/jev';
 import { aiPriorityPrompt, parseAiPriority, dueMs, LEVEL_SCORE, aiWeightPrompt, parseAiWeight, needsWeight } from '../core/priority';
 import { Runner, type Job } from '../core/runner';
 import { startDemoJob, tick } from '../core/demoexec';
@@ -228,12 +230,26 @@ async function syncSlackNow(): Promise<SlackStatus> {
   slackSyncing = true;
   try {
     let st: SlackStatus;
-    // Codex decides what is a task (strict); without it, only direct mentions that read as requests.
-    const judge: Judge = aiPrefs().codex ? async (items, now) => {
+    // Jev decides what is a request (one message per call; titles come from the text, times from the date reader).
+    // Codex judges what Jev could not answer; without either, only direct mentions that read as requests.
+    const codexJudge: Judge | null = aiPrefs().codex ? async (items, now) => {
       for (let i = 0; ; i++) {
-        try { const v = parseAiJudge(await codexRun(aiJudgePrompt(items, now), 180_000), items); if (v) return v; return ruleJudge(items, now); }
+        try { const v = parseAiJudge(await codexRun(aiJudgePrompt(items, now), 180_000), items); if (v) return v.map((x) => ({ ...x, engine: 'codex' as const })); return ruleJudge(items, now); }
         catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); }
       }
+    } : null;
+    const jev = jevAsk();
+    const judge: Judge = jev || codexJudge ? async (items, now) => {
+      const out: Verdict[] = [];
+      const st = stacker();
+      if (jev) for (const v of await jevPool(items, 4, async (c) => { try { return jevSlackVerdict(c.id, await jev(jevSlackRequest(c, now)), c.direct); } catch { return null; } })) {
+        if (!v) continue;
+        const s = st?.('slack', v.probs);
+        out.push(s ? { ...v, task: s.label === 'task', conf: s.p } : v);
+      }
+      const left = items.filter((c) => !out.some((v) => v.id === c.id));
+      if (left.length) out.push(...await (codexJudge ?? ruleJudge)(left, now));
+      return out;
     } : ruleJudge;
     try { const r = await syncSlack(db, svc, cred, p, Date.now(), judge); st = { ...prev, at: Date.now(), ok: true, count: r.count, message: undefined }; }
     catch (e) { st = { ...prev, at: Date.now(), ok: false, message: errMsg(e) }; }
@@ -290,13 +306,59 @@ async function triageNow(): Promise<TriageRunResult | null> {
   try {
     const ai: Ask | null = aiPrefs().codex ? async (p) => { for (let i = 0; ; i++) { try { return await codexRun(p, 180_000); } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } } } : null;
     const jev = jevAsk();
-    const r = await runTriage(svc, { ai, jev, auto: triagePrefs().auto });
+    const r = await runTriage(svc, { ai, jev, auto: triagePrefs().auto, stack: stacker() });
     // Then put tasks into projects (names written in them always; the AI when on).
     const ps = await runProjectSort(svc, { ai, jev }).catch(() => null);
-    if (r.judged || ps?.moved) notifyAll();
+    const cal = jev ? await calCheck(jev).catch(() => 0) : 0;
+    if (r.judged || ps?.moved || cal) notifyAll();
     return r;
   } catch { return null; } finally { triaging = false; }
 }
+/**
+ * A task whose time matches a calendar event with another name (「歯医者」 and 「〇〇デンタルクリニック 定期検診」): Jev says whether it is the same thing.
+ * Only tasks the name rule could not settle are asked, once per time. Same: the task is not put on the calendar again.
+ */
+async function calCheck(jev: JevAsk): Promise<number> {
+  if (!gasPrefs().calendar) return 0;
+  const unchecked = svc.calUnchecked(); if (!unchecked.size) return 0;
+  const now = Date.now();
+  const evs = new CalendarMirror(db, 'ws_default', 'int_gcal_gas').timedBetween(now - 86_400_000, now + (CAL_AHEAD_DAYS + 1) * 86_400_000);
+  const ts = svc.listTasks().filter((t) => unchecked.has(t.id) && t.scheduled_at !== null && t.scheduled_at > now - 86_400_000 && !['completed', 'cancelled'].includes(t.status) && !t.cal_unmatch).slice(0, 40);
+  let same = 0;
+  for (const t of ts) {
+    const others = nearOthers(t, evs);
+    if (!others.length) continue; // nothing to ask yet (an event may still come in with the next calendar sync)
+    try {
+      const v = jevCalendarVerdict(await jev(jevCalendarRequest({ title: t.title, source: t.source_text }, others)), others.length);
+      if (!v) continue;
+      const s = stacker()?.('calendar', v.probs);
+      const isSame = s ? s.label === 'same' && s.p >= CAL_SAME_LINE : v.index !== null && v.p >= CAL_SAME_LINE;
+      const at = isSame ? others[v.index ?? 0].startAt : null;
+      svc.setCalSame(t.id, t.scheduled_at!, at, { conf: v.p, probs: v.probs }); if (at !== null) same++;
+    } catch { /* the next round tries again */ }
+  }
+  return same;
+}
+/* ---- The small model stacked on Jev, trained on the user's corrections (src/core/stack.ts). Retrained at start and every 6 hours. ---- */
+const stackModels = () => getSetting<Partial<Record<Decision, StackModel>>>('stack_models', {});
+function retrainStacks() {
+  const out: Partial<Record<Decision, StackModel>> = {};
+  for (const d of Object.keys(STACKABLE) as Decision[]) { const m = trainStack(d, svc.judgments.labeled(d)); if (m) out[d] = m; }
+  putSetting('stack_models', out);
+}
+setTimeout(() => { try { retrainStacks(); } catch { /* next time */ } }, 30_000);
+setInterval(() => { try { retrainStacks(); } catch { /* next time */ } }, 6 * 3_600_000);
+/** The models in use (those that beat Jev on the user's own corrections), as one function. Null when none is. */
+function stacker(): Stacker | null {
+  const ms = stackModels(); if (!Object.values(ms).some((m) => m?.use)) return null;
+  return (d, probs) => { const m = ms[d]; return m?.use ? applyStack(m, probs) : null; };
+}
+handle('judgmentStats', null, () => {
+  const ms = stackModels();
+  return { stats: svc.judgments.stats(), stack: DECISIONS.map((d) => ({ decision: d, label: DECISION_LABEL[d], n: svc.judgments.labeled(d).length, status: stackStatus(d, svc.judgments.labeled(d).length, ms[d]) })) };
+});
+handle('setTaskWeight', z.object({ taskId: idS, weight: z.enum(['work', 'errand', 'life']) }), (a) => svc.setTaskWeight(a.taskId, a.weight));
+handle('setCalUnmatch', z.object({ taskId: idS, different: z.boolean() }), (a) => { const r = svc.setCalUnmatch(a.taskId, a.different); notifyAll(); return r; });
 let triageTimer: ReturnType<typeof setTimeout> | undefined;
 const triageSoon = () => { clearTimeout(triageTimer); triageTimer = setTimeout(() => void triageNow(), 1500); };
 setInterval(() => void triageNow(), 5 * 60_000);
@@ -311,13 +373,26 @@ handle('triageRun', null, async () => { const r = await triageNow(); return r ? 
 /** In the background, AI tells light errands apart from work for tasks the user typed in (rules cannot). Quietly skipped when Codex is off or busy. */
 let weighing = false;
 async function weighTasks() {
-  if (!aiPrefs().codex || weighing) return;
-  const todo = svc.listTasks().filter((t) => t.weight === null && needsWeight(t) && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status)).slice(0, 40);
+  const jev = jevAsk();
+  if ((!aiPrefs().codex && !jev) || weighing) return;
+  const todo = svc.listTasks().filter((t) => t.weight === null && t.weight_by !== 'user' && needsWeight(t) && !['completed', 'cancelled', 'detected', 'triaged'].includes(t.status)).slice(0, 40);
   if (!todo.length) return;
   weighing = true;
   try {
-    const vs = parseAiWeight(await codexRun(aiWeightPrompt(todo.map((t) => ({ id: t.id, title: t.title }))), 180_000), todo.map((t) => t.id)) ?? [];
-    if (vs.length) { svc.setAiWeights(vs); notifyAll(); }
+    // Jev first; it is used when fairly sure (WEIGHT_LINE). Codex takes the rest (on the examples this matched Codex alone).
+    let left = todo;
+    if (jev) {
+      const st = stacker();
+      const got = (await jevPool(todo, 4, async (t) => {
+        try { const v = jevWeightVerdict(t.id, await jev(jevWeightRequest(t.title))); const s = v ? st?.('weight', v.probs) : null; return v && s ? { ...v, weight: s.label as 'work' | 'errand' | 'life', conf: s.p } : v; } catch { return null; }
+      })).filter((v) => v && v.conf >= WEIGHT_LINE) as { id: string; weight: 'work' | 'errand' | 'life'; conf: number; probs: Record<string, number> }[];
+      if (got.length) { svc.setAiWeights(got, 'jev'); notifyAll(); }
+      left = todo.filter((t) => !got.some((v) => v.id === t.id));
+    }
+    if (left.length && aiPrefs().codex) {
+      const vs = parseAiWeight(await codexRun(aiWeightPrompt(left.map((t) => ({ id: t.id, title: t.title }))), 180_000), left.map((t) => t.id)) ?? [];
+      if (vs.length) { svc.setAiWeights(vs, 'codex'); notifyAll(); }
+    }
   } catch { /* busy, offline or over the limit: the next round tries again */ } finally { weighing = false; }
 }
 let weighTimer: ReturnType<typeof setTimeout> | undefined;
@@ -430,7 +505,10 @@ function computePlan(): PlanView {
   // Tasks with a set time stay at that time; the rest fill the free time around them.
   const durOf = (t: { scheduled_at: number | null; scheduled_end: number | null; estimated_minutes: number | null }) => Math.max(15, Math.round(((t.scheduled_end ?? 0) - (t.scheduled_at ?? 0)) / 60000) || t.estimated_minutes || 60);
   // A task that is already an event on the calendar (an invite mail, a meeting message) is not put on the calendar again.
-  const { onCalendar } = splitOnCalendar(all, mirror ? mirror.timedBetween(day0.getTime() - 7 * 86_400_000, day0.getTime() + (CAL_AHEAD_DAYS + 1) * 86_400_000) : []);
+  // The user's "it is another thing" always wins; Jev's "same" covers names the rule could not match.
+  const calSame = svc.calSame();
+  const { onCalendar } = splitOnCalendar(all, mirror ? mirror.timedBetween(day0.getTime() - 7 * 86_400_000, day0.getTime() + (CAL_AHEAD_DAYS + 1) * 86_400_000) : [], { different: svc.calUnmatched(), same: calSame });
+  for (const id of onCalendar.keys()) if (!calSame.has(id)) svc.noteCalMatch(id);
   const timed = tasks.filter((t) => !onCalendar.has(t.id)).filter((t) => t.scheduled_at !== null && t.scheduled_at >= day0.getTime() && t.scheduled_at < day0.getTime() + 86_400_000)
     .map((t) => ({ t, start: toDayMin(t.scheduled_at!), end: Math.min(24 * 60, toDayMin(t.scheduled_at!) + durOf(t)) }));
   const timedIds = new Set(timed.map((x) => x.t.id));
@@ -450,6 +528,7 @@ function computePlan(): PlanView {
     schedule: sc,
     events: week.map((e) => ({ eventId: e.eventId, title: e.title, startAt: e.startAt, endAt: e.endAt })),
     // Tasks with a set time over the next two weeks (shown on the week calendar, written to Google Calendar).
+    onCalendar: [...onCalendar].map(([taskId, e]) => ({ taskId, eventTitle: e.title, byJev: calSame.has(taskId) })),
     scheduled: all.filter((t) => !onCalendar.has(t.id) && t.scheduled_at !== null && t.scheduled_at >= mon.getTime() && t.scheduled_at < day0.getTime() + 15 * 86_400_000)
       .map((t) => ({ taskId: t.id, title: t.title, startAt: t.scheduled_at!, endAt: t.scheduled_at! + durOf(t) * 60_000 })),
   };

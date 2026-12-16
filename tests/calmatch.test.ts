@@ -22,9 +22,9 @@ describe('same meeting or not', () => {
     ['招待: 1年生 Group Presentation Retake - 2027年 1月 12日 (火) 午後3:15', '1年生 Group Presentation Retake', true],
     ['Invitation: Weekly sync @ Wed Dec 16, 2026 7:50pm', 'Weekly Sync', true],
     ['@me 12/16 14:00から面談お願いします', '面談(田中さん)', false],       // a message, not the event's name
-    ['事前チェックの資料を作る', '事前チェック', true],                     // contains the event name
+    ['事前チェックの資料を作る', '事前チェック', false],                    // one name inside the other: asked to Jev, not decided by the rule
     ['事前チェック', '最終チェック', false],
-    ['電力PJ', '電力PJ 定例', true],
+    ['電力PJ', '電力PJ 定例', false],
     ['英語の課題', '数学の授業', false],
   ])('%s / %s → %s', (a, b, want) => expect(sameName(a, b)).toBe(want));
 });
@@ -66,5 +66,18 @@ describe('split: on the calendar already vs to be put on it', () => {
   it('with no calendar connected, nothing is held back', () => {
     const tasks = [task('a', '招待: 事前チェック - 2026年 12月 16日 (水) 午後7:50', T(16, 19, 50))];
     expect(splitOnCalendar(tasks, []).rest).toHaveLength(1);
+  });
+});
+
+describe('names the rule cannot settle go to Jev', () => {
+  it('a near event with a partly shared name is a question, not a match', async () => {
+    const { nearOthers, splitOnCalendar } = await import('../src/core/calmatch');
+    const at = new Date('2026-12-16T15:00:00+09:00').getTime();
+    const task = { id: 't', title: '英語の小テストの勉強', scheduled_at: at };
+    const ev = [{ title: '英語の小テスト', startAt: at, endAt: at + 3_600_000 }];
+    expect(nearOthers(task, ev)).toHaveLength(1);
+    expect(splitOnCalendar([task], ev).onCalendar.size).toBe(0);
+    expect(splitOnCalendar([task], ev, { same: new Map([['t', at]]) }).onCalendar.size).toBe(1); // Jev said it is the same
+    expect(splitOnCalendar([{ ...task, title: '英語の小テスト' }], ev, { different: new Set(['t']) }).onCalendar.size).toBe(0); // the user said it is not
   });
 });

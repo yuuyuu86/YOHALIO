@@ -2,7 +2,7 @@
 import type { Service } from './service';
 import { ruleSort, aiSortPrompt, parseAiSort, combine, autoTarget, proposals, sameProject, type SortItem, type SortVerdict } from './projsort';
 import { FROM, body, who, type Ask } from './triage-run';
-import { jevSortRequest, jevSortVerdict, pool, type JevAsk } from './jev';
+import { jevSortRequest, jevSortVerdict, jevProjectAnswers, pool, type JevAsk } from './jev';
 
 export interface SortRunResult { judged: number; moved: number; created: number }
 
@@ -24,7 +24,12 @@ export async function runProjectSort(svc: Service, opts: { ai: Ask | null; jev?:
     const ai: Map<string, SortVerdict> = new Map();
     if (opts.jev && left.length) {
       const ask = opts.jev;
-      const got = await pool(left, 4, async (it) => { try { const { req, options } = jevSortRequest(it, ps, courses); return jevSortVerdict(it.id, await ask(req), options); } catch { return null; } });
+      const got = await pool(left, 4, async (it) => {
+        const pre = jevProjectAnswers.get(it.id); jevProjectAnswers.delete(it.id);
+        // An answer from the inbox request counts only if the project still exists (or is a course with no project yet).
+        if (pre && (!pre.project || ps.some((p) => p.id === pre.project))) return pre;
+        try { const { req, options } = jevSortRequest(it, ps, courses); return jevSortVerdict(it.id, await ask(req), options); } catch { return null; }
+      });
       for (const v of got) if (v) ai.set(v.id, v);
     }
     // Codex: what Jev could not place (and the names of things with no project yet, which Jev cannot write).
@@ -37,14 +42,17 @@ export async function runProjectSort(svc: Service, opts: { ai: Ask | null; jev?:
       if (!v || (!anyAi && !v.project && !v.newName)) { if (anyAi) { svc.markProjectSorted(it.id, null, 0, ''); res.judged++; } continue; }
       res.judged++;
       const t = autoTarget(v);
-      if (t && 'project' in t) { if (svc.autoProject(it.id, t.project, v.by, v.reason)) res.moved++; continue; }
+      // The AI's verdicts are recorded (the rules' are not: they only act on names written in the task).
+      const note = (value: string) => { if (v.by === 'ai') svc.judgments.record({ taskId: it.id, decision: 'project', aiValue: value, conf: v.confidence, engine: v.engine === 'jev' ? 'jev' : 'codex', probs: v.probs ?? null }); };
+      if (t && 'project' in t) { if (svc.autoProject(it.id, t.project, v.by, v.reason)) { res.moved++; note(t.project); } continue; }
       if (t && 'course' in t) {
         const before = projects().length;
         const p = svc.ensureProject(t.course, sameProject);
-        if (p.ok && svc.autoProject(it.id, p.data.id, v.by, v.reason)) { res.moved++; if (projects().length > before) res.created++; }
+        if (p.ok && svc.autoProject(it.id, p.data.id, v.by, v.reason)) { res.moved++; note(p.data.id); if (projects().length > before) res.created++; }
         continue;
       }
       svc.markProjectSorted(it.id, v.newName, v.confidence, v.reason);
+      note('none');
     }
   }
   return res;

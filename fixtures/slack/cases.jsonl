@@ -1,0 +1,40 @@
+{"id":"s01","set":"dev","who":"佐藤","direct":true,"broadcast":false,"text":"@自分 明日の授業で使うスライド、今日中に共有フォルダに上げてもらえる?","want":"task"}
+{"id":"s02","set":"dev","who":"田中","direct":false,"broadcast":true,"text":"@channel 本日の定例はお休みです。来週またよろしくお願いします。","want":"not"}
+{"id":"s03","set":"dev","who":"鈴木","direct":true,"broadcast":false,"text":"@自分 昨日はありがとう!めっちゃ助かった🙏","want":"not"}
+{"id":"s04","set":"dev","who":"実行委員長","direct":false,"broadcast":true,"text":"@channel 全員、12/18(金)までにシフト希望をフォームで提出してください。未提出の人は勝手に割り振ります。","want":"task"}
+{"id":"s05","set":"dev","who":"高橋","direct":true,"broadcast":false,"text":"@自分 @山本 どっちか一人、金曜の買い出し行ける人いる?","want":"task"}
+{"id":"s06","set":"dev","who":"伊藤","direct":false,"broadcast":true,"text":"@here 部室の鍵、職員室に返しておきました。","want":"not"}
+{"id":"s07","set":"dev","who":"渡辺","direct":true,"broadcast":false,"text":"@自分 この前の議事録、どこに置いたっけ?","want":"task"}
+{"id":"s08","set":"dev","who":"中村","direct":false,"broadcast":true,"text":"@channel 冬のLT会やります!登壇者募集中です。興味ある人はスレッドへ。","want":"not"}
+{"id":"s09","set":"dev","who":"小林","direct":true,"broadcast":false,"text":"@自分 レビューお願いしてたPR、マージしておいたので確認不要です!","want":"not"}
+{"id":"s10","set":"dev","who":"加藤","direct":false,"broadcast":true,"text":"@channel 明日10時から避難訓練です。全員参加なので、9:50に中庭に集合してください。","want":"task"}
+{"id":"s11","set":"dev","who":"吉田","direct":true,"broadcast":false,"text":"@自分 おつかれ〜 今日のゼミ面白かったね","want":"not"}
+{"id":"s12","set":"dev","who":"山田","direct":true,"broadcast":false,"text":"@自分 来週の発表資料、ざっくりでいいから水曜までに見せてほしい","want":"task"}
+{"id":"s13","set":"dev","who":"佐々木","direct":false,"broadcast":true,"text":"@channel @山口 さん、会場予約の件お願いします","want":"not"}
+{"id":"s14","set":"dev","who":"松本","direct":false,"broadcast":true,"text":"@channel 新メンバーの井上さんが今日から参加です。よろしくお願いします!","want":"not"}
+{"id":"s15","set":"dev","who":"井上","direct":true,"broadcast":false,"text":"@自分 Wi-Fiのパスワード教えてもらえますか?","want":"task"}
+{"id":"s16","set":"dev","who":"木村","direct":false,"broadcast":true,"text":"@channel 打ち上げの出欠、今日中にスタンプで教えてください🙆‍♂️🙅","want":"task"}
+{"id":"s17","set":"dev","who":"林","direct":true,"broadcast":false,"text":"@自分 FYI: 仕様書を更新しました。特に対応は不要です。","want":"not"}
+{"id":"s18","set":"dev","who":"清水","direct":false,"broadcast":true,"text":"@channel サーバーが落ちてます。復旧作業中なので、しばらくお待ちください。","want":"not"}
+{"id":"s19","set":"dev","who":"山崎","direct":true,"broadcast":false,"text":"@自分 Please send me the final report by Friday.","want":"task"}
+{"id":"s20","set":"dev","who":"森","direct":false,"broadcast":true,"text":"@channel 落とし物:黒い折りたたみ傘が会議室にありました。心当たりのある方は受付まで。","want":"not"}
+{"id":"s21","set":"dev","who":"阿部","direct":true,"broadcast":false,"text":"@自分 了解です!","want":"not"}
+{"id":"s22","set":"dev","who":"池田","direct":false,"broadcast":true,"text":"@channel 年末調整の書類、まだの人は12/20までに総務へ提出をお願いします。","want":"task"}
+{"id":"s23","set":"dev","who":"橋本","direct":true,"broadcast":false,"text":"@自分 明日のMTG、15時から16時に変更になりました。","want":"task"}
+{"id":"s24","set":"dev","who":"石川","direct":false,"broadcast":true,"text":"@here 今週の議事録はこちらです → (リンク)","want":"not"}
+{"id":"s25","set":"dev","who":"前田","direct":true,"broadcast":false,"text":"@自分 もし時間あったらでいいんだけど、この記事読んで感想くれたら嬉しい。無理しないでね","want":"task"}
+{"id":"s26","set":"final","who":"藤田","direct":true,"broadcast":false,"text":"@自分 金曜の飲み会の店、予約しておいてもらってもいい?4人で19時から","want":"task"}
+{"id":"s27","set":"final","who":"後藤","direct":false,"broadcast":true,"text":"@channel 来月から会議室の予約方法が変わります。詳細はWikiをご覧ください。","want":"not"}
+{"id":"s28","set":"final","who":"岡田","direct":true,"broadcast":false,"text":"@自分 さっき送った見積もり、金額間違ってたので修正版を確認してほしいです🙏","want":"task"}
+{"id":"s29","set":"final","who":"長谷川","direct":false,"broadcast":true,"text":"@channel 全員、明日までに健康チェックシートを提出してください(未提出だと入館できません)","want":"task"}
+{"id":"s30","set":"final","who":"村上","direct":true,"broadcast":false,"text":"@自分 誕生日おめでとう🎉","want":"not"}
+{"id":"s31","set":"final","who":"近藤","direct":false,"broadcast":true,"text":"@channel @近藤チーム 資料の最終版、各自確認しておいてください","want":"not"}
+{"id":"s32","set":"final","who":"石井","direct":true,"broadcast":false,"text":"@自分 Could you join the call at 3pm today? We need your input on the budget.","want":"task"}
+{"id":"s33","set":"final","who":"坂本","direct":false,"broadcast":true,"text":"@here 今日のランチ、駅前の新しいカレー屋行く人いる?","want":"not"}
+{"id":"s34","set":"final","who":"遠藤","direct":true,"broadcast":false,"text":"@自分 例の件、先方からOKもらえたので進めて大丈夫です!あとはお任せします","want":"task"}
+{"id":"s35","set":"final","who":"青木","direct":false,"broadcast":true,"text":"@channel 本日17時でアンケートを締め切りました。ご協力ありがとうございました。","want":"not"}
+{"id":"s36","set":"final","who":"藤井","direct":true,"broadcast":false,"text":"@自分 共有ありがとう、確認しました👍","want":"not"}
+{"id":"s37","set":"final","who":"西村","direct":false,"broadcast":true,"text":"@channel 名札を作るので、まだ写真を送っていない人は今週中にDMで送ってください","want":"task"}
+{"id":"s38","set":"final","who":"福田","direct":true,"broadcast":false,"text":"@自分 今度のハッカソン、もし興味あれば一緒に出ない?","want":"task"}
+{"id":"s39","set":"final","who":"太田","direct":false,"broadcast":true,"text":"@channel 社内報12月号を公開しました📰","want":"not"}
+{"id":"s40","set":"final","who":"三浦","direct":true,"broadcast":false,"text":"@自分 @藤原 さんに頼んだ件、進捗どうなってるか知ってる?","want":"task"}

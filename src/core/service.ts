@@ -1,5 +1,6 @@
 import { THRESHOLDS } from './triage';
-import { autoPriority, dueMs, type Weight } from './priority';
+import { autoPriority, dueMs, levelOf, type Weight } from './priority';
+import { Judgments } from './judgments';
 /**
  * Steps planned in the past are moved to the next half hour, keeping their order (30 min apart), never after the parent's deadline.
  * A new step should never start out overdue.
@@ -35,7 +36,9 @@ export interface TaskRow { id: string; title: string; updated_at: number; descri
   /** Filled in by the service: the automatic priority and why (used when `priority` is not set by hand). */
   auto_priority: number; priority_reasons: string[]; ai_priority: number | null; ai_reason: string | null;
   /** work / errand / life, judged by AI for the current title (null if not judged). */
-  weight: Weight | null }
+  weight: Weight | null;
+  /** The user set the kind themselves; the user said the calendar event with a similar name is another thing. */
+  weight_by?: string | null; cal_unmatch?: number | null }
 /** Adds the automatic priority to a row read from the database. */
 const withAuto = (t: TaskRow, now: number): TaskRow => { const a = autoPriority(t, now); return { ...t, auto_priority: a.score, priority_reasons: a.reasons }; };
 /**
@@ -53,7 +56,7 @@ export function inheritPriority(rows: TaskRow[]): TaskRow[] {
 }
 /** The priority used for ordering and planning: the user's if set, else the automatic one. */
 export const effectivePriority = (t: Pick<TaskRow, 'priority' | 'auto_priority' | 'ai_priority'>) => t.priority ?? t.ai_priority ?? t.auto_priority ?? 50;
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,t.triage_auto,t.triage_by,t.triage_reason,t.triage_kind,t.triage_conf,t.triage_at,t.merged_into,t.project_by,t.ai_project_reason,t.triage_dup,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,t.triage_auto,t.triage_by,t.triage_reason,t.triage_kind,t.triage_conf,t.triage_at,t.merged_into,t.project_by,t.ai_project_reason,t.triage_dup,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,t.weight_by,t.cal_unmatch,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
   (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider,
@@ -68,7 +71,10 @@ export interface RunRow { id: string; task_id: string | null; task_title: string
 export class Service {
   /** artifactDir: where run artifacts are written (main passes userData/runs). Without it, artifacts are kept in memory (tests). */
   private memArtifacts = new Map<string, string>();
+  /** AI judgements and the user's corrections (agreement and training data). */
+  readonly judgments: Judgments;
   constructor(private db: DatabaseSync, private artifactDir?: string) {
+    this.judgments = new Judgments(db);
     if (!db.prepare('SELECT 1 FROM workspaces WHERE id=?').get(WS)) {
       db.prepare('INSERT INTO workspaces(id,name,created_at) VALUES(?,?,?)').run(WS, 'Personal', now());
       db.prepare("INSERT INTO integrations(id,workspace_id,provider,account_ref,status,policy_json) VALUES('int_mock',?,'mock','synthetic','mock','{}')").run(WS);
@@ -226,6 +232,7 @@ export class Service {
   /** Record whether the user's own decision matched the AI's verdict on this item. Only items the AI itself judged count. */
   private noteAgreement(taskId: string, action: 'accept' | 'decline' | 'undo' | 'confirm', expectedVersion?: number): void {
     if (this.bulk) return;
+    this.noteCorrection(taskId, action, expectedVersion);
     const t = this.getTask(taskId);
     if (!t || !t.triage_at || !t.triage_kind || !['ai', 'dup'].includes(t.triage_by ?? '')) return;
     if (expectedVersion !== undefined && (t.version !== expectedVersion || !['detected', 'triaged'].includes(t.status))) return;
@@ -236,6 +243,50 @@ export class Service {
     }
     this.db.prepare('INSERT OR REPLACE INTO triage_agreement(task_id, ai_kind, ai_conf, user_action, agree, at) VALUES (?,?,?,?,?,?)').run(taskId, t.triage_kind, t.triage_conf, action, agree, now());
   }
+  /** The same decision in the general record: whether it is a task (and, from Slack, whether it was a request), and whether it was the same as a task already there. */
+  private noteCorrection(taskId: string, action: 'accept' | 'decline' | 'undo' | 'confirm', expectedVersion?: number): void {
+    const t = this.getTask(taskId);
+    if (!t) return;
+    if (expectedVersion !== undefined && (t.version !== expectedVersion || !['detected', 'triaged'].includes(t.status))) return;
+    let task: boolean | null = action === 'accept' ? true : action === 'decline' ? false : null;
+    if (action === 'confirm') task = t.triage_auto === 'accepted' || t.triage_auto === 'merged';
+    if (action === 'undo') task = t.triage_auto === 'declined'; // it put back what the app did: the opposite was right (a later decision overwrites this)
+    if (task !== null) { this.judgments.correct(taskId, 'triage', task ? 'task' : 'not'); this.judgments.correct(taskId, 'slack', task ? 'task' : 'not'); }
+    const dup = this.judgments.get(taskId, 'dup');
+    if (dup) {
+      if (action === 'confirm' && t.triage_auto === 'merged') this.judgments.correct(taskId, 'dup', dup.aiValue);
+      else if (action === 'accept' || (action === 'undo' && t.triage_auto === 'merged')) this.judgments.correct(taskId, 'dup', 'none'); // kept as a task of its own
+    }
+  }
+  /** The user sets what kind of task it is (the AI does not judge it again for this title). */
+  setTaskWeight(taskId: string, weight: Weight): Result<TaskRow> {
+    const r = this.db.prepare("UPDATE tasks SET ai_weight=?, ai_weight_title=title, weight_by='user', version=version+1, updated_at=? WHERE id=? AND deleted_at IS NULL").run(weight, now(), taskId);
+    if (!r.changes) return err('NOT_FOUND', 'タスクがありません');
+    this.judgments.correct(taskId, 'weight', weight);
+    return ok(this.getTask(taskId)!);
+  }
+  /** The user says the calendar event with the same name is a different thing (or, with false, that it is the same after all). */
+  setCalUnmatch(taskId: string, different: boolean): Result<TaskRow> {
+    const r = this.db.prepare('UPDATE tasks SET cal_unmatch=?, version=version+1, updated_at=? WHERE id=? AND deleted_at IS NULL').run(different ? 1 : null, now(), taskId);
+    if (!r.changes) return err('NOT_FOUND', 'タスクがありません');
+    this.judgments.correct(taskId, 'calendar', different ? 'different' : 'same');
+    return ok(this.getTask(taskId)!);
+  }
+  /** Jev's answer on a task whose time matches an event with another name: the event's start when it is the same thing, else null. */
+  setCalSame(taskId: string, scheduledAt: number, eventStart: number | null, j?: { conf: number; probs?: Record<string, number> }): void {
+    this.db.prepare('UPDATE tasks SET cal_same=?, cal_checked=? WHERE id=?').run(eventStart, scheduledAt, taskId);
+    if (j) this.judgments.record({ taskId, decision: 'calendar', aiValue: eventStart !== null ? 'same' : 'different', conf: j.conf, engine: 'jev', probs: j.probs ?? null });
+  }
+  calSame(): Map<string, number> { return new Map((this.db.prepare('SELECT id, cal_same FROM tasks WHERE cal_same IS NOT NULL AND deleted_at IS NULL').all() as { id: string; cal_same: number }[]).map((r) => [r.id, r.cal_same])); }
+  /** Tasks with a set time not yet asked about (or asked for another time). */
+  calUnchecked(): Set<string> { return new Set((this.db.prepare('SELECT id FROM tasks WHERE scheduled_at IS NOT NULL AND (cal_checked IS NULL OR cal_checked <> scheduled_at) AND deleted_at IS NULL').all() as { id: string }[]).map((r) => r.id)); }
+  /** A name match found by the rules, for the record (once per task, unless the answer changes). */
+  noteCalMatch(taskId: string): void {
+    const cur = this.judgments.get(taskId, 'calendar');
+    if (!cur || cur.aiValue !== 'same') this.judgments.record({ taskId, decision: 'calendar', aiValue: 'same', conf: null, engine: 'rule' });
+  }
+  /** Tasks the user said are not the same as a calendar event with a similar name. */
+  calUnmatched(): Set<string> { return new Set((this.db.prepare('SELECT id FROM tasks WHERE cal_unmatch=1 AND deleted_at IS NULL').all() as { id: string }[]).map((r) => r.id)); }
   /** How the AI did against the user's last decisions. declineSure: verdicts sure enough that the AI would decline them by itself. */
   triageAgreement(limit = 50): { n: number; agree: number; missed: number; declineSure: { n: number; agree: number }; unsure: number } {
     const rows = this.db.prepare('SELECT ai_kind, ai_conf, user_action, agree FROM triage_agreement ORDER BY at DESC, rowid DESC LIMIT ?').all(limit) as { ai_kind: string; ai_conf: number | null; user_action: string; agree: number | null }[];
@@ -408,19 +459,21 @@ export class Service {
     const r = this.db.prepare("UPDATE tasks SET project_id=?, project_by='user', version=version+1, updated_at=? WHERE id=? AND version=? AND deleted_at IS NULL").run(projectId, now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
     this.pushUndo('プロジェクトの変更', { op: 'set_project', taskId, projectId: cur.project_id });
+    this.judgments.correct(taskId, 'project', projectId ?? 'none');
     this.audit('set_task_project', taskId, 'ok', projectId ? 'moved' : 'cleared');
     return ok(this.getTask(taskId)!);
   }
 
   /** Store what kind of task each is (judged by AI). Tied to the title: renaming asks again. */
-  setAiWeights(vs: { id: string; weight: Weight }[]) {
-    const st = this.db.prepare('UPDATE tasks SET ai_weight=?, ai_weight_title=title WHERE id=? AND deleted_at IS NULL');
-    for (const v of vs) st.run(v.weight, v.id);
+  setAiWeights(vs: { id: string; weight: Weight; conf?: number; probs?: Record<string, number> }[], engine: 'jev' | 'codex' = 'codex') {
+    const st = this.db.prepare("UPDATE tasks SET ai_weight=?, ai_weight_title=title WHERE id=? AND deleted_at IS NULL AND COALESCE(weight_by,'') <> 'user'");
+    for (const v of vs) if (st.run(v.weight, v.id).changes) this.judgments.record({ taskId: v.id, decision: 'weight', aiValue: v.weight, conf: v.conf ?? null, engine, probs: v.probs ?? null });
   }
   /** Store priorities judged by AI. They count for the day they were judged only (deadlines move on), and never override a priority set by hand. */
-  setAiPriorities(vs: { id: string; score: number; reason: string }[]) {
+  setAiPriorities(vs: { id: string; score: number; reason: string; conf?: number; probs?: Record<string, number> }[], engine: 'jev' | 'codex' = 'codex') {
     const st = this.db.prepare('UPDATE tasks SET ai_priority=?, ai_reason=?, ai_on=? WHERE id=? AND deleted_at IS NULL');
-    const day = localDay(); for (const v of vs) st.run(v.score, v.reason, day, v.id);
+    const day = localDay();
+    for (const v of vs) if (st.run(v.score, v.reason, day, v.id).changes) this.judgments.record({ taskId: v.id, decision: 'priority', aiValue: levelOf(v.score), conf: v.conf ?? null, engine, probs: v.probs ?? null });
     if (vs.length) this.audit('ai_priority', 'tasks', 'ok', String(vs.length));
   }
   /** Nest a task under another (one level only) or take it out (parentId null). Undoable. */
@@ -585,6 +638,7 @@ export class Service {
         patch.dueDate === undefined ? cur.due_date as string | null : patch.dueDate, patch.dueDate ? 'Asia/Tokyo' : null,
         patch.dueDate === undefined ? cur.deadline_certainty as string : patch.dueDate ? 'confirmed' : 'unknown', now(), taskId, expectedVersion);
     if (r.changes === 0) return err('CONFLICT', '他の操作で更新されています', true);
+    if (patch.priority != null) this.judgments.correct(taskId, 'priority', levelOf(patch.priority));
     this.audit('update_task', taskId, 'ok', Object.keys(patch).join(','));
     return ok(this.getTask(taskId)!);
   }

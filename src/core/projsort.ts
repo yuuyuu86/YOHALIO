@@ -7,7 +7,7 @@
 export interface SortItem { id: string; title: string; text: string; from: string | null; sender: string | null }
 export interface Proj { id: string; name: string }
 export interface SortExample { title: string; project: string }
-export interface SortVerdict { id: string; project: string | null; newName: string | null; course: boolean; confidence: number; reason: string; by: 'rule' | 'ai'; engine?: 'jev' }
+export interface SortVerdict { id: string; project: string | null; newName: string | null; course: boolean; confidence: number; reason: string; by: 'rule' | 'ai'; engine?: 'jev'; probs?: Record<string, number> }
 
 /** The AI moves a task into an existing project only at this confidence or more. */
 export const PROJ_THRESHOLD = 0.9;

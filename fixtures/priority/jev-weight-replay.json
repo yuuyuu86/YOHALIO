@@ -1,0 +1,496 @@
+{
+ "d01": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 0.98,
+    "probabilities": {
+     "work": 0.99,
+     "errand": 0,
+     "life": 0.01
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 471,
+   "output_tokens": 39
+  }
+ },
+ "d02": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 0.98,
+    "probabilities": {
+     "work": 0.99,
+     "errand": 0.01,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 468,
+   "output_tokens": 39
+  }
+ },
+ "d03": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 1,
+    "probabilities": {
+     "work": 1,
+     "errand": 0,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 471,
+   "output_tokens": 39
+  }
+ },
+ "d05": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 0.48,
+    "probabilities": {
+     "work": 0.65,
+     "errand": 0.33,
+     "life": 0.02
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 471,
+   "output_tokens": 39
+  }
+ },
+ "d06": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 1,
+    "probabilities": {
+     "work": 1,
+     "errand": 0,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 470,
+   "output_tokens": 39
+  }
+ },
+ "d07": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "life",
+    "confidence": 0.42,
+    "probabilities": {
+     "work": 0.39,
+     "errand": 0,
+     "life": 0.61
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 470,
+   "output_tokens": 39
+  }
+ },
+ "d08": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "errand",
+    "confidence": 0.97,
+    "probabilities": {
+     "work": 0.01,
+     "errand": 0.98,
+     "life": 0.01
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 470,
+   "output_tokens": 40
+  }
+ },
+ "u02": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 0.97,
+    "probabilities": {
+     "work": 0.98,
+     "errand": 0.02,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 473,
+   "output_tokens": 39
+  }
+ },
+ "n03": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 0.58,
+    "probabilities": {
+     "work": 0.72,
+     "errand": 0.28,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 473,
+   "output_tokens": 39
+  }
+ },
+ "c02": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 0.98,
+    "probabilities": {
+     "work": 0.99,
+     "errand": 0.01,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 470,
+   "output_tokens": 39
+  }
+ },
+ "c04": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 1,
+    "probabilities": {
+     "work": 1,
+     "errand": 0,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 476,
+   "output_tokens": 39
+  }
+ },
+ "c07": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "errand",
+    "confidence": 0.98,
+    "probabilities": {
+     "work": 0.01,
+     "errand": 0.99,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 471,
+   "output_tokens": 40
+  }
+ },
+ "h01": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "life",
+    "confidence": 0.97,
+    "probabilities": {
+     "work": 0.01,
+     "errand": 0.01,
+     "life": 0.98
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 472,
+   "output_tokens": 39
+  }
+ },
+ "h04": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "life",
+    "confidence": 0.97,
+    "probabilities": {
+     "work": 0.01,
+     "errand": 0.01,
+     "life": 0.98
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 471,
+   "output_tokens": 39
+  }
+ },
+ "h05": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "life",
+    "confidence": 0.88,
+    "probabilities": {
+     "work": 0.05,
+     "errand": 0.03,
+     "life": 0.92
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 473,
+   "output_tokens": 39
+  }
+ },
+ "h16": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "life",
+    "confidence": 0.3,
+    "probabilities": {
+     "work": 0.07,
+     "errand": 0.4,
+     "life": 0.53
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 475,
+   "output_tokens": 39
+  }
+ },
+ "h18": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 0.98,
+    "probabilities": {
+     "work": 0.99,
+     "errand": 0.01,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 475,
+   "output_tokens": 39
+  }
+ },
+ "h20": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "errand",
+    "confidence": 0.94,
+    "probabilities": {
+     "work": 0.01,
+     "errand": 0.96,
+     "life": 0.03
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 473,
+   "output_tokens": 40
+  }
+ },
+ "g02": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 0.77,
+    "probabilities": {
+     "work": 0.85,
+     "errand": 0.14,
+     "life": 0.01
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 472,
+   "output_tokens": 39
+  }
+ },
+ "g04": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "life",
+    "confidence": 0.98,
+    "probabilities": {
+     "work": 0.01,
+     "errand": 0,
+     "life": 0.99
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 471,
+   "output_tokens": 39
+  }
+ },
+ "g16": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "errand",
+    "confidence": 0.98,
+    "probabilities": {
+     "work": 0,
+     "errand": 0.99,
+     "life": 0.01
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 468,
+   "output_tokens": 40
+  }
+ },
+ "g19": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "errand",
+    "confidence": 0.98,
+    "probabilities": {
+     "work": 0.01,
+     "errand": 0.99,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 474,
+   "output_tokens": 40
+  }
+ },
+ "k04": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 0.46,
+    "probabilities": {
+     "work": 0.64,
+     "errand": 0.14,
+     "life": 0.22
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 472,
+   "output_tokens": 39
+  }
+ },
+ "k16": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "errand",
+    "confidence": 0.98,
+    "probabilities": {
+     "work": 0.01,
+     "errand": 0.99,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 469,
+   "output_tokens": 40
+  }
+ },
+ "k17": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "errand",
+    "confidence": 0.96,
+    "probabilities": {
+     "work": 0.01,
+     "errand": 0.97,
+     "life": 0.02
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 471,
+   "output_tokens": 40
+  }
+ },
+ "k19": {
+  "model": "jev-1.14.0",
+  "answers": {
+   "kind": {
+    "type": "choice",
+    "choice": "work",
+    "confidence": 1,
+    "probabilities": {
+     "work": 1,
+     "errand": 0,
+     "life": 0
+    }
+   }
+  },
+  "usage": {
+   "input_tokens": 470,
+   "output_tokens": 39
+  }
+ }
+}

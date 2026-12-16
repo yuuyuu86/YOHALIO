@@ -10,7 +10,9 @@ export interface TriageItem { id: string; title: string; text: string; from: str
 export interface TriageExample { title: string; text: string; from: string | null; decision: 'accept' | 'decline' }
 export interface OpenTask { id: string; title: string }
 /** engine 'jev': Jev's confidences are calibrated differently (measured), so it has its own thresholds. */
-export interface TriageVerdict { id: string; kind: TriageKind; confidence: number; reason: string; dupOf: string | null; engine?: 'jev' }
+export interface TriageVerdict { id: string; kind: TriageKind; confidence: number; reason: string; dupOf: string | null; engine?: 'jev';
+  /** Jev's probability for each kind (what the stacked model learns from); stacked: the kind came from that model. */
+  probs?: Record<string, number>; stacked?: boolean }
 export type TriageAction = 'accept' | 'decline' | 'merge' | 'keep';
 export interface TriageDecision { action: TriageAction; by: 'ai' | 'rule' | 'sender' | 'dup'; reason: string; confidence: number; dupOf: string | null; kind: TriageKind }
 

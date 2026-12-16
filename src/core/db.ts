@@ -28,11 +28,18 @@ export function openDb(path = ':memory:'): DatabaseSync {
     // v1.9: inbox triage. triage_auto: what the app did by itself (accepted / declined / merged / confirmed); triage_at: when it was judged.
     ['triage_auto', 'TEXT'], ['triage_by', 'TEXT'], ['triage_reason', 'TEXT'], ['triage_kind', 'TEXT'], ['triage_conf', 'REAL'], ['triage_at', 'INTEGER'], ['merged_into', 'TEXT'], ['triage_dup', 'TEXT'],
     // v1.11: project auto-sort. project_by: who put the task in its project (rule / ai / user; 'user' with no project = taken out on purpose).
-    ['project_by', 'TEXT'], ['project_sorted_at', 'INTEGER'], ['ai_project_new', 'TEXT'], ['ai_project_conf', 'REAL'], ['ai_project_reason', 'TEXT']]) {
+    ['project_by', 'TEXT'], ['project_sorted_at', 'INTEGER'], ['ai_project_new', 'TEXT'], ['ai_project_conf', 'REAL'], ['ai_project_reason', 'TEXT'],
+    // v1.13: the user set the kind themselves (the AI does not judge it again); the user said a calendar event with the same name is a different thing.
+    ['weight_by', 'TEXT'], ['cal_unmatch', 'INTEGER'],
+    // cal_same: Jev said the calendar event starting at this time (ms) is this task, though the names differ; cal_checked: the time it was asked for.
+    ['cal_same', 'INTEGER'], ['cal_checked', 'INTEGER']]) {
     if (!(db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).some((x) => x.name === c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} ${ty}`);
   }
   // v1.10: how often the user's own decision matched the AI's verdict (one row per item, the latest decision wins).
   db.exec('CREATE TABLE IF NOT EXISTS triage_agreement (task_id TEXT PRIMARY KEY, ai_kind TEXT NOT NULL, ai_conf REAL, user_action TEXT NOT NULL, agree INTEGER, at INTEGER NOT NULL)');
+  // v1.13: every AI judgement (what it said, how sure, Jev's probabilities) and the user's correction when they made one.
+  // One row per task and decision; the latest judgement and the latest correction win. Stays on this Mac.
+  db.exec('CREATE TABLE IF NOT EXISTS ai_judgments (task_id TEXT NOT NULL, decision TEXT NOT NULL, ai_value TEXT NOT NULL, conf REAL, engine TEXT, probs TEXT, at INTEGER NOT NULL, user_value TEXT, user_at INTEGER, PRIMARY KEY (task_id, decision))');
   db.exec("CREATE TABLE IF NOT EXISTS triage_rules (key TEXT PRIMARY KEY, label TEXT NOT NULL, action TEXT NOT NULL CHECK (action IN ('accept','decline','ask')), created_at INTEGER NOT NULL)");
   return db;
 }

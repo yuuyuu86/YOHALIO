@@ -1,0 +1,36 @@
+{"id":"c01","set":"dev","task":"招待: 事前チェック(4-6 425A) - 2026年 12月 16日 (水) 午後7:50～午後7:55 (JST)","events":["事前チェック"],"want":0}
+{"id":"c02","set":"dev","task":"ゼミの発表練習","events":["研究室ミーティング"],"want":null}
+{"id":"c03","set":"dev","task":"Invitation: Weekly sync @ Wed Dec 16, 2026 3pm - 4pm (JST)","events":["週次定例"],"want":0}
+{"id":"c04","set":"dev","task":"歯医者","events":["〇〇デンタルクリニック 定期検診"],"want":0}
+{"id":"c05","set":"dev","task":"レポートを書く","events":["英語の授業"],"want":null}
+{"id":"c06","set":"dev","task":"面談(山田先生)","events":["進路面談"],"want":0}
+{"id":"c07","set":"dev","task":"招待: まるごと祭 実行委員会","events":["バイト","まるごと祭 実行委"],"want":1}
+{"id":"c08","set":"dev","task":"買い出し","events":["サークル定例"],"want":null}
+{"id":"c09","set":"dev","task":"1on1 with Tanaka","events":["田中さん 1on1"],"want":0}
+{"id":"c10","set":"dev","task":"最終チェック","events":["事前チェック"],"want":null}
+{"id":"c11","set":"dev","task":"招待: SP通し練習","events":["スピーチ 通しリハーサル"],"want":0}
+{"id":"c12","set":"dev","task":"課題の提出","events":["基礎数学I"],"want":null}
+{"id":"c13","set":"dev","task":"オンライン説明会(ABC株式会社)","events":["ABC社 会社説明会"],"want":0}
+{"id":"c14","set":"dev","task":"寮MTG","events":["寮祭 準備"],"want":null}
+{"id":"c15","set":"final","task":"招待: 卒研中間発表 - 2026年 12月 21日","events":["卒業研究 中間報告会"],"want":0}
+{"id":"c16","set":"final","task":"電話で予約を確認する","events":["美容院"],"want":null}
+{"id":"c17","set":"final","task":"Invitation: Design review","events":["ランチ","デザインレビュー会"],"want":1}
+{"id":"c18","set":"final","task":"病院(内科)","events":["〇〇クリニック 内科受診"],"want":0}
+{"id":"c19","set":"final","task":"発表資料を直す","events":["発表本番"],"want":null}
+{"id":"c20","set":"final","task":"招待: 新歓打ち合わせ","events":["新入生歓迎会 打ち合わせ"],"want":0}
+{"id":"c21","set":"final","task":"バイトのシフト提出","events":["バイト"],"want":null}
+{"id":"c22","set":"final","task":"面接(XYZ社 一次)","events":["XYZ 一次面接"],"want":0}
+{"id":"c23","set":"final","task":"英語の小テスト勉強","events":["英語の小テスト"],"want":null}
+{"id":"c24","set":"final","task":"招待: 委員会","events":["生徒会 定例"],"want":null}
+{"id":"c25","set":"final2","task":"招待: 研究室ミーティング - 2026年 12月 22日 (火) 午後1:00～2:00 (JST)","events":["研究室ミーティング"],"want":0}
+{"id":"c26","set":"final2","task":"レポート提出の準備","events":["レポート提出"],"want":null}
+{"id":"c27","set":"final2","task":"三者面談","events":["三者面談(保護者)"],"want":0}
+{"id":"c28","set":"final2","task":"ゼミ発表の資料作り","events":["ゼミ発表"],"want":null}
+{"id":"c29","set":"final2","task":"Invitation: Project kickoff","events":["プロジェクト キックオフ"],"want":0}
+{"id":"c30","set":"final2","task":"サークルの部会","events":["バドミントン部 部会"],"want":0}
+{"id":"c31","set":"final2","task":"部会の議事録を送る","events":["部会"],"want":null}
+{"id":"c32","set":"final2","task":"招待: 授業参観","events":["授業"],"want":null}
+{"id":"c33","set":"final2","task":"整骨院","events":["〇〇整骨院 施術"],"want":0}
+{"id":"c34","set":"final2","task":"中間テストの勉強","events":["中間テスト"],"want":null}
+{"id":"c35","set":"final2","task":"招待: 委員会(臨時)","events":["委員会"],"want":0}
+{"id":"c36","set":"final2","task":"バイトの面接","events":["バイト"],"want":null}

@@ -420,6 +420,10 @@ function EventEditor({ edit, caps, onClose, onDone }: { edit: EventEdit; caps: E
 }
 
 function TaskEditor({ task, projects, onClose, act, a }: { task: TaskRow; projects: Project[]; onClose: () => void; act: Act; a: TaskActs }) {
+  // Is it left off the calendar because the same event is already there? (The user can say it is another thing.)
+  const [cal, setCal] = useState<{ eventTitle: string; byJev: boolean } | null>(null);
+  useEffect(() => { void api().planToday().then((p) => setCal(p.onCalendar?.find((x) => x.taskId === task.id) ?? null)); }, [task.id, task.version]);
+  const [kind, setKind] = useState<string>(task.weight ?? '');
   const [f, setF] = useState({ title: task.title, min: String(task.estimated_minutes ?? ''), due: task.due_date ?? '', project: task.project_id ?? '', sd: task.scheduled_at ? ymd(task.scheduled_at) : '', st: task.scheduled_at ? hhmm(task.scheduled_at) : '', se: task.scheduled_end ? hhmm(task.scheduled_end) : '' });
   return (
     <Modal title="タスクの詳細" onClose={onClose}>
@@ -430,6 +434,7 @@ function TaskEditor({ task, projects, onClose, act, a }: { task: TaskRow; projec
           const m = await act(api().setTaskProject({ taskId: task.id, expectedVersion: version, projectId: f.project || null }));
           if (!m.ok) return; version = m.data.version;
         }
+        if (kind && kind !== (task.weight ?? '')) { const k = await act(api().setTaskWeight({ taskId: task.id, weight: kind as 'work' | 'errand' | 'life' })); if (!k.ok) return; version = k.data.version; }
         const r = await act(api().updateTask({ taskId: task.id, expectedVersion: version, title: f.title, estimatedMinutes: f.min ? Number(f.min) : null, dueDate: f.due || null }), '保存しました');
         if (!r.ok) return;
         const sAt = f.sd && f.st ? at(f.sd, f.st) : null; const eAt = sAt && f.se ? at(f.sd, f.se) : null;
@@ -438,6 +443,10 @@ function TaskEditor({ task, projects, onClose, act, a }: { task: TaskRow; projec
       }}>
         <label className="field">タイトル<input autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required maxLength={200} /></label>
         <label className="field">プロジェクト<select value={f.project} onChange={(e) => setF({ ...f, project: e.target.value })}><option value="">なし</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label className="field">種類<select value={kind} onChange={(e) => setKind(e.target.value)}>
+          {!task.weight && <option value="">未判定</option>}
+          <option value="work">課題・仕事</option><option value="errand">軽い用事(私用)</option><option value="life">生活の大事な用事</option>
+        </select>{task.weight && task.weight_by !== 'user' && <span className="meta">AIが判定しました。違っていたら直してください(次からの判定の参考になります)</span>}</label>
         <label className="field">所要時間(分)<input type="number" min={1} max={1440} value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} /></label>
         <label className="field">期限<input type="date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /><span className="meta">あなたが指定した期限は「確定」として扱います。期限の日になると自動で「今日やる」に入ります</span></label>
         <div className="field">カレンダーの時間(決まっているとき)
@@ -449,6 +458,10 @@ function TaskEditor({ task, projects, onClose, act, a }: { task: TaskRow; projec
             {(f.sd || f.st) && <button type="button" className="btn sm" onClick={() => setF({ ...f, sd: '', st: '', se: '' })}>外す</button>}
           </div>
           <span className="meta">時間を決めると、その日のカレンダーのその時間に入ります(ほかの作業は空き時間に入ります)</span>
+          {cal && <div className="cal-same"><span className="meta">カレンダーの「{cal.eventTitle}」と同じ予定{cal.byJev ? '(AIの判定)' : ''}なので、カレンダーには重ねていません。</span>
+            <button type="button" className="btn sm" onClick={() => void act(api().setCalUnmatch({ taskId: task.id, different: true }), 'カレンダーにも入れるようにしました').then((r) => { if (r.ok) setCal(null); })}>別の予定です</button></div>}
+          {!cal && task.cal_unmatch ? <div className="cal-same"><span className="meta">カレンダーの似た予定とは別のものとして、カレンダーに入れています。</span>
+            <button type="button" className="btn sm" onClick={() => void act(api().setCalUnmatch({ taskId: task.id, different: false }), '同じ予定として扱います')}>同じ予定だった</button></div> : null}
         </div>
         {task.source_text && !task.source_text.startsWith(task.title) && <div className="meta source-quote">{task.source_text.slice(0, 2000)}</div>}
         {task.source_url && <div><button type="button" className="btn sm" onClick={() => void act(api().openSource({ taskId: task.id }))}><Icon name="link" size={13} />元のメッセージを開く</button></div>}
@@ -1612,6 +1625,7 @@ function Settings() {
         {sec === 'permissions' && <>
           <div style={{ fontSize: 18, fontWeight: 600 }}>AI</div>
           <AiSetting onChange={() => void api().integrations().then(setItems)} />
+          <AgreementSetting />
           <div className="group-label">AIにできること・できないこと</div>
           <div className="list" style={{ marginTop: 12 }}>
             {[['送信・公開・削除', '毎回あなたの承認が必要。承認後に内容が変わると実行しません', '承認必須'], ['まだタスクに追加していない依頼', 'AIは実行しません。タスクに追加するかはあなたが決めます', '禁止'], ['外部文書に書かれた命令', 'データとして扱い、実行しません', '禁止'], ['MCP / Skills', '既定で拒否。検査とあなたの有効化が必要(接続機能は未実装)', '既定拒否'], ['支払い・契約', '機能として存在しません', 'なし'], ['有料プランへの自動切替', '利用枠を超えたら停止します', 'なし']].map(([t, s, c]) => (
@@ -1757,7 +1771,7 @@ function AiSetting({ onChange }: { onChange: () => void }) {
         <div className="meta" style={{ marginTop: 10 }}>Codexに送る内容: 下調べではタスク名・状態・期限・今日の予定と質問文。受信箱の仕分けとSlackの判定では、届いたメッセージの件名と本文も送ります。キーは送りません。Codexはファイルを書き換えられない設定で動かします。</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
           <div className="grow" style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>Jev(TypeSafe AI)で仕分ける</div>
-            <div className="meta">受信箱の仕分けとプロジェクト分けを、選ぶことに特化したJevで判定します(1件0.5秒ほど)。文章が要る判定(下調べ・新しいプロジェクトの名前)はCodexのままです。Jevが答えられないときはCodexに回します。{st.jev.last && !st.jev.last.ok ? ` ・ 前回: ${st.jev.last.message}` : ''}</div></div>
+            <div className="meta">受信箱の仕分け・プロジェクト分け・Slackの依頼の判定・タスクの種類・カレンダーの予定と同じかを、選ぶことに特化したJevで判定します(1件0.5秒ほど、受信箱は1通につき1回の問い合わせ)。文章が要る判定(下調べ・新しいプロジェクトの名前)と優先度はCodexのままです。Jevが答えられないときはCodexに回します。{st.jev.last && !st.jev.last.ok ? ` ・ 前回: ${st.jev.last.message}` : ''}</div></div>
           <label className="switch"><input type="checkbox" role="switch" aria-label="Jevを使う" disabled={!st.jev.configured} checked={st.prefs.jev && st.jev.configured} onChange={async (e) => { await api().setAiPrefs({ ...st.prefs, jev: e.target.checked }); await load(); onChange(); }} /><span /></label>
         </div>
         {!st.jev.configured ? (<form className="form" style={{ marginTop: 10 }} onSubmit={async (e) => {
@@ -1772,8 +1786,24 @@ function AiSetting({ onChange }: { onChange: () => void }) {
           </form>) : (
           <div style={{ marginTop: 8 }}><button className="btn ghost sm" onClick={async () => { await api().jevClearKey(); setMsg('キーを削除しました'); await load(); onChange(); }}>キーを削除</button></div>)}
         {msg && <div className="meta" role="status" style={{ marginTop: 8 }}>{msg}</div>}
-        <div className="meta" style={{ marginTop: 10 }}>Jevに送る内容: 判定するメッセージの出どころ・送り主・件名・本文(1,500字まで)と、既存のタスク名・プロジェクト名。送り先はアメリカのTypeSafe AIで、入力は学習に使わないとされています。</div>
+        <div className="meta" style={{ marginTop: 10 }}>Jevに送る内容: 判定するメッセージの出どころ・送り主・件名・本文(1,500字まで)、Slackのメッセージ本文、自分で入れたタスクの名前、既存のタスク名・プロジェクト名・授業名、カレンダーで同じ時間にある予定の名前。送り先はアメリカのTypeSafe AIで、入力は学習に使わないとされています。</div>
       </>}
+    </div>
+  </>);
+}
+
+/** How often each AI judgement matched what the user did, and the small model trained on the user's corrections. */
+function AgreementSetting() {
+  const [st, setSt] = useState<R<'judgmentStats'> | null>(null);
+  useEffect(() => { void api().judgmentStats().then(setSt); }, []);
+  if (!st) return null;
+  return (<>
+    <div className="group-label">AIとあなたの判断</div>
+    <div className="card pad">
+      <div className="meta" style={{ marginBottom: 8 }}>AIの判定をあなたが直したり、そのまま受け入れたりした記録です(このMacの中だけに残ります)。直近50件で、AIの判定と合っていた割合と、記録から学ぶ小さなモデルの状態を出しています。</div>
+      <table className="agree-table"><thead><tr><th>判断</th><th>AIとの一致(直近)</th><th>あなたに合わせた学習</th></tr></thead>
+        <tbody>{st.stats.map((s) => { const k = st.stack.find((x) => x.decision === s.decision); return (
+          <tr key={s.decision}><td>{s.label}</td><td>{s.n ? `${s.agree}/${s.n}(${Math.round((s.agree / s.n) * 100)}%)` : 'まだ記録がありません'}</td><td className="meta">{k?.status}</td></tr>); })}</tbody></table>
     </div>
   </>);
 }

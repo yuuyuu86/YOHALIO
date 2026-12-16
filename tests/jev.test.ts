@@ -11,9 +11,9 @@ const ans = (choice: string, confidence: number) => ({ type: 'choice', choice, c
 
 describe('jev: requests and answers', () => {
   it('reads only one of the options; a missing confidence falls back to the probability', () => {
-    expect(readChoice(ans('task', 0.9), ['task', 'not'])).toEqual({ choice: 'task', confidence: 0.9 });
+    expect(readChoice(ans('task', 0.9), ['task', 'not'])).toMatchObject({ choice: 'task', confidence: 0.9 });
     expect(readChoice({ choice: 'x', confidence: 1 }, ['task'])).toBeNull();
-    expect(readChoice({ choice: 'not', probabilities: { not: 0.7 } }, ['task', 'not'])).toEqual({ choice: 'not', confidence: 0.7 });
+    expect(readChoice({ choice: 'not', probabilities: { not: 0.7 } }, ['task', 'not'])).toEqual({ choice: 'not', confidence: 0.7, probs: { not: 0.7 } });
     expect(readChoice(undefined, ['task'])).toBeNull();
   });
   it('triage: mail text goes only into the state; open tasks become options', () => {

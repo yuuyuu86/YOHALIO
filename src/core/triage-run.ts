@@ -1,6 +1,6 @@
 /** Runs inbox triage over the candidates not judged yet. AI when given; otherwise the rules (which only act on exact duplicates and sender rules). */
 import type { Service } from './service';
-import { jevTriageRequest, jevTriageVerdict, pool as runPool, type JevAsk } from './jev';
+import { jevTriageRequest, jevTriageVerdict, jevSortVerdict, projectQuestion, jevProjectAnswers, pool as runPool, type JevAsk } from './jev';
 import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, senderOf, senderSuggestions, pickExamples, type TriageItem, type TriageVerdict, type TriageExample } from './triage';
 
 export type Ask = (prompt: string) => Promise<string>;
@@ -15,7 +15,9 @@ export const who = (text: string) => /\n— ([^\n]*)$/.exec(text)?.[1] ?? null;
 const noAutoDecline = <D extends { action: string; by: string }>(d: D): D => (d.action === 'decline' && d.by !== 'sender' ? { ...d, action: 'keep' } : d);
 
 /** jev: Jev judges each item (fast, a choice); Codex (ai) then judges only what Jev could not answer. */
-export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: boolean; now?: number; jev?: JevAsk | null }): Promise<TriageRunResult> {
+/** stack: the model trained on the user's corrections, when it is in use (null otherwise): it replaces Jev's kind with what this user would decide. */
+export type Stacker = (decision: 'triage' | 'slack' | 'weight' | 'calendar', probs: Record<string, number>) => { label: string; p: number } | null;
+export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: boolean; now?: number; jev?: JevAsk | null; stack?: Stacker | null }): Promise<TriageRunResult> {
   const now = opts.now ?? Date.now();
   const res: TriageRunResult = { judged: 0, accepted: 0, declined: 0, merged: 0, kept: 0 };
   // Turning auto on also handles what was judged earlier and left as a suggestion.
@@ -39,7 +41,18 @@ export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: bool
     const ex = pickExamples(batch.map((q) => ({ title: q.title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null })), history) as TriageExample[];
     if (opts.jev) {
       const ask = opts.jev; const ids = pool.map((p) => p.id);
-      const got = await runPool(items, 4, async (it) => { try { return jevTriageVerdict(it.id, await ask(jevTriageRequest(it, ex, pool.filter((o) => o.id !== it.id), now)), ids); } catch { return null; } });
+      // One request per message: the project question rides along, and its answer waits for the project sort.
+      const pq = projectQuestion(svc.listProjects().map((p) => ({ id: p.id, name: p.name })), svc.courseNames());
+      const got = await runPool(items, 4, async (it) => {
+        try {
+          const res = await ask(jevTriageRequest(it, ex, pool.filter((o) => o.id !== it.id), now, pq?.question));
+          if (pq) { const pv = jevSortVerdict(it.id, res, pq.options); if (pv) jevProjectAnswers.set(it.id, pv); }
+          const v = jevTriageVerdict(it.id, res, ids);
+          // News about an existing task stays as it is; otherwise the user's own model has the last word when it is in use.
+          const st = v && !v.dupOf && v.probs ? opts.stack?.('triage', v.probs) : null;
+          return v && st ? { ...v, kind: st.label as TriageVerdict['kind'], confidence: st.p, stacked: true, reason: `学習: ${st.label === 'task' ? 'タスク' : 'タスクではない'} ${Math.round(st.p * 100)}%` } : v;
+        } catch { return null; }
+      });
       vs = got.filter((v): v is TriageVerdict => !!v);
     }
     const missing = items.filter((it) => !(vs ?? []).some((v) => v.id === it.id));
@@ -58,6 +71,12 @@ export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: bool
       const r = svc.applyTriage(q.id, { ...d, reason: d.reason });
       if (!r.ok) continue;
       res.judged++;
+      // The AI's own verdicts go into the record the user's decisions are measured against.
+      if (byId.has(q.id)) {
+        const engine = v.stacked ? 'stack' as const : v.engine === 'jev' ? 'jev' as const : 'codex' as const;
+        svc.judgments.record({ taskId: q.id, decision: 'triage', aiValue: v.kind, conf: v.confidence, engine, probs: v.probs ?? null }, now);
+        if (v.dupOf) svc.judgments.record({ taskId: q.id, decision: 'dup', aiValue: v.dupOf, conf: v.confidence, engine }, now);
+      }
       if (d.action === 'accept') res.accepted++; else if (d.action === 'decline') res.declined++; else if (d.action === 'merge') res.merged++; else res.kept++;
     }
   }
