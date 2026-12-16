@@ -157,10 +157,10 @@
    "kind": {
     "type": "choice",
     "choice": "work",
-    "confidence": 0.96,
+    "confidence": 0.97,
     "probabilities": {
-     "work": 0.97,
-     "errand": 0.03,
+     "work": 0.98,
+     "errand": 0.02,
      "life": 0
     }
    }
@@ -233,11 +233,11 @@
    "kind": {
     "type": "choice",
     "choice": "life",
-    "confidence": 0.72,
+    "confidence": 0.79,
     "probabilities": {
-     "work": 0.19,
+     "work": 0.14,
      "errand": 0,
-     "life": 0.81
+     "life": 0.86
     }
    }
   },
@@ -271,10 +271,10 @@
    "kind": {
     "type": "choice",
     "choice": "errand",
-    "confidence": 0.92,
+    "confidence": 0.89,
     "probabilities": {
-     "work": 0.04,
-     "errand": 0.95,
+     "work": 0.06,
+     "errand": 0.93,
      "life": 0.01
     }
    }
@@ -347,11 +347,11 @@
    "kind": {
     "type": "choice",
     "choice": "life",
-    "confidence": 1,
+    "confidence": 0.98,
     "probabilities": {
-     "work": 0,
+     "work": 0.01,
      "errand": 0,
-     "life": 1
+     "life": 0.99
     }
    }
   },
@@ -366,10 +366,10 @@
    "kind": {
     "type": "choice",
     "choice": "work",
-    "confidence": 0.89,
+    "confidence": 0.91,
     "probabilities": {
-     "work": 0.93,
-     "errand": 0.07,
+     "work": 0.94,
+     "errand": 0.06,
      "life": 0
     }
    }
@@ -423,11 +423,11 @@
    "kind": {
     "type": "choice",
     "choice": "work",
-    "confidence": 0.48,
+    "confidence": 0.33,
     "probabilities": {
-     "work": 0.65,
-     "errand": 0.32,
-     "life": 0.03
+     "work": 0.55,
+     "errand": 0.41,
+     "life": 0.04
     }
    }
   },
@@ -480,11 +480,11 @@
    "kind": {
     "type": "choice",
     "choice": "errand",
-    "confidence": 0.83,
+    "confidence": 0.85,
     "probabilities": {
      "work": 0.01,
-     "errand": 0.89,
-     "life": 0.1
+     "errand": 0.9,
+     "life": 0.09
     }
    }
   },
@@ -499,11 +499,11 @@
    "kind": {
     "type": "choice",
     "choice": "life",
-    "confidence": 0.98,
+    "confidence": 1,
     "probabilities": {
-     "work": 0.01,
+     "work": 0,
      "errand": 0,
-     "life": 0.99
+     "life": 1
     }
    }
   },
@@ -518,10 +518,10 @@
    "kind": {
     "type": "choice",
     "choice": "work",
-    "confidence": 0.98,
+    "confidence": 1,
     "probabilities": {
-     "work": 0.99,
-     "errand": 0.01,
+     "work": 1,
+     "errand": 0,
      "life": 0
     }
    }
@@ -613,11 +613,11 @@
    "kind": {
     "type": "choice",
     "choice": "life",
-    "confidence": 0.98,
+    "confidence": 0.97,
     "probabilities": {
      "work": 0.01,
-     "errand": 0,
-     "life": 0.99
+     "errand": 0.01,
+     "life": 0.98
     }
    }
   },
@@ -670,11 +670,11 @@
    "kind": {
     "type": "choice",
     "choice": "life",
-    "confidence": 0.98,
+    "confidence": 0.97,
     "probabilities": {
-     "work": 0.01,
+     "work": 0.02,
      "errand": 0,
-     "life": 0.99
+     "life": 0.98
     }
    }
   },
@@ -708,10 +708,10 @@
    "kind": {
     "type": "choice",
     "choice": "errand",
-    "confidence": 0.98,
+    "confidence": 1,
     "probabilities": {
-     "work": 0.01,
-     "errand": 0.99,
+     "work": 0,
+     "errand": 1,
      "life": 0
     }
    }
@@ -727,11 +727,11 @@
    "kind": {
     "type": "choice",
     "choice": "life",
-    "confidence": 0.97,
+    "confidence": 1,
     "probabilities": {
-     "work": 0.01,
-     "errand": 0.01,
-     "life": 0.98
+     "work": 0,
+     "errand": 0,
+     "life": 1
     }
    }
   },

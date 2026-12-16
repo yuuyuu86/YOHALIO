@@ -5,10 +5,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.9,
+    "confidence": 0.92,
     "probabilities": {
-     "none": 0.95,
-     "e0": 0.05
+     "none": 0.96,
+     "e0": 0.04
     }
    }
   },
@@ -23,10 +23,10 @@
    "same": {
     "type": "choice",
     "choice": "e0",
-    "confidence": 0.38,
+    "confidence": 0.36,
     "probabilities": {
-     "none": 0.31,
-     "e0": 0.69
+     "none": 0.32,
+     "e0": 0.68
     }
    }
   },
@@ -41,10 +41,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.16,
+    "confidence": 0.22,
     "probabilities": {
-     "none": 0.58,
-     "e0": 0.42
+     "none": 0.61,
+     "e0": 0.39
     }
    }
   },
@@ -95,10 +95,10 @@
    "same": {
     "type": "choice",
     "choice": "e0",
-    "confidence": 0.66,
+    "confidence": 0.56,
     "probabilities": {
-     "none": 0.17,
-     "e0": 0.83
+     "none": 0.22,
+     "e0": 0.78
     }
    }
   },
@@ -113,10 +113,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.84,
+    "confidence": 0.8,
     "probabilities": {
-     "none": 0.92,
-     "e0": 0.08
+     "none": 0.9,
+     "e0": 0.1
     }
    }
   },
@@ -167,10 +167,10 @@
    "same": {
     "type": "choice",
     "choice": "e0",
-    "confidence": 0.58,
+    "confidence": 0.48,
     "probabilities": {
-     "none": 0.21,
-     "e0": 0.79
+     "none": 0.26,
+     "e0": 0.74
     }
    }
   },
@@ -185,10 +185,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.88,
+    "confidence": 0.9,
     "probabilities": {
-     "none": 0.94,
-     "e0": 0.06
+     "none": 0.95,
+     "e0": 0.05
     }
    }
   },
@@ -221,10 +221,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.68,
+    "confidence": 0.62,
     "probabilities": {
-     "none": 0.84,
-     "e0": 0.16
+     "none": 0.81,
+     "e0": 0.19
     }
    }
   },
@@ -276,10 +276,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.88,
+    "confidence": 0.84,
     "probabilities": {
-     "none": 0.94,
-     "e0": 0.06
+     "none": 0.92,
+     "e0": 0.08
     }
    }
   },
@@ -294,10 +294,10 @@
    "same": {
     "type": "choice",
     "choice": "e0",
-    "confidence": 0.62,
+    "confidence": 0.7,
     "probabilities": {
-     "none": 0.19,
-     "e0": 0.81
+     "none": 0.15,
+     "e0": 0.85
     }
    }
   },
@@ -330,10 +330,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.44,
+    "confidence": 0.46,
     "probabilities": {
-     "none": 0.72,
-     "e0": 0.28
+     "none": 0.73,
+     "e0": 0.27
     }
    }
   },
@@ -367,10 +367,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.22,
+    "confidence": 0.34,
     "probabilities": {
-     "none": 0.61,
-     "e0": 0.39
+     "none": 0.67,
+     "e0": 0.33
     }
    }
   },
@@ -385,10 +385,10 @@
    "same": {
     "type": "choice",
     "choice": "e0",
-    "confidence": 0.66,
+    "confidence": 0.72,
     "probabilities": {
-     "none": 0.17,
-     "e0": 0.83
+     "none": 0.14,
+     "e0": 0.86
     }
    }
   },
@@ -402,17 +402,17 @@
   "answers": {
    "same": {
     "type": "choice",
-    "choice": "e0",
-    "confidence": 0.08,
+    "choice": "none",
+    "confidence": 0.04,
     "probabilities": {
-     "none": 0.46,
-     "e0": 0.54
+     "none": 0.52,
+     "e0": 0.48
     }
    }
   },
   "usage": {
    "input_tokens": 444,
-   "output_tokens": 33
+   "output_tokens": 32
   }
  },
  "c26": {
@@ -421,10 +421,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.08,
+    "confidence": 0.18,
     "probabilities": {
-     "none": 0.54,
-     "e0": 0.46
+     "none": 0.59,
+     "e0": 0.41
     }
    }
   },
@@ -439,10 +439,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.28,
+    "confidence": 0.3,
     "probabilities": {
-     "none": 0.64,
-     "e0": 0.36
+     "none": 0.65,
+     "e0": 0.35
     }
    }
   },
@@ -457,10 +457,10 @@
    "same": {
     "type": "choice",
     "choice": "e0",
-    "confidence": 0.76,
+    "confidence": 0.7,
     "probabilities": {
-     "none": 0.12,
-     "e0": 0.88
+     "none": 0.15,
+     "e0": 0.85
     }
    }
   },
@@ -475,10 +475,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.84,
+    "confidence": 0.86,
     "probabilities": {
-     "none": 0.92,
-     "e0": 0.08
+     "none": 0.93,
+     "e0": 0.07
     }
    }
   },
@@ -493,10 +493,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.62,
+    "confidence": 0.64,
     "probabilities": {
-     "none": 0.81,
-     "e0": 0.19
+     "none": 0.82,
+     "e0": 0.18
     }
    }
   },
@@ -511,10 +511,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.5,
+    "confidence": 0.56,
     "probabilities": {
-     "none": 0.75,
-     "e0": 0.25
+     "none": 0.78,
+     "e0": 0.22
     }
    }
   },
@@ -529,10 +529,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.28,
+    "confidence": 0.26,
     "probabilities": {
-     "none": 0.64,
-     "e0": 0.36
+     "none": 0.63,
+     "e0": 0.37
     }
    }
   },
@@ -547,10 +547,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.68,
+    "confidence": 0.7,
     "probabilities": {
-     "none": 0.84,
-     "e0": 0.16
+     "none": 0.85,
+     "e0": 0.15
     }
    }
   },
@@ -565,10 +565,10 @@
    "same": {
     "type": "choice",
     "choice": "none",
-    "confidence": 0.24,
+    "confidence": 0.18,
     "probabilities": {
-     "none": 0.62,
-     "e0": 0.38
+     "none": 0.59,
+     "e0": 0.41
     }
    }
   },
