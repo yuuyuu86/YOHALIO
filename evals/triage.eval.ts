@@ -10,9 +10,12 @@ import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, inviteVerdict, type 
 import { codexRun } from '../src/main/integrations';
 import { jevTriageRequest, jevTriageVerdict, pool } from '../src/core/jev';
 import { jevEval } from './jev-client';
+import { salutedOther, namePieces } from '../src/core/addressee';
+/** The made-up user of the examples (the greeting rule needs a name). */
+const EVAL_NAME = namePieces(['Yamada Taro 山田太郎']);
 const JEV_REPLAY = 'fixtures/triage/jev-replay.json';
 
-type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final' | 'hard' | 'final2' | 'final3' | 'finalj' | 'finalj2' | 'finalh' | 'reply' | 'finalr' | 'sub' | 'finalsub' | 'finalr2' | 'finalr3' | 'day' | 'finalday'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
+type Case = { id: string; set: 'dev' | 'holdout' | 'fresh' | 'train' | 'final' | 'hard' | 'final2' | 'final3' | 'finalj' | 'finalj2' | 'finalh' | 'reply' | 'finalr' | 'sub' | 'finalsub' | 'finalr2' | 'finalr3' | 'day' | 'finalday' | 'greet' | 'finalgreet' | 'finalbroad' | 'finalnotice' | 'finalphish'; from: string; sender: string; title: string; text: string; want: 'task' | 'not' | 'unsure'; dup?: string };
 const all: Case[] = readFileSync('fixtures/triage/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 /** The final set is sealed: it is only asked and scored with `-- final`, once tuning is over. */
 const SEALED = !(process.env.EVAL_ARGS ?? '').includes('final');
@@ -78,11 +81,11 @@ describe('triage judges', () => {
     if (args.includes('jev')) { jrec = existsSync(JEV_REPLAY) ? JSON.parse(readFileSync(JEV_REPLAY, 'utf8')).answers : {}; const got = await pool(cases, 6, async (c) => [c.id, await jevEval(jevTriageRequest(items([c])[0], [], open, NOW)).catch((e) => ({ error: String(e) }))] as const); for (const [id, a] of got) jrec![id] = a; writeFileSync(JEV_REPLAY, JSON.stringify({ at: new Date().toISOString(), answers: jrec }, null, 1) + '\n'); }
     else if (existsSync(JEV_REPLAY)) jrec = JSON.parse(readFileSync(JEV_REPLAY, 'utf8')).answers;
     // As in the app: calendar invites are settled by the rule before any AI is asked.
-    const invite = (vs: TriageVerdict[]) => { const by = new Map(vs.map((v) => [v.id, v])); return cases.flatMap((c) => { const iv = inviteVerdict(items([c])[0] as TriageItem & { sender?: string }); const v = iv ?? by.get(c.id); return v ? [v] : []; }); };
+    const invite = (vs: TriageVerdict[]) => { const by = new Map(vs.map((v) => [v.id, v])); return cases.flatMap((c) => { const it0 = items([c])[0] as TriageItem & { sender?: string }; const iv = inviteVerdict(it0) ?? (c.from === 'Gmail' && salutedOther(c.text, EVAL_NAME) ? { id: c.id, kind: 'unsure' as const, confidence: 0.5, reason: 'ほかの人宛て(本文の宛名)', dupOf: null } : null); const v = iv ?? by.get(c.id); return v ? [v] : []; }); };
     if (jrec) judges.push(['Jev', invite(cases.flatMap((c) => { const r = jrec![c.id] as { answers?: Record<string, never> } | undefined; const v = r ? jevTriageVerdict(c.id, r, open.map((o) => o.id)) : null; return v ? [v] : []; }))]);
     if (rec) judges.push(['AI(Codex)', invite(rec.flatMap((b) => parseAiTriage(b.raw, b.ids, open.map((o) => o.id)) ?? []))]);
     const ms: M[] = []; const bad: string[] = [];
-    for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train', 'hard', 'reply', 'sub', 'day'] : ['dev', 'holdout', 'fresh', 'train', 'hard', 'final', 'final2', 'final3', 'finalj', 'finalj2', 'finalh', 'reply', 'finalr', 'sub', 'finalsub', 'finalr2', 'finalr3', 'day', 'finalday']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
+    for (const [name, vs] of judges) for (const set of (SEALED ? ['dev', 'holdout', 'fresh', 'train', 'hard', 'reply', 'sub', 'day', 'greet'] : ['dev', 'holdout', 'fresh', 'train', 'hard', 'final', 'final2', 'final3', 'finalj', 'finalj2', 'finalh', 'reply', 'finalr', 'sub', 'finalsub', 'finalr2', 'finalr3', 'day', 'finalday', 'greet', 'finalgreet', 'finalbroad', 'finalnotice', 'finalphish']) as Case['set'][]) { const r = metrics(name, set, cases.filter((c) => c.set === set), vs); ms.push(r.m); bad.push(...r.rows); }
     const ai = ms.filter((m) => m.judge.startsWith('AI'));
 
     // Only the sealed final set decides (the others were looked at while tuning).

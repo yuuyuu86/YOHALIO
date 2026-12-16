@@ -176,6 +176,12 @@ export async function syncSlack(db: DatabaseSync, svc: Service, cred: SlackCred,
   db.prepare('DELETE FROM slack_seen WHERE at < ?').run(now - 14 * 86_400_000);
   const seen = db.prepare('SELECT 1 FROM slack_seen WHERE id=?');
   const me = await slackTest(cred);
+  // The user's own name (to tell a mail greeting them from one greeting someone else). Kept in settings on this Mac.
+  try {
+    const u = await slackCall<{ user: { name: string; real_name?: string; profile?: { display_name?: string; real_name?: string } } }>(cred, 'users.info', { user: me.userId });
+    const names = [u.user.real_name, u.user.profile?.real_name, u.user.profile?.display_name].filter((x): x is string => !!x && x.trim().length > 0);
+    if (names.length) db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default','my_names',?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json").run(JSON.stringify([...new Set(names)]));
+  } catch { /* the name stays unknown: the greeting rule is off */ }
   // Link back to the message in Slack (https://<team>.slack.com/archives/<channel>/p<ts>). Also fills links for items imported before.
   const link = (externalId: string) => { const [, ch, ts] = externalId.split(':'); return me.url && /^https:\/\/[a-z0-9-]+\.(enterprise\.)?slack\.com\/$/.test(me.url) && ch && ts ? `${me.url}archives/${ch}/p${ts.replace('.', '')}` : undefined; };
   for (const r of db.prepare("SELECT id, external_id AS e FROM source_items WHERE integration_id='int_slack' AND source_url IS NULL").all() as { id: string; e: string }[]) { const u = link(r.e); if (u) db.prepare('UPDATE source_items SET source_url=? WHERE id=?').run(u, r.id); }

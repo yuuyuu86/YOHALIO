@@ -27,3 +27,30 @@ export function addressee(text: string, me: string | null): 'me' | 'other' | nul
   if (h.to.includes(me)) return 'me';
   return h.to.length ? 'other' : null;
 }
+
+/* ---- The name a mail opens with (「鈴木様」「田中さん、」): written to someone else when it is not the user's name ---- */
+const GROUP = /^(各位|皆|みな|関係者|ご担当者|担当者|全員|学生|保護者|会員|お客様|ユーザー|参加者)/;
+/** The person a mail is addressed to in its first line, if it opens with one (「鈴木様」「Dear Ms. Lee」). Groups (「皆様」) give null. */
+export function salutationOf(body: string): string | null {
+  const first = body.split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? '';
+  const m = /^(?:Dear\s+(?:Mr\.?|Ms\.?|Mrs\.?|Dr\.?|Prof\.?)?\s*([A-Za-z][A-Za-z .'-]{1,40}?)[,:]|(\S{1,20}?)\s*(?:様|さま|殿|さん|くん|君|先生)[、,\s]|(\S{1,20}?)\s*(?:様|さま|殿|先生)$)/.exec(first);
+  const name = (m?.[1] ?? m?.[2] ?? m?.[3] ?? '').trim();
+  if (!name || GROUP.test(name)) return null;
+  return name;
+}
+/** Pieces of the user's own name (from their Slack profile) to recognise it in a greeting: each word and each two-letter piece of a Japanese name. */
+export function namePieces(names: string[]): string[] {
+  const out = new Set<string>();
+  for (const n of names) for (const w of n.normalize('NFKC').split(/[\s.・_]+/).filter(Boolean)) {
+    if (/^[A-Za-z]+$/.test(w)) { if (w.length >= 3) out.add(w.toLowerCase()); continue; }
+    const cjk = w.replace(/[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu, '');
+    for (let i = 0; i + 2 <= cjk.length; i++) out.add(cjk.slice(i, i + 2));
+  }
+  return [...out];
+}
+/** 'other' when the greeting names someone and none of it is the user's name. Unknown (no greeting, or the user's name unknown): null. */
+export function salutedOther(body: string, mine: string[]): boolean | null {
+  const n = salutationOf(body); if (!n || !mine.length) return null;
+  const x = n.normalize('NFKC').toLowerCase();
+  return !mine.some((p) => x.includes(p));
+}

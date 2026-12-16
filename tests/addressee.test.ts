@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toLine, readToLine, guessMe, addressee } from '../src/core/addressee';
+import { toLine, readToLine, guessMe, addressee, salutationOf, salutedOther, namePieces } from '../src/core/addressee';
 import { openDb } from '../src/core/db';
 import { Service } from '../src/core/service';
 import { runTriage } from '../src/core/triage-run';
@@ -28,6 +28,38 @@ describe('who a mail is written to', () => {
     const id = r.ok ? r.data.taskId! : '';
     let asked = 0;
     await runTriage(svc, { ai: null, auto: true, me: 'me@x.example', jev: async () => { asked++; return { answers: { kind: { choice: 'task', confidence: 0.99 } } }; } });
+    expect(asked).toBe(0);
+    expect(svc.getTask(id)).toMatchObject({ status: 'detected', triage_kind: 'unsure' });
+  });
+});
+
+describe('the name a mail opens with', () => {
+  const mine = namePieces(['Mizutani Yuta 135 水谷優太']);
+  it('reads the greeting', () => {
+    expect(salutationOf('鈴木様 お世話になっております。')).toBe('鈴木');
+    expect(salutationOf('\n田中さん、明日の件です')).toBe('田中');
+    expect(salutationOf('Dear Ms. Lee,\nThanks')).toBe('Lee');
+    expect(salutationOf('皆様 お疲れさまです')).toBeNull();
+    expect(salutationOf('明日までに提出してください')).toBeNull();
+  });
+  it('another person\'s name is someone else\'s mail; the user\'s own is not', () => {
+    expect(salutedOther('鈴木様 お世話になっております。', mine)).toBe(true);
+    expect(salutedOther('水谷様 お世話になっております。', mine)).toBe(false);
+    expect(salutedOther('優太さん、明日空いてる?', mine)).toBe(false);
+    expect(salutedOther('Dear Mr. Mizutani,', mine)).toBe(false);
+    expect(salutedOther('提出してください', mine)).toBeNull();
+    expect(salutedOther('鈴木様', [])).toBeNull();
+  });
+});
+
+describe('inbox: a mail greeting someone else', () => {
+  it('is left for the user without asking any AI', async () => {
+    const db = openDb(':memory:'); const svc = new Service(db);
+    db.prepare("INSERT INTO integrations(id,workspace_id,provider,account_ref,status,policy_json) VALUES('int_gmail_gas','ws_default','gmail','self','active','{}')").run();
+    const r = svc.ingest({ externalId: 'gmail:g2', text: 'Re: 協賛のご提案\n鈴木様 お世話になっております。配布部数をお知らせください。\n— 高見', recipient: 'self' }, 'int_gmail_gas');
+    const id = r.ok ? r.data.taskId! : '';
+    let asked = 0;
+    await runTriage(svc, { ai: null, auto: true, myNames: ['Mizutani Yuta 水谷優太'], jev: async () => { asked++; return { answers: { kind: { choice: 'task', confidence: 0.99 } } }; } });
     expect(asked).toBe(0);
     expect(svc.getTask(id)).toMatchObject({ status: 'detected', triage_kind: 'unsure' });
   });

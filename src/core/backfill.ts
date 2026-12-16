@@ -35,6 +35,24 @@ export async function practiceItem(svc: Service, jev: JevAsk): Promise<{ key: st
   }
   return { key: q.key, title, body: body(q.text).slice(0, 2000), from: it.from, sender: it.sender, slack };
 }
+/** Judge the practice answers again (a new way of asking): Jev's record changes, the user's answers stay. */
+export async function rejudgePractice(svc: Service, jev: JevAsk): Promise<number> {
+  const items = svc.practiced(); let n = 0;
+  const open = svc.listTasks().filter((t) => !t.parent_id && !['completed', 'cancelled', 'archived'].includes(t.status) && t.commitment !== 'declined').map((t) => ({ id: t.id, title: t.title }));
+  const history = svc.decidedInbox(1000, true).map((h) => ({ id: h.id, title: h.title, text: body(h.text), from: h.integrationId ? FROM[h.integrationId] ?? null : null, decision: h.decision === 'task' ? 'accept' as const : 'decline' as const, senderKey: senderOf(h.integrationId, h.externalId, h.text)?.key ?? null }));
+  await pool(items, 4, async (q) => {
+    try {
+      const title = q.text.split('\n')[0] ?? '';
+      const it = { id: q.key, title, text: body(q.text), from: FROM[q.integrationId] ?? null, sender: who(q.text) };
+      const iv = inviteVerdict(it);
+      if (iv) { svc.judgments.record({ taskId: q.key, decision: 'triage', aiValue: iv.kind, conf: iv.confidence, engine: 'rule' }); n++; return; }
+      const ex = pickExamples([{ title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null }], history.filter((h) => h.id !== q.key));
+      const v = jevTriageVerdict(q.key, await jev(jevTriageRequest(it, ex, open.filter((o) => o.id !== q.key), q.at)), open.map((o) => o.id));
+      if (v) { svc.judgments.record({ taskId: q.key, decision: 'triage', aiValue: v.dupOf ? 'unsure' : v.kind, conf: v.confidence, engine: 'jev', probs: v.probs ?? null }); n++; }
+    } catch { /* next time */ }
+  });
+  return n;
+}
 /** The user's answer in practice. 'skip' takes it off the list without an answer. */
 export function practiceAnswer(svc: Service, key: string, answer: 'task' | 'not' | 'skip'): void {
   svc.judgments.correct(key, 'triage', answer);

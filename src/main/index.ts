@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, safeStorage, session, screen, globalShortcut, Menu, powerSaveBlocker, powerMonitor, type IpcMainInvokeEvent } from 'electron';
 import { answer } from '../core/assistant';
 import { splitOnCalendar, nearOthers } from '../core/calmatch';
-import { backfillJudgments, practiceItem, practiceAnswer } from '../core/backfill';
+import { backfillJudgments, practiceItem, practiceAnswer, rejudgePractice } from '../core/backfill';
 import { mergeSetting } from '../core/settings';
 import { STACKABLE, STACK_MIN, trainStack, applyStack, stackStatus, type StackModel } from '../core/stack';
 import { DECISIONS, DECISION_LABEL, type Decision } from '../core/judgments';
@@ -318,7 +318,7 @@ async function triageNow(): Promise<TriageRunResult | null> {
   try {
     const ai: Ask | null = aiPrefs().codex ? async (p) => { for (let i = 0; ; i++) { try { return await codexRun(p, 180_000); } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } } } : null;
     const jev = jevAsk();
-    const r = await runTriage(svc, { ai, jev, auto: triagePrefs().auto, stack: stacker(), me: gmailMe(db) });
+    const r = await runTriage(svc, { ai, jev, auto: triagePrefs().auto, stack: stacker(), me: gmailMe(db), myNames: getSetting<string[]>('my_names', []) });
     // Then put tasks into projects (names written in them always; the AI when on).
     const ps = await runProjectSort(svc, { ai, jev }).catch(() => null);
     const cal = jev ? await calCheck(jev).catch(() => 0) : 0;
@@ -365,9 +365,10 @@ async function learnFromPast() {
   try {
     if (jev) {
       // When the way of asking changes, everything is judged once again: v2 shows the user's other decisions as examples; v3 settles calendar invites by rule and asks whether a mail needs a reply; v4 asks whether a message is part of an existing task (a subtask).
-      const redo = getSetting<number>('backfill_version', 0) < 5;
+      const redo = getSetting<number>('backfill_version', 0) < 6;
       const r = await backfillJudgments(svc, jev, 300, redo);
-      if (redo) putSetting('backfill_version', 5);
+      // v6 also judges the practice answers again (notices that only say "please check", phishing).
+      if (redo) { await rejudgePractice(svc, jev); putSetting('backfill_version', 6); }
       if (r.judged) putSetting('backfill_last', { ...r, at: Date.now() });
     }
     retrainStacks();
@@ -376,7 +377,7 @@ async function learnFromPast() {
 setTimeout(() => void learnFromPast(), 45_000);
 setInterval(() => void learnFromPast(), 6 * 3_600_000);
 // If the key could not be read yet (a macOS prompt still open), try again every 5 minutes until the past decisions are judged with the current way of asking.
-setInterval(() => { if (getSetting<number>('backfill_version', 0) < 5 && aiPrefs().jev) void learnFromPast(); }, 5 * 60_000);
+setInterval(() => { if (getSetting<number>('backfill_version', 0) < 6 && aiPrefs().jev) void learnFromPast(); }, 5 * 60_000);
 handle('learnFromPast', null, async () => { await learnFromPast(); return { ok: true as const, data: getSetting('backfill_last', null) }; });
 /** The models in use (those that beat Jev on the user's own corrections), as one function. Null when none is. */
 function stacker(): Stacker | null {

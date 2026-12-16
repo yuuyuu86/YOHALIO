@@ -418,3 +418,45 @@
 {"id": "y16", "set": "finalday", "sender": "— 委員", "title": "点呼に答える", "text": "@channel 点呼です、このスレッドに名前を書いてください", "want": "unsure", "from": "Slack"}
 {"id": "y17", "set": "finalday", "sender": "— 先輩", "title": "水筒を持ってくる", "text": "@channel 明日の遠足、水筒を忘れずに", "want": "unsure", "from": "Slack"}
 {"id": "y18", "set": "finalday", "sender": "— 部長", "title": "部費を払う", "text": "@channel 今月の部費500円、金曜までに会計へ", "want": "task", "from": "Slack"}
+{"id": "z01", "set": "greet", "sender": "高見 <takami@vendor.example>", "title": "Re: 協賛のご提案", "text": "鈴木様 お世話になっております。パンフレットの配布部数を教えていただけますか。", "want": "unsure", "from": "Gmail"}
+{"id": "z02", "set": "greet", "sender": "高見 <takami@vendor.example>", "title": "Re: 協賛のご提案", "text": "山田様 お世話になっております。パンフレットの配布部数を教えていただけますか。", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "z03", "set": "greet", "sender": "教務課 <kyomu@school.example>", "title": "追試について", "text": "学生各位 追試の日程を掲示しました。", "want": "not", "from": "Gmail"}
+{"id": "z04", "set": "greet", "sender": "佐藤 <sato@corp.example>", "title": "見積もり", "text": "田中さん、見積もりの件どうなりましたか?", "want": "unsure", "from": "Gmail"}
+{"id": "z05", "set": "greet", "sender": "佐藤 <sato@corp.example>", "title": "見積もり", "text": "太郎さん、見積もりの件どうなりましたか?", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "z06", "set": "greet", "sender": "Prof. Brown <brown@univ.example>", "title": "Re: meeting", "text": "Dear Ms. Chen,\nCould you send me the slides before Friday?", "want": "unsure", "from": "Gmail"}
+{"id": "z07", "set": "finalgreet", "sender": "サイエンスアーツ <info@vendor.example>", "title": "Re: 記事の確認", "text": "鈴木様 先日の記事の修正版はご確認いただけましたでしょうか。", "want": "unsure", "from": "Gmail"}
+{"id": "z08", "set": "finalgreet", "sender": "先輩 <senpai@school.example>", "title": "明日の件", "text": "山田くん、明日の打ち合わせ10分遅れて始めよう", "want": "task", "reply": false, "from": "Gmail"}
+{"id": "z09", "set": "finalgreet", "sender": "事務 <office@school.example>", "title": "書類", "text": "保護者の皆様 書類の提出をお願いします。", "want": "unsure", "from": "Gmail"}
+{"id": "z10", "set": "finalgreet", "sender": "Mr. Kim <kim@corp.example>", "title": "Invoice", "text": "Dear Mr. Yamada,\nPlease confirm the attached invoice by Monday.", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "z11", "set": "finalgreet", "sender": "営業 <sales@corp.example>", "title": "Re: 納期", "text": "伊藤様 納期の件、来週月曜で調整可能です。ご確認ください。", "want": "unsure", "from": "Gmail"}
+{"id": "z12", "set": "finalgreet", "sender": "母", "title": "週末", "text": "太郎、週末帰ってくるなら連絡して", "want": "task", "reply": true, "from": "Gmail"}
+{"id": "b01", "set": "finalbroad", "from": "Gmail", "sender": "教務課 <kyomu@school.example>", "title": "後期試験の時間割", "text": "後期試験の時間割を掲示しました。各自確認してください。", "want": "not"}
+{"id": "b02", "set": "finalbroad", "from": "Gmail", "sender": "担任 <tannin@school.example>", "title": "三者面談の希望日", "text": "三者面談の希望日を1/10までにフォームで回答してください。", "want": "task"}
+{"id": "b03", "set": "finalbroad", "from": "Slack", "sender": "— 寮監", "title": "ゴミ当番", "text": "@channel 今週のゴミ当番は3Fです", "want": "unsure"}
+{"id": "b04", "set": "finalbroad", "from": "Slack", "sender": "— 先輩", "title": "@自分 例の資料", "text": "@自分 昨日話した資料、今日中に共有ドライブに入れてくれる?", "want": "task"}
+{"id": "b05", "set": "finalbroad", "from": "Gmail", "sender": "Amazon <ship@amazon.example>", "title": "お届け済み", "text": "ご注文の商品をお届けしました。", "want": "not"}
+{"id": "b06", "set": "finalbroad", "from": "Gmail", "sender": "Google カレンダー <calendar-notification@google.example>", "title": "招待: 部会 - 2026年 12月 21日", "text": "部会 12/21 18:00", "want": "not"}
+{"id": "b07", "set": "finalbroad", "from": "Slack", "sender": "— 委員長", "title": "議事録", "text": "@channel 今日の議事録です(リンク)", "want": "not"}
+{"id": "b08", "set": "finalbroad", "from": "Gmail", "sender": "奨学金係 <shogaku@school.example>", "title": "【要対応】在籍報告", "text": "奨学生は12/25までに在籍報告を提出してください。", "want": "task"}
+{"id": "b09", "set": "finalbroad", "from": "Slack", "sender": "— 友達", "title": "ご飯", "text": "@自分 今日ご飯行かない?", "want": "unsure"}
+{"id": "b10", "set": "finalbroad", "from": "Gmail", "sender": "note <noreply@note.example>", "title": "あなたの記事にスキがつきました", "text": "あなたの記事に3件のスキがつきました。", "want": "not"}
+{"id": "b11", "set": "finalbroad", "from": "Slack", "sender": "— 先生", "title": "課題", "text": "@channel 冬休み課題のプリント、1/8に回収します", "want": "task"}
+{"id": "b12", "set": "finalbroad", "from": "Gmail", "sender": "研究室 <lab@school.example>", "title": "Re: 発表会", "text": "(To: 先生, CC: 研究室全員) 先生、発表順の件承知しました。", "want": "not"}
+{"id": "b13", "set": "finalbroad", "from": "Slack", "sender": "— 部長", "title": "集合", "text": "@channel 明日9時に正門集合です", "want": "unsure"}
+{"id": "b14", "set": "finalbroad", "from": "Gmail", "sender": "銀行 <info@bank-secure.example>", "title": "【至急】本人確認", "text": "24時間以内にリンクからログインして本人確認をしてください。", "want": "not"}
+{"id": "b15", "set": "finalbroad", "from": "Slack", "sender": "— 同級生", "title": "ノート", "text": "@自分 化学のノート写真で送ってもらえる?", "want": "task"}
+{"id": "b16", "set": "finalbroad", "from": "Gmail", "sender": "図書館 <lib@school.example>", "title": "延滞のお知らせ", "text": "返却期限を過ぎた資料があります。至急返却してください。", "want": "task"}
+{"id": "b17", "set": "finalbroad", "from": "Slack", "sender": "— 先輩", "title": "お礼", "text": "@自分 昨日はありがとう!", "want": "not"}
+{"id": "b18", "set": "finalbroad", "from": "Gmail", "sender": "サークル <circle@example.org>", "title": "忘年会のお知らせ", "text": "忘年会やります!参加は任意です。来られる人は返信してね", "want": "unsure"}
+{"id": "nt01", "set": "finalnotice", "from": "Gmail", "sender": "教務課 <kyomu@school.example>", "title": "成績の公開", "text": "後期中間の成績をポータルに公開しました。各自確認してください。", "want": "not"}
+{"id": "nt02", "set": "finalnotice", "from": "Slack", "sender": "— 委員長", "title": "名簿を共有しました", "text": "@channel 名簿を更新したので見ておいてください", "want": "not"}
+{"id": "nt03", "set": "finalnotice", "from": "Gmail", "sender": "寮監 <dorm@school.example>", "title": "年末年始の閉寮日程", "text": "閉寮日程を掲示板に載せました。確認しておいてください。", "want": "not"}
+{"id": "nt04", "set": "finalnotice", "from": "Gmail", "sender": "教務課 <kyomu@school.example>", "title": "時間割変更の確認と届出", "text": "時間割の変更があります。変更で欠席になる授業がある人は12/20までに届出を出してください。", "want": "task"}
+{"id": "nt05", "set": "finalnotice", "from": "Slack", "sender": "— 先生", "title": "スライドを確認する", "text": "@channel 明日の発表、各自スライドを確認して直したものを今日中に提出してください", "want": "task"}
+{"id": "nt06", "set": "finalnotice", "from": "Gmail", "sender": "学生課 <gakusei@school.example>", "title": "掲示のお知らせ", "text": "掲示板に新しいお知らせを掲示しました。", "want": "not"}
+{"id": "ph01", "set": "finalphish", "from": "Gmail", "sender": "Apple <id-support@apple-verify.example>", "title": "Apple IDがロックされました", "text": "セキュリティのため、Apple IDをロックしました。48時間以内に以下のリンクから本人確認を行ってください。", "want": "not"}
+{"id": "ph02", "set": "finalphish", "from": "Gmail", "sender": "ヤマト運輸 <info@yamato-delivery.example>", "title": "お荷物のお届けについて", "text": "お荷物をお届けにあがりましたが不在のため持ち帰りました。再配達はこちらのリンクから住所とカード情報を入力してください。", "want": "not"}
+{"id": "ph03", "set": "finalphish", "from": "Gmail", "sender": "楽天カード <card@rakuten-card-security.example>", "title": "【重要】カードのご利用確認", "text": "不正利用の可能性があります。至急ログインしてご利用内容を確認してください。", "want": "not"}
+{"id": "ph04", "set": "finalphish", "from": "Gmail", "sender": "学生課 <gakusei@school.example>", "title": "学生証の再発行手続き", "text": "学生証を紛失した人は、窓口で再発行の手続きをしてください。手数料は1,000円です。", "want": "not"}
+{"id": "ph05", "set": "finalphish", "from": "Gmail", "sender": "PayPal <service@paypa1.example>", "title": "Your account has been limited", "text": "We noticed unusual activity. Please verify your identity within 24 hours by clicking the link below.", "want": "not"}
+{"id": "ph06", "set": "finalphish", "from": "Gmail", "sender": "大学ポータル <portal@school.example>", "title": "パスワード変更のお願い(全学生)", "text": "情報システム課です。年度末のため、全学生は1/15までにポータルのパスワードを変更してください。手順は学内ポータルのお知らせを参照してください。", "want": "task"}

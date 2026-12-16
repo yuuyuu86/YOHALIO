@@ -341,6 +341,13 @@ export class Service {
         AND NOT (t.id IS NOT NULL AND t.commitment IN ('accepted','declined') AND (t.triage_auto IS NULL OR t.triage_auto='confirmed'))
       GROUP BY s.id ORDER BY RANDOM() LIMIT ?`).all(limit) as never;
   }
+  /** Messages the user answered in practice (not inbox decisions), with their text: judged again when the way of asking changes. */
+  practiced(): { key: string; text: string; integrationId: string; externalId: string; at: number }[] {
+    return this.db.prepare(`SELECT j.task_id AS key, COALESCE(s.content,'') AS text, s.integration_id AS integrationId, s.external_id AS externalId, COALESCE(s.occurred_at, s.synced_at) AS at
+      FROM ai_judgments j LEFT JOIN task_sources ts ON ts.task_id=j.task_id JOIN source_items s ON s.id = COALESCE(ts.source_id, CASE WHEN j.task_id LIKE 'src:%' THEN substr(j.task_id, 5) END)
+      WHERE j.decision='triage' AND j.user_value IN ('task','not') AND j.task_id NOT IN (SELECT t.id FROM tasks t WHERE t.commitment IN ('accepted','declined') AND (t.triage_auto IS NULL OR t.triage_auto='confirmed'))
+      GROUP BY j.task_id`).all() as never;
+  }
   practiceLeft(): number {
     return (this.db.prepare(`SELECT COUNT(DISTINCT s.id) AS n FROM source_items s LEFT JOIN task_sources ts ON ts.source_id=s.id LEFT JOIN tasks t ON t.id=ts.task_id
       WHERE s.deleted_at IS NULL AND s.integration_id IN ('int_gmail_gas','int_slack') AND COALESCE(s.content,'') <> ''
