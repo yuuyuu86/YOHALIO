@@ -314,14 +314,14 @@ export class Service {
       GROUP BY t.id ORDER BY t.updated_at DESC LIMIT ?`).all(limit) as never;
   }
   /** Inbox items the user decided themselves that the AI has not been recorded on yet (for learning from past decisions). */
-  decidedInbox(limit = 300): { id: string; title: string; text: string; integrationId: string | null; externalId: string | null; createdAt: number; decision: 'task' | 'not'; projectId: string | null; projectBy: string | null }[] {
+  decidedInbox(limit = 300, all = false): { id: string; title: string; text: string; integrationId: string | null; externalId: string | null; createdAt: number; decision: 'task' | 'not'; projectId: string | null; projectBy: string | null }[] {
     return this.db.prepare(`SELECT t.id, t.title, COALESCE(s.content,'') AS text, s.integration_id AS integrationId, s.external_id AS externalId, t.created_at AS createdAt,
       CASE WHEN t.commitment='declined' THEN 'not' ELSE 'task' END AS decision, t.project_id AS projectId, t.project_by AS projectBy
       FROM tasks t JOIN task_sources ts ON ts.task_id=t.id JOIN source_items s ON s.id=ts.source_id
       WHERE t.deleted_at IS NULL AND t.created_by='mock_extractor' AND (t.triage_auto IS NULL OR t.triage_auto='confirmed') AND t.merged_into IS NULL
         AND (t.commitment='declined' OR t.commitment='accepted') AND s.integration_id IN ('int_slack','int_gmail_gas','int_mock')
-        AND NOT EXISTS (SELECT 1 FROM ai_judgments j WHERE j.task_id=t.id AND j.decision='triage')
-      GROUP BY t.id ORDER BY t.created_at LIMIT ?`).all(limit) as never;
+        AND (? OR NOT EXISTS (SELECT 1 FROM ai_judgments j WHERE j.task_id=t.id AND j.decision='triage'))
+      GROUP BY t.id ORDER BY t.created_at LIMIT ?`).all(all ? 1 : 0, limit) as never;
   }
   triageRules(): { key: string; label: string; action: 'accept' | 'decline' | 'ask'; created_at: number }[] {
     return this.db.prepare('SELECT key, label, action, created_at FROM triage_rules ORDER BY created_at DESC').all() as never;

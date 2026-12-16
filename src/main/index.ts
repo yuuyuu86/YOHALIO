@@ -351,7 +351,16 @@ function retrainStacks() {
 let learning = false;
 async function learnFromPast() {
   const jev = jevAsk(); if (learning) return; learning = true;
-  try { if (jev) { const r = await backfillJudgments(svc, jev); if (r.judged) putSetting('backfill_last', { ...r, at: Date.now() }); } retrainStacks(); } catch { /* next time */ } finally { learning = false; }
+  try {
+    if (jev) {
+      // Version 2 shows Jev the user's other decisions as examples (as for new messages): judge everything once again.
+      const redo = getSetting<number>('backfill_version', 0) < 2;
+      const r = await backfillJudgments(svc, jev, 300, redo);
+      if (redo) putSetting('backfill_version', 2);
+      if (r.judged) putSetting('backfill_last', { ...r, at: Date.now() });
+    }
+    retrainStacks();
+  } catch { /* next time */ } finally { learning = false; }
 }
 setTimeout(() => void learnFromPast(), 45_000);
 setInterval(() => void learnFromPast(), 6 * 3_600_000);

@@ -1,25 +1,30 @@
 /**
  * Learning from the user's past inbox decisions: each item the user decided themselves (added or declined) is judged again by Jev,
- * as of when it arrived and without the user's own decisions as examples (they would give the answer away), and recorded together
- * with what the user decided. This is the agreement record and the training data for the model stacked on Jev.
+ * as of when it arrived, and recorded together with what the user decided. Jev sees the user's other decisions as examples, as it
+ * does for a new message, but never the decision on the item itself (that would give the answer away).
+ * `all`: judge every decided item again (when the way of asking changed), not only those without a record. This is the agreement record and the training data for the model stacked on Jev.
  * Runs inside the app; the mail goes only to Jev, as for any new message.
  */
 import type { Service } from './service';
 import { FROM, body, who } from './triage-run';
+import { pickExamples, senderOf } from './triage';
 import { jevTriageRequest, jevTriageVerdict, jevSortVerdict, jevSlackRequest, jevSlackVerdict, projectQuestion, pool, type JevAsk } from './jev';
 
 export interface BackfillResult { judged: number; failed: number; triage: number; slack: number; project: number }
 
-export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300): Promise<BackfillResult> {
+export async function backfillJudgments(svc: Service, jev: JevAsk, limit = 300, all = false): Promise<BackfillResult> {
   const res: BackfillResult = { judged: 0, failed: 0, triage: 0, slack: 0, project: 0 };
-  const items = svc.decidedInbox(limit);
+  const items = svc.decidedInbox(limit, all);
+  // Every decided item (recorded or not) can be an example for the others.
+  const history = svc.decidedInbox(1000, true).map((h) => ({ id: h.id, title: h.title, text: body(h.text), from: h.integrationId ? FROM[h.integrationId] ?? null : null, decision: h.decision === 'task' ? 'accept' as const : 'decline' as const, senderKey: senderOf(h.integrationId, h.externalId, h.text)?.key ?? null }));
   if (!items.length) return res;
   const open = svc.listTasks().filter((t) => !t.parent_id && !['completed', 'cancelled', 'archived'].includes(t.status) && t.commitment !== 'declined').map((t) => ({ id: t.id, title: t.title }));
   const pq = projectQuestion(svc.listProjects().map((p) => ({ id: p.id, name: p.name })), svc.courseNames());
   await pool(items, 4, async (q) => {
     try {
       const it = { id: q.id, title: q.title, text: body(q.text), from: q.integrationId ? FROM[q.integrationId] ?? null : null, sender: who(q.text) };
-      const ans = await jev(jevTriageRequest(it, [], open.filter((o) => o.id !== q.id), q.createdAt, pq?.question));
+      const ex = pickExamples([{ title: q.title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null }], history.filter((h) => h.id !== q.id));
+      const ans = await jev(jevTriageRequest(it, ex, open.filter((o) => o.id !== q.id), q.createdAt, pq?.question));
       const v = jevTriageVerdict(q.id, ans, open.map((o) => o.id));
       if (!v) { res.failed++; return; }
       // Only the kind is learned from here: a duplicate link to a task that exists now may not have existed when the message came.
