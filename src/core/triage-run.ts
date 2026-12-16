@@ -1,6 +1,7 @@
 /** Runs inbox triage over the candidates not judged yet. AI when given; otherwise the rules (which only act on exact duplicates and sender rules). */
 import type { Service } from './service';
 import { jevTriageRequest, jevTriageVerdict, jevSortVerdict, projectQuestion, jevProjectAnswers, pool as runPool, type JevAsk } from './jev';
+import { addressee } from './addressee';
 import { aiTriagePrompt, parseAiTriage, ruleTriage, decide, inviteVerdict, senderOf, senderSuggestions, pickExamples, type TriageItem, type TriageVerdict, type TriageExample } from './triage';
 
 export type Ask = (prompt: string) => Promise<string>;
@@ -18,7 +19,8 @@ const noAutoDecline = <D extends { action: string; by: string }>(d: D): D => (d.
 /** jev: Jev judges each item (fast, a choice); Codex (ai) then judges only what Jev could not answer. */
 /** stack: the model trained on the user's corrections, when it is in use (null otherwise): it replaces Jev's kind with what this user would decide. */
 export type Stacker = (decision: 'triage' | 'slack' | 'weight' | 'calendar', probs: Record<string, number>) => { label: string; p: number } | null;
-export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: boolean; now?: number; jev?: JevAsk | null; stack?: Stacker | null }): Promise<TriageRunResult> {
+/** me: the user's own mail address (learned from To headers), for the rule on mails written to someone else. */
+export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: boolean; now?: number; jev?: JevAsk | null; stack?: Stacker | null; me?: string | null }): Promise<TriageRunResult> {
   const now = opts.now ?? Date.now();
   const res: TriageRunResult = { judged: 0, accepted: 0, declined: 0, merged: 0, kept: 0 };
   // Turning auto on also handles what was judged earlier and left as a suggestion.
@@ -40,7 +42,8 @@ export async function runTriage(svc: Service, opts: { ai: Ask | null; auto: bool
     const pool = [...open.filter((o) => !batch.some((b) => b.id === o.id)), ...batch.map((b) => ({ id: b.id, title: b.title }))];
     let vs: TriageVerdict[] | null = null;
     // Calendar invites are settled by the rule (no AI asked).
-    const invites = new Map(items.flatMap((it) => { const v = inviteVerdict(it); return v ? [[it.id, v] as const] : []; }));
+    // Mails written to someone else (the user only in CC or on a list) are left for the user, also by rule.
+    const invites = new Map(items.flatMap((it) => { const q = batch.find((b) => b.id === it.id)!; const v = inviteVerdict(it) ?? (addressee(q.text, opts.me ?? null) === 'other' ? { id: it.id, kind: 'unsure' as const, confidence: 0.5, reason: 'ほかの人宛て(自分はCC・一斉送信)', dupOf: null } : null); return v ? [[it.id, v] as const] : []; }));
     const ex = pickExamples(batch.map((q) => ({ title: q.title, senderKey: senderOf(q.integrationId, q.externalId, q.text)?.key ?? null })), history) as TriageExample[];
     if (opts.jev) {
       const ask = opts.jev; const ids = pool.map((p) => p.id);

@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { ClassroomSync, isActionAllowed, isWriteAllowed, type CwItem, type SubmissionState } from '../core/google';
 import { CalendarMirror, type ExtEvent } from '../core/calendar';
 import type { Service } from '../core/service';
+import { toLine, addrs, guessMe } from '../core/addressee';
 
 /* ------------------------------------------------------------------ */
 /* GasAPI (the user's own Apps Script web app): read-only actions only */
@@ -125,13 +126,37 @@ export async function syncGmail(db: DatabaseSync, svc: Service, cred: GasCred): 
   if (!db.prepare("SELECT 1 FROM integrations WHERE id='int_gmail_gas'").get()) db.prepare("INSERT INTO integrations(id,workspace_id,provider,account_ref,status,policy_json) VALUES('int_gmail_gas','ws_default','gmail','self','active','{}')").run();
   const d = await gasCall<{ items?: MailSummary[] }>(cred, 'gmail.messages.list', { q: 'is:unread newer_than:3d -category:promotions -category:social -category:updates', includeSummary: true, pageSize: 20 });
   let n = 0;
+  const seen = db.prepare("SELECT 1 FROM source_items WHERE integration_id='int_gmail_gas' AND external_id=?");
+  const tally = readTally(db);
   for (const m of d.items ?? []) {
-    const text = [m.subject ?? '(件名なし)', (m.snippet ?? '').slice(0, 200), m.from ? `— ${m.from.replace(/[\r\n]+/g, ' ').slice(0, 120)}` : ''].filter(Boolean).join('\n');
+    // To / CC for new mails only (one read each): whether the user is the one written to.
+    let to = '';
+    if (!seen.get(`gmail:${m.id}`)) {
+      try {
+        const full = await gasCall<{ payload?: { headers?: { name: string; value: string }[] } }>(cred, 'gmail.messages.get', { messageId: m.id, format: 'metadata' });
+        const h = (k: string) => full.payload?.headers?.find((x) => x.name.toLowerCase() === k)?.value ?? null;
+        to = toLine(h('to'), h('cc'));
+        for (const a of addrs(h('to'))) tally.counts[a] = (tally.counts[a] ?? 0) + 1;
+        tally.mails++;
+      } catch { /* without headers the mail is judged as before */ }
+    }
+    const text = [m.subject ?? '(件名なし)', (m.snippet ?? '').slice(0, 200), to, m.from ? `— ${m.from.replace(/[\r\n]+/g, ' ').slice(0, 120)}` : ''].filter(Boolean).join('\n');
     const r = svc.ingest({ externalId: `gmail:${m.id}`, text, recipient: 'self' }, 'int_gmail_gas');
     if (r.ok && !r.data.duplicate) n++;
   }
+  writeTally(db, tally);
   return { ok: true, count: n };
 }
+/** How often each address appeared in To (to learn the user's own address). Kept in settings, on this Mac. */
+type Tally = { counts: Record<string, number>; mails: number };
+function readTally(db: DatabaseSync): Tally {
+  const r = db.prepare("SELECT value_json v FROM settings WHERE workspace_id='ws_default' AND key='gmail_to_tally'").get() as { v: string } | undefined;
+  try { return r ? JSON.parse(r.v) as Tally : { counts: {}, mails: 0 }; } catch { return { counts: {}, mails: 0 }; }
+}
+function writeTally(db: DatabaseSync, t: Tally) {
+  db.prepare("INSERT INTO settings(workspace_id,key,value_json) VALUES('ws_default','gmail_to_tally',?) ON CONFLICT(workspace_id,key) DO UPDATE SET value_json=excluded.value_json").run(JSON.stringify(t));
+}
+export function gmailMe(db: DatabaseSync): string | null { const t = readTally(db); return guessMe(t.counts, t.mails); }
 
 /* ----------------------------------------------------- */
 /* Google Calendar writes (need writeActions on the key)  */

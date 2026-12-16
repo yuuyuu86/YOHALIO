@@ -6,7 +6,7 @@ import { mergeSetting } from '../core/settings';
 import { STACKABLE, STACK_MIN, trainStack, applyStack, stackStatus, type StackModel } from '../core/stack';
 import { DECISIONS, DECISION_LABEL, type Decision } from '../core/judgments';
 import { PopWatch } from '../core/popwatch';
-import { codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, CAL_AHEAD_DAYS, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
+import { gmailMe, codexRun, codexStatus, gasDiagnose, syncCalendar, syncClassroom, syncGmail, calendarCaps, getEvent, createEvent, patchEvent, deleteEvent, pushPlan, IntegrationError, CAL_AHEAD_DAYS, type GasCred, type GasPrefs, type SyncStatus } from './integrations';
 import { runPrep } from './prep-runner';
 import { aiJudgePrompt, parseAiJudge, ruleJudge, slackChannels, slackPrivateAllowed, slackTest, slackThread, syncSlack, type Judge, type Verdict, type SlackCred, type SlackPrefs } from './slack';
 import { CalendarMirror } from '../core/calendar';
@@ -318,7 +318,7 @@ async function triageNow(): Promise<TriageRunResult | null> {
   try {
     const ai: Ask | null = aiPrefs().codex ? async (p) => { for (let i = 0; ; i++) { try { return await codexRun(p, 180_000); } catch (e) { if (!(e instanceof IntegrationError && e.code === 'BUSY') || i > 20) throw e; await new Promise((r) => setTimeout(r, 3000)); } } } : null;
     const jev = jevAsk();
-    const r = await runTriage(svc, { ai, jev, auto: triagePrefs().auto, stack: stacker() });
+    const r = await runTriage(svc, { ai, jev, auto: triagePrefs().auto, stack: stacker(), me: gmailMe(db) });
     // Then put tasks into projects (names written in them always; the AI when on).
     const ps = await runProjectSort(svc, { ai, jev }).catch(() => null);
     const cal = jev ? await calCheck(jev).catch(() => 0) : 0;
