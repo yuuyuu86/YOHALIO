@@ -75,7 +75,7 @@ try {
   check('swiping left leaves the request out', await until(`document.querySelector('.tr-count')?.textContent==='残り 1件'`));
   await ev(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`);
   check('↓ keeps it for later and the session ends', await until(`(document.querySelector('.tr-done')?.innerText??'').includes('入れない 1件') && document.querySelector('.tr-done').innerText.includes('あとで 1件')`));
-  await click('Inbox に戻る'); await sleep(300);
+  await click('受信箱に戻る'); await sleep(300);
   check('the one kept for later is still waiting in Inbox', await ev(`[...document.querySelectorAll('.inbox-list .row')].length===1`));
 
   // Projects
@@ -107,13 +107,14 @@ try {
   await click('元に戻す', 'document.querySelector(".toast")'); await sleep(600);
   check('undo restored task', (await text()).includes('手動タスク'));
   await openTask('手動タスク'); await sleep(300);
-  await type('.modal input[type=date]', '2026-12-20'); await submit('.modal input[type=date]'); await sleep(500);
+  const dueD = new Date(Date.now() + 4 * 86_400_000); // always ahead of today (a fixed date went stale)
+  await type('.modal input[type=date]', dueD.toLocaleDateString('sv')); await submit('.modal input[type=date]'); await sleep(500);
   await openTask('手動タスク'); await sleep(300);
   await ev(`(()=>{const sel=[...document.querySelectorAll('.modal select')][0];const o=[...sel.options].find(o=>o.text==='学校の課題');sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await submit('.modal select'); await sleep(600);
   check('task moved to another project via editor', await ev(`window.yohalio.tasks().then(ts=>ts.some(t=>t.title==='手動タスク'&&t.project_name==='学校の課題'))`));
-  check('edit saves user deadline as confirmed (no 推定)', await ev(`[...document.querySelectorAll('.due')].some(e=>e.title==='期限 12/20')`));
-  check('relative due shown', /あと\d+日|12\/20まで/.test(await text()));
+  check('edit saves user deadline as confirmed (no 推定)', await ev(`[...document.querySelectorAll('.due')].some(e=>e.title==='期限 ${dueD.getMonth() + 1}/${dueD.getDate()}')`));
+  check('relative due shown', /あと\d+日/.test(await text()));
   await shot('01_today');
 
   // AI Agents: delegate, review, approval-gated send, demo job pause/resume

@@ -760,3 +760,16 @@ button.link { background: none; border: 0; padding: 0; color: var(--info); curso
 .practice-title { font-size: 16px; font-weight: 600; }
 .practice-body { white-space: pre-wrap; font-size: 13px; max-height: 260px; overflow: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
 .practice-acts { display: flex; gap: 8px; }
+/* Inbox: what needs a decision, and (folded) what is probably not needed. The two answers are always in view. */
+.inbox-list .row-acts { opacity: 1; }
+.inbox-list .row-acts .btn.primary { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+.inbox-list .row:hover .row-acts .btn.primary, .inbox-list .row:focus-within .row-acts .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.inbox-list .lean { color: var(--text); font-weight: 500; }
+.inbox-list .maybe-not { margin-top: 24px; }
+.inbox-list .maybe-not .row .t { font-weight: 500; }
+.mn-head { display: flex; align-items: center; justify-content: space-between; min-height: 36px; margin-bottom: 4px; }
+.empty.small { padding: 20px; }
+.tsec-h.as-btn.hist-toggle { margin: 24px 0 0; }
+.tl-body .tl-block.trow.next { border-bottom-color: var(--text) !important; }
+.pane-open-tab { writing-mode: horizontal-tb; padding: 10px 6px; }
+.pane-open-tab svg { transform: none; }

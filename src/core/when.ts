@@ -52,6 +52,18 @@ function findDate(t: string, now: Date, dueIdx = -1): { d: Date; idx: number } |
     else diff = (w - cur + 7) % 7;
     hits.push({ d: add(diff), idx: m.index });
   }
+  // 「来週までに」「今週中」「月末まで」「年内に」: the last working day of that week (or the end of the month / year).
+  const span = /(今週|再来週|来週)(?:中|いっぱい|末)?(?:に|は)?(?:まで|迄)|(今週|再来週|来週)(?:中|いっぱい)|(今月|来月)(?:中|いっぱい|末(?:まで|迄))|(?<!今|来)月末(?:まで|迄)|(?<!学)年内(?=に|で|まで|いっぱい|、|。|\s|$)/g;
+  while ((m = span.exec(t))) {
+    const w = m[1] ?? m[2]; let d: Date;
+    if (w) {
+      const cur = (today.getDay() + 6) % 7; // Monday = 0
+      const fri = 4 - cur + (w === '来週' ? 7 : w === '再来週' ? 14 : 0);
+      d = add(fri >= 0 ? fri : 6 - cur); // on a weekend, "this week" ends on Sunday
+    } else if (m[0].startsWith('年内')) d = new Date(today.getFullYear(), 11, 31);
+    else d = new Date(today.getFullYear(), today.getMonth() + (m[3] === '来月' ? 2 : 1), 0);
+    hits.push({ d, idx: m.index });
+  }
   if (!hits.length) return null;
   hits.sort((a, b) => a.idx - b.idx);
   // A deadline: the date written just before "まで" / "締切" wins ("12/5の件、明日までに" → 明日).
@@ -89,7 +101,7 @@ function findTimes(t: string): { s: number; e: number | null; idx: number; end: 
   return null;
 }
 
-const DUE = /まで|迄|締め?切|〆切|期限|提出日|\bdue\b|deadline|\bby\b/i;
+const DUE = /まで|迄|(?<=週|月)中(?=に|で|、|。|\s|$)|(?<=週|月|日|中)いっぱい|(?<=(?<!学)年)内(?=に|で|まで|いっぱい|、|。|\s|$)|締め?切|〆切|期限|提出日|\bdue\b|deadline|\bby\b/i;
 /** Something that looks like a date is written. If it could not be read, the day is unknown: never fall back to today. */
 export const LOOKS_DATED = /\d{4}\s*[年/\-.]|\d{1,2}\s*月\s*\d{1,2}|\d{1,2}\s*\/\s*\d{1,2}|[(（]\s*[日月火水木金土]\s*[)）]|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,/i;
 

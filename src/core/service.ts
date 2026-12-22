@@ -39,7 +39,8 @@ export interface TaskRow { id: string; title: string; updated_at: number; descri
   weight: Weight | null;
   /** The user set the kind themselves; the user said the calendar event with a similar name is another thing. */
   weight_by?: string | null; cal_unmatch?: number | null;
-  /** The AI suggests this inbox item as a subtask of triage_dup. */ triage_sub?: number | null }
+  /** The AI suggests this inbox item as a subtask of triage_dup. */ triage_sub?: number | null;
+  /** When it came in, and Jev's probabilities (JSON): for grouping what was left for the user. */ arrived_at?: number | null; triage_probs?: string | null }
 /** Adds the automatic priority to a row read from the database. */
 const withAuto = (t: TaskRow, now: number): TaskRow => { const a = autoPriority(t, now); return { ...t, auto_priority: a.score, priority_reasons: a.reasons }; };
 /**
@@ -57,7 +58,7 @@ export function inheritPriority(rows: TaskRow[]): TaskRow[] {
 }
 /** The priority used for ordering and planning: the user's if set, else the automatic one. */
 export const effectivePriority = (t: Pick<TaskRow, 'priority' | 'auto_priority' | 'ai_priority'>) => t.priority ?? t.ai_priority ?? t.auto_priority ?? 50;
-const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,t.triage_auto,t.triage_by,t.triage_reason,t.triage_kind,t.triage_conf,t.triage_at,t.merged_into,t.project_by,t.ai_project_reason,t.triage_dup,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,t.weight_by,t.cal_unmatch,t.triage_sub,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
+const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.commitment,t.deadline_certainty,t.due_date,t.due_at,t.estimated_minutes,t.priority,t.version,t.execution_type,t.created_by,t.project_id,t.today_on,t.parent_id,t.prep_status,t.prep_note,t.scheduled_at,t.scheduled_end,t.plan_on,t.triage_auto,t.triage_by,t.triage_reason,t.triage_kind,t.triage_conf,t.triage_at,t.merged_into,t.project_by,t.ai_project_reason,t.triage_dup,CASE WHEN t.ai_weight_title=t.title THEN t.ai_weight END AS weight,t.weight_by,t.cal_unmatch,t.triage_sub,t.created_at AS arrived_at,(SELECT j.probs FROM ai_judgments j WHERE j.task_id=t.id AND j.decision='triage') AS triage_probs,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_priority END AS ai_priority,CASE WHEN t.ai_on=strftime('%Y-%m-%d','now','localtime') THEN t.ai_reason END AS ai_reason,
   p.name AS project_name, p.color AS project_color,
   (SELECT s.content FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS source_text,
   (SELECT s.integration_id FROM task_sources ts JOIN source_items s ON s.id=ts.source_id WHERE ts.task_id=t.id LIMIT 1) AS provider,
@@ -65,7 +66,8 @@ const TASK_SELECT = `SELECT t.id,t.title,t.description,t.status,t.updated_at,t.c
   FROM tasks t LEFT JOIN projects p ON p.id=t.project_id`;
 /** Muted, non-purple project colors. */
 export const PROJECT_COLORS = ['#2563EB', '#1F7A4D', '#D97706', '#0E7490', '#B91C1C', '#4B5563'];
-type UndoAction = { op: 'soft_delete'; taskId: string } | { op: 'restore'; taskId: string } | { op: 'set_state'; taskId: string; status: string; commitment?: string } | { op: 'set_project'; taskId: string; projectId: string | null } | { op: 'set_today'; taskId: string; todayOn: string | null } | { op: 'set_parent'; taskId: string; parentId: string | null };
+type UndoOne = { op: 'soft_delete'; taskId: string } | { op: 'restore'; taskId: string } | { op: 'set_state'; taskId: string; status: string; commitment?: string } | { op: 'set_project'; taskId: string; projectId: string | null } | { op: 'set_today'; taskId: string; todayOn: string | null } | { op: 'set_parent'; taskId: string; parentId: string | null };
+type UndoAction = UndoOne | { op: 'many'; actions: UndoOne[] };
 interface UndoEntry { id: string; label: string; action: UndoAction; at: number }
 export interface RunRow { id: string; task_id: string | null; task_title: string | null; status: string; instruction: string | null; result_summary: string | null; created_at: number; finished_at: number | null }
 
@@ -169,6 +171,16 @@ export class Service {
     this.pushUndo('見送り', { op: 'set_state', taskId, status: 'detected', commitment: 'proposed' });
     this.audit('decline_task', taskId, 'ok', 'user declined');
     return ok(this.getTask(taskId)!);
+  }
+
+  /** Clear a group of inbox items in one go. One undo brings them all back. A wholesale sweep says nothing about each item, so it is not learned from. */
+  declineMany(ids: string[]): Result<{ declined: number }> {
+    const before = this.readUndo(); const actions: UndoOne[] = [];
+    this.bulk = true;
+    try { for (const x of new Set(ids)) { const t = this.getTask(x); if (t?.status === 'detected' && this.declineTask(x, t.version).ok) actions.push({ op: 'set_state', taskId: x, status: 'detected', commitment: 'proposed' }); } }
+    finally { this.bulk = false; this.writeUndo(before); }
+    if (actions.length) this.pushUndo(`${actions.length}件の見送り`, { op: 'many', actions });
+    return ok({ declined: actions.length });
   }
 
   /* ---------------- inbox triage ---------------- */
@@ -491,16 +503,18 @@ export class Service {
   undo(): Result<{ label: string }> {
     const list = this.readUndo(); const u = list.pop();
     if (!u) return err('NOT_FOUND', '元に戻す操作がありません');
-    const a = u.action;
+    for (const a of u.action.op === 'many' ? u.action.actions : [u.action]) this.applyUndo(a);
+    this.writeUndo(list);
+    this.audit('undo', u.id, 'ok', u.label);
+    return ok({ label: u.label });
+  }
+  private applyUndo(a: UndoOne): void {
     if (a.op === 'soft_delete') this.db.prepare('UPDATE tasks SET deleted_at=?, version=version+1 WHERE id=?').run(now(), a.taskId);
     else if (a.op === 'restore') this.db.prepare('UPDATE tasks SET deleted_at=NULL, version=version+1 WHERE id=?').run(a.taskId);
     else if (a.op === 'set_state') this.db.prepare('UPDATE tasks SET status=?, commitment=COALESCE(?,commitment), version=version+1, updated_at=? WHERE id=?').run(a.status, a.commitment ?? null, now(), a.taskId);
     else if (a.op === 'set_today') this.db.prepare('UPDATE tasks SET today_on=?, version=version+1, updated_at=? WHERE id=?').run(a.todayOn, now(), a.taskId);
     else if (a.op === 'set_parent') this.db.prepare('UPDATE tasks SET parent_id=?, version=version+1, updated_at=? WHERE id=?').run(a.parentId, now(), a.taskId);
     else if (a.op === 'set_project') this.db.prepare('UPDATE tasks SET project_id=?, version=version+1, updated_at=? WHERE id=?').run(a.projectId, now(), a.taskId);
-    this.writeUndo(list);
-    this.audit('undo', u.id, 'ok', u.label);
-    return ok({ label: u.label });
   }
 
   /** Move a task to another project (or none). Undoable. */

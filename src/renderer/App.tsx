@@ -1,3 +1,4 @@
+import { leaning } from '../core/leaning';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_SCHEDULE, type IntegrationStatus, type PlanView, type Recipient, type Result, type Schedule, type TaskRow, type YohalioApi } from '../shared/api';
 import { createPortal } from 'react-dom';
@@ -264,7 +265,7 @@ export function App() {
       </nav>
 
       <main className="main" aria-label={screen}>
-        {canRight && !rightOpen && <button className="pane-open-tab" onClick={() => setRightOpen(true)} title="右にカレンダーを出す"><Icon name="calendar" size={14} />カレンダーを開く</button>}
+        {canRight && !rightOpen && <button className="pane-open-tab" onClick={() => setRightOpen(true)} title="カレンダーを開く" aria-label="カレンダーを開く"><Icon name="calendar" size={16} /></button>}
         {hasRight && rightAsDrawer && <button className="btn drawer-toggle" aria-expanded={drawer} aria-controls="right-pane" onClick={() => setDrawer(!drawer)}><Icon name={drawer ? 'close' : 'calendar'} size={16} />{drawer ? '閉じる' : RIGHT_LABEL[screen]}</button>}
         <div className="screen" key={screen} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         {error && <div role="alert" className="err">{error}</div>}
@@ -580,7 +581,7 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
     ...tasks.map((t) => { const p = [t, ...kidsOf(t.id)].map((x) => placedBy.get(x.id)).filter((x): x is NonNullable<typeof x> => !!x).sort((x, y) => x.start.localeCompare(y.start))[0]; return { kind: 'task' as const, key: t.id, at: p ? toMin(p.start) : 24 * 60 + 1, t }; }),
   ].sort((x, y) => x.at - y.at);
   return (<>
-    <div className="head"><div><h1 className="title">{JA['Today']}</h1><div className="subtitle">{dayLabel(now)}{tasks.length ? ` ・ ${tasks.length}件 ${dur(total)}` : ''}</div></div></div>
+    <div className="head"><div><h1 className="title">{JA['Today']}</h1><div className="subtitle">{dayLabel(now)}{tasks.length ? ` ・ ${tasks.length}件${total ? ` ${dur(total)}` : ''}` : ''}</div></div></div>
 
     {focus ? (
       <div className={`now-card ${focus.status === 'in_progress' ? 'running' : ''}`} aria-label="今やること">
@@ -595,7 +596,7 @@ function Today({ go, tasks: all, plan, runs, jobs, a, act, openRun, inboxCount }
       </div>
     ) : (
       <div className="now-card empty-card">
-        <div className="nc-title">{inboxCount > 0 ? `Inbox に ${inboxCount}件 届いています` : later.length ? '今日やるタスクはまだありません' : 'やることはありません'}</div>
+        <div className="nc-title">{inboxCount > 0 ? `受信箱に ${inboxCount}件 届いています` : later.length ? '今日やるタスクはまだありません' : 'やることはありません'}</div>
         <div className="nc-actions">
           {inboxCount > 0 ? <button className="btn primary" onClick={() => go('Inbox')}><Icon name="inbox" size={14} />振り分ける</button>
             : later.length > 0 ? <button className="btn primary" onClick={() => go('Tasks')}><Icon name="check" size={14} />Tasks から選ぶ</button> : null}
@@ -778,6 +779,8 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
   const busy = (() => { const sp = [...(hasBreak ? [PROTECTED] : []), ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end) })), ...todayEvents(plan)].map((x) => [Math.max(x.start, WORK_START), Math.min(x.end, WORK_END)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
     let t = 0, cur = -1; for (const [a, b] of sp) { if (b <= cur) continue; t += b - Math.max(a, cur); cur = b; } return t; })();
   const free = WORK_END - WORK_START - busy;
+  // From now on: what is already over is not free any more.
+  const freeLeft = (() => { let n = 0; const sp = [...(hasBreak ? [PROTECTED] : []), ...plan.placed.map((p) => ({ start: toMin(p.start), end: toMin(p.end) })), ...todayEvents(plan)]; for (let m = Math.max(WORK_START, nowMin); m < WORK_END; m++) if (!sp.some((b) => m >= b.start && m < b.end)) n++; return n; })();
   // When zoomed in, open at the current time.
   useEffect(() => { const el = tz.ref.current; if (el && el.scrollHeight > el.clientHeight + 4) el.scrollTop = Math.max(0, px(isTodayView && nowMin >= WORK_START - 60 ? nowMin : WORK_START) - el.clientHeight / 3); }, [tz.hourPx > 0, off]); // eslint-disable-line react-hooks/exhaustive-deps
   return (<div className="daypane">
@@ -790,7 +793,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
     </div>
     <div className="tl-scroll" ref={tz.ref} title="ピンチで時間軸を拡大・縮小">
     <div className={`timeline ${caps?.create ? 'creatable' : ''} ${H < 40 ? 'tight' : ''}`} style={{ height: (hours.length - 1) * H }} {...cal.colProps(0)}>
-      {hours.map((h) => <div className="hour" key={h} style={{ height: h === hours[hours.length - 1] ? 0 : H }}><span>{h}:00</span></div>)}
+      {hours.map((h) => <div className="hour" key={h} style={{ height: h === hours[hours.length - 1] ? 0 : H }}>{!(isTodayView && Math.abs(h * 60 - nowMin) * (H / 60) < 16) && <span>{h}:00</span>}</div>)}
       <div className="offhours" style={{ top: 0, height: px(WORK_START) }} aria-hidden="true" /><div className="offhours" style={{ top: px(WORK_END), height: px(DAY_END) - px(WORK_END) }} aria-hidden="true" />
       {packed.map((b) => (
         <div key={b.key} className={`tblock ${b.kind} ${b.end - b.start < 45 ? 'short' : ''} ${px(b.end) - px(b.start) < 24 ? 'tiny' : ''}`} style={{ top: px(b.start) + 1, height: Math.max(px(b.end) - px(b.start) - 2, 15) }} title={b.all.map((x) => `${x.title} ${hm(x.start)} – ${hm(x.end)}`).join('\n')}>
@@ -819,7 +822,7 @@ function DayPane({ plan, projects, caps, onEdit, onMove }: { plan: PlanView; pro
         <div style={{ fontWeight: 600 }}>今日の作業量</div>
         <div className="bar" style={{ margin: '12px 0 8px' }}><i style={{ width: `${Math.min(100, (work / WORK_LIMIT) * 100)}%` }} /></div>
         <div className="meta">{dur(work)} / 上限 {dur(WORK_LIMIT)}</div>
-        <div className="banner" style={{ marginTop: 12, padding: '10px 12px' }}><Icon name="clock" size={16} /><span style={{ fontSize: 13, fontWeight: 500 }}>予定のない時間 {dur(Math.max(0, free))}</span></div>
+        <div className="banner" style={{ marginTop: 12, padding: '10px 12px' }}><Icon name="clock" size={16} /><span style={{ fontSize: 13, fontWeight: 500 }}>{nowMin >= WORK_END ? '今日の作業時間は終わりました' : `このあと空いている時間 ${dur(Math.min(Math.max(0, free), freeLeft))}`}</span></div>
       </div>)}
   </div>);
 }
@@ -1086,8 +1089,8 @@ function SwipeTriage({ candidates, act, onClose }: { candidates: TaskRow[]; act:
       <Icon name="check" size={28} />
       <div className="tr-title">すべて仕分けました</div>
       <div className="tr-meta">タスクに追加 {tally.add}件 ・ 入れない {tally.skip}件{tally.later ? ` ・ あとで ${tally.later}件` : ''}</div>
-      <div className="meta">追加したものは、Today で「今日やる」を選ぶまで予定には入りません。</div>
-      <button className="btn primary" style={{ marginTop: 16 }} onClick={onClose}>Inbox に戻る</button>
+      <div className="meta">追加したものは、「今日」で「今日やる」を選ぶまで予定には入りません。</div>
+      <button className="btn primary" style={{ marginTop: 16 }} onClick={onClose}>受信箱に戻る</button>
     </div>)}
     {t && <div className="tr-acts">
       <button className="tr-btn skip" onClick={() => void decide('skip')} aria-label="入れない(←)"><Icon name="close" size={20} /><span>入れない</span><kbd>←</kbd></button>
@@ -1097,8 +1100,14 @@ function SwipeTriage({ candidates, act, onClose }: { candidates: TaskRow[]; act:
   </div>);
 }
 
-function Inbox({ inbox, candidates, tasks, act }: { inbox: InboxItem[]; candidates: TaskRow[]; tasks: TaskRow[]; act: Act }) {
+function Inbox({ inbox, candidates: all, tasks, act }: { inbox: InboxItem[]; candidates: TaskRow[]; tasks: TaskRow[]; act: Act }) {
   const [hist, setHist] = useState(false);
+  // What the AI left is split: what needs a decision, and (folded) what is probably not needed.
+  const [notOpen, setNotOpen] = useState(false);
+  const lean = new Map(all.map((t) => [t.id, leaning(t)]));
+  const decideList = all.filter((t) => lean.get(t.id)!.group === 'decide');
+  const maybeNot = all.filter((t) => lean.get(t.id)!.group === 'maybe_not');
+  const candidates = notOpen ? [...decideList, ...maybeNot] : decideList;
   const [triage, setTriage] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -1111,7 +1120,7 @@ function Inbox({ inbox, candidates, tasks, act }: { inbox: InboxItem[]; candidat
   const [autoOpen, setAutoOpen] = useState(false);
   const [focus, setFocus] = useState(0);
   const loadTs = useCallback(() => void api().triageState().then(setTs), []);
-  useEffect(() => { loadTs(); return window.yohalioEvents.on((e) => { if (e.type === 'synced') loadTs(); }); }, [loadTs, candidates.length]);
+  useEffect(() => { loadTs(); return window.yohalioEvents.on((e) => { if (e.type === 'synced') loadTs(); }); }, [loadTs, all.length]);
   const tact = async <T,>(p: Promise<Result<T>>, msg?: string) => { const r = await act(p, msg); loadTs(); return r; };
   const sugg = new Map((ts?.suggested ?? []).map((t) => [t.id, t]));
   // Duplicates and subtask suggestions point at existing tasks as well as other inbox items.
@@ -1120,7 +1129,7 @@ function Inbox({ inbox, candidates, tasks, act }: { inbox: InboxItem[]; candidat
   const suggestLabel = (t: TaskRow) => t.triage_dup ? `まとめる(「${dupTitle(t).slice(0, 14)}」と同じ)` : t.triage_kind === 'task' ? 'タスクに追加' : '見送る';
   const counts = { add: (ts?.suggested ?? []).filter((t) => !t.triage_dup && t.triage_kind === 'task').length, drop: (ts?.suggested ?? []).filter((t) => !t.triage_dup && t.triage_kind === 'not').length, merge: (ts?.suggested ?? []).filter((t) => !!t.triage_dup).length };
   const unconfirmed = (ts?.auto ?? []).filter((t) => t.triage_auto === 'accepted');
-  const acceptOne = (t: TaskRow) => tact(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは Today で選べます');
+  const acceptOne = (t: TaskRow) => tact(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは 「今日」で選べます');
   const declineOne = (t: TaskRow) => tact(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました');
   const onKey = (e: React.KeyboardEvent) => {
     if ((e.target as HTMLElement).closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1147,16 +1156,31 @@ function Inbox({ inbox, candidates, tasks, act }: { inbox: InboxItem[]; candidat
   const RES: Record<string, string> = { ignored: '無視(依頼ではありません)', processed: '要確認(タスク化していません)' };
   const resultOf = (i: InboxItem) => i.taskId ? (i.taskStatus === 'cancelled' ? '見送り' : i.taskStatus === 'detected' ? '確認待ち' : 'タスク化済み') : RES[i.status] ?? i.status;
   const LABEL: Record<string, string> = { candidate: 'タスク候補にしました', review: '要確認として残しました(宛先・担当が不明)', ignore: '依頼ではないため無視しました', review_update: '既存の予定・タスクの更新の可能性があります' };
+  const row = (t: TaskRow, i: number) => (
+        <div className={`row ${sel.has(t.id) ? 'selected' : ''} ${i === focus ? 'kb' : ''}`} key={t.id} data-i={i} tabIndex={i === focus ? 0 : -1} onFocus={() => setFocus(i)}>
+          <span className="pick"><input type="checkbox" className="rowcheck" aria-label={`${t.title} を選択`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /><ProviderTile p={providerOf(t)} /></span>
+          <div className="grow">
+            <div className="t">{t.title}{t.triage_sub && t.triage_dup && byId.get(t.triage_dup) ? <span className="chip ai-sugg info" title={t.triage_reason ?? ''}>AI: 「{dupTitle(t).slice(0, 16)}」のサブタスク</span> : sugg.has(t.id) ? <span className={`chip ai-sugg ${t.triage_kind === 'not' && !t.triage_dup ? '' : 'info'}`} title={t.triage_reason ?? ''}>AI: {suggestLabel(t)}</span>
+             : null}</div>
+            {t.source_text && t.source_text.replace(/\s+/g, '').replace(/[。.!！]$/, '') !== t.title.replace(/\s+/g, '') && <button className={`src-snippet ${expanded === t.id ? 'open' : ''}`} aria-expanded={expanded === t.id} title={expanded === t.id ? '閉じる' : '原文を全部見る'} onClick={() => setExpanded(expanded === t.id ? null : t.id)}>{expanded === t.id ? t.source_text : t.source_text.replace(/\s+/g, ' ').slice(0, 140)}</button>}
+            <div className="s"><span className="lean" title={t.triage_reason ?? ''}>{lean.get(t.id)!.why}</span>・{PROVIDERS[providerOf(t)].name}{whenLabel(t) ? `・${whenLabel(t)}` : ''}{dueBrief(t) ? <>・<span title={`期限 ${deadline(t)}`}>{dueBrief(t)!.text}</span></> : null}{t.source_url && <> ・ <button className="link" onClick={() => void act(api().openSource({ taskId: t.id }))}>{PROVIDERS[providerOf(t)].name}で開く</button></>}</div>
+          </div>
+          <div className="row-acts">
+            <button className="btn sm" title="見送る" onClick={() => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true)}><Icon name="close" size={13} />見送る</button>
+            {t.triage_sub && t.triage_dup && byId.get(t.triage_dup) && <button className="btn sm" title={`「${dupTitle(t)}」のサブタスクとして追加`} onClick={() => act(api().acceptAsSubtask({ taskId: t.id, expectedVersion: t.version, parentId: t.triage_dup! }), `「${dupTitle(t).slice(0, 20)}」のサブタスクにしました`)}><Icon name="plus" size={13} />サブタスクにする</button>}
+            <button className="btn primary sm" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは 「今日」で選べます')}><Icon name="check" size={13} />タスクに追加</button>
+          </div>
+        </div>);
   return (<>
     <div className="head">
-      <div><h1 className="title">{JA['Inbox']}</h1><div className="subtitle" title="タスクに追加しても、「今日」に入れるまで予定には入りません">{candidates.length ? `確認待ち ${candidates.length}件` : '確認待ちはありません'}</div></div>
+      <div><h1 className="title">{JA['Inbox']}</h1><div className="subtitle" title="タスクに追加しても、「今日」に入れるまで予定には入りません">{all.length ? `決めてほしい ${decideList.length}件${maybeNot.length ? ` ・ たぶん不要 ${maybeNot.length}件` : ''}` : '確認待ちはありません'}</div></div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        {ts && <label className="auto-toggle" title={ts.ai ? 'はっきりしたタスクはAIが自動で追加し、同じ用件はまとめます。見送りは自動ではせず、提案として出します。あとから元に戻せます' : '設定 › AI で Codex をオンにすると使えます'}>
+        {ts && <label className="auto-toggle" title={ts.ai ? 'はっきりしたタスクはAIが自動で追加し、同じ用件はまとめます。見送りは自動ではせず、提案として出します。あとから元に戻せます' : '設定 › AI で Jev か Codex をオンにすると使えます'}>
           <span>自動で仕分け</span>
           <span className="switch"><input type="checkbox" role="switch" aria-label="自動で仕分け" disabled={!ts.ai} checked={ts.prefs.auto && ts.ai} onChange={async (e) => { await api().setTriagePrefs({ auto: e.target.checked }); loadTs(); }} /><span /></span>
         </label>}
         {ts?.ai && ts.agreement.n > 0 && <span className={`chip ${ts.agreement.missed ? 'warn' : ''}`} data-testid="agreement" title={`AIとの一致: 直近${ts.agreement.n}件中${ts.agreement.agree}件${ts.agreement.declineSure.n ? `\n見送り提案: ${ts.agreement.declineSure.n}件中${ts.agreement.declineSure.agree}件が正解` : ''}${ts.agreement.missed ? `\nAIが「不要」としたタスク: ${ts.agreement.missed}件` : ''}\n(自分で追加・見送りを押すたびに記録)`}>AI一致 {Math.round(ts.agreement.agree / ts.agreement.n * 100)}%</span>}
-        {candidates.length > 0 && <button className="btn" title="キーボードでも仕分けられます: A 追加・D 見送る・↑↓ 移動" onClick={() => setTriage(true)}><Icon name="inbox" size={14} />1件ずつ仕分ける</button>}
+        {all.length > 0 && <button className="btn" title="キーボードでも仕分けられます: A 追加・D 見送る・↑↓ 移動" onClick={() => setTriage(true)}><Icon name="inbox" size={14} />1件ずつ仕分ける</button>}
       </div>
     </div>
     {ts?.suggestions.map((g) => (
@@ -1167,14 +1191,14 @@ function Inbox({ inbox, candidates, tasks, act }: { inbox: InboxItem[]; candidat
           <button className="btn primary" onClick={() => void tact(api().setTriageRule({ key: g.key, label: g.label, action: g.action }), g.action === 'decline' ? '次からは自動で見送ります' : '次からは自動で追加します')}>{g.action === 'decline' ? 'いつも見送る' : 'いつも追加する'}</button>
         </div>
       </div>))}
-    {ts && ts.suggested.length > 0 && (
+    {ts && counts.add + counts.merge > 0 && (
       <div className="banner triage-suggest" role="status">
         <Icon name="sparkle" size={18} />
-        <div className="b-title" title="はっきりしたものだけです。各行の提案を見てから反映できます">AIの提案: {[counts.add && `追加 ${counts.add}`, counts.drop && `見送り ${counts.drop}`, counts.merge && `まとめる ${counts.merge}`].filter(Boolean).join('・')}</div>
-        <button className="btn primary b-act" onClick={() => void tact(api().triageApply({ taskIds: ts.suggested.map((t) => t.id) }), `${ts.suggested.length}件を提案どおりに仕分けました`)}>提案どおりに仕分ける</button>
+        <div className="b-title" title="はっきりしたものだけです。各行の提案を見てから反映できます">AIの提案: {[counts.add && `追加 ${counts.add}`, counts.merge && `まとめる ${counts.merge}`].filter(Boolean).join('・')}</div>
+        <button className="btn primary b-act" onClick={() => void tact(api().triageApply({ taskIds: ts.suggested.filter((t) => t.triage_dup || t.triage_kind === 'task').map((t) => t.id) }), `${counts.add + counts.merge}件を提案どおりに仕分けました`)}>提案どおりに仕分ける</button>
       </div>)}
-    {triage && <SwipeTriage candidates={candidates} act={act} onClose={() => setTriage(false)} />}
-    {candidates.length === 0 ? <div className="empty">確認待ちの依頼はありません。</div> : (
+    {triage && <SwipeTriage candidates={[...decideList, ...maybeNot]} act={act} onClose={() => setTriage(false)} />}
+    {all.length === 0 ? <div className="empty">確認待ちの依頼はありません。</div> : (
       <>
       {picked.length > 0 && <div className="bulkbar">
         <label className="selall"><input type="checkbox" aria-label="すべて選択" checked={picked.length === candidates.length} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && picked.length < candidates.length; }} onChange={(e) => setSel(e.target.checked ? new Set(candidates.map((c) => c.id)) : new Set())} /><span>{picked.length}件を選択中</span></label>
@@ -1183,21 +1207,17 @@ function Inbox({ inbox, candidates, tasks, act }: { inbox: InboxItem[]; candidat
           <button className="btn primary" onClick={() => void bulk('accept')}><Icon name="check" size={14} />{picked.length}件をタスクに追加</button>
         </div>
       </div>}
-      <div className={`list inbox-list ${picked.length ? 'selecting' : ''}`} onKeyDown={onKey} aria-label="確認待ちの依頼(A 追加・D 見送る・↑↓ 移動)">{candidates.map((t, i) => (
-        <div className={`row ${sel.has(t.id) ? 'selected' : ''} ${i === focus ? 'kb' : ''}`} key={t.id} data-i={i} tabIndex={i === focus ? 0 : -1} onFocus={() => setFocus(i)}>
-          <span className="pick"><input type="checkbox" className="rowcheck" aria-label={`${t.title} を選択`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /><ProviderTile p={providerOf(t)} /></span>
-          <div className="grow">
-            <div className="t">{t.title}{t.triage_sub && t.triage_dup && byId.get(t.triage_dup) ? <span className="chip ai-sugg info" title={t.triage_reason ?? ''}>AI: 「{dupTitle(t).slice(0, 16)}」のサブタスク</span> : sugg.has(t.id) ? <span className={`chip ai-sugg ${t.triage_kind === 'not' && !t.triage_dup ? '' : 'info'}`} title={t.triage_reason ?? ''}>AI: {suggestLabel(t)}</span>
-              : t.triage_kind === 'unsure' || (t.triage_at && !sugg.has(t.id) && t.triage_by !== 'user') ? <span className="chip ai-sugg" title={t.triage_reason ?? ''}>AI: 迷う</span> : null}</div>
-            {t.source_text && t.source_text.replace(/\s+/g, '').replace(/[。.!！]$/, '') !== t.title.replace(/\s+/g, '') && <button className={`src-snippet ${expanded === t.id ? 'open' : ''}`} aria-expanded={expanded === t.id} title={expanded === t.id ? '閉じる' : '原文を全部見る'} onClick={() => setExpanded(expanded === t.id ? null : t.id)}>{expanded === t.id ? t.source_text : t.source_text.replace(/\s+/g, ' ').slice(0, 140)}</button>}
-            <div className="s">{PROVIDERS[providerOf(t)].name}{whenLabel(t) ? `・${whenLabel(t)}` : ''}{dueBrief(t) ? <>・<span title={`期限 ${deadline(t)}`}>{dueBrief(t)!.text}</span></> : null}{t.source_url && <> ・ <button className="link" onClick={() => void act(api().openSource({ taskId: t.id }))}>{PROVIDERS[providerOf(t)].name}で開く</button></>}</div>
+      {decideList.length === 0 && <div className="empty small">決めてほしいものはありません。</div>}
+      <div className={`inbox-list ${picked.length ? 'selecting' : ''}`} onKeyDown={onKey} aria-label="確認待ちの依頼(A 追加・D 見送る・↑↓ 移動)">
+        {decideList.length > 0 && <div className="list">{decideList.map((t, i) => row(t, i))}</div>}
+        {maybeNot.length > 0 && <div className="maybe-not">
+          <div className="mn-head">
+            <button className="tsec-h as-btn" aria-expanded={notOpen} onClick={() => setNotOpen(!notOpen)}><Icon name={notOpen ? 'chevronDown' : 'chevronRight'} size={14} />たぶん不要<span className="n">{maybeNot.length}</span></button>
+            {notOpen && <button className="btn sm" onClick={() => void tact(act(api().declineMany({ taskIds: maybeNot.map((t) => t.id) }), `${maybeNot.length}件を見送りました`, true))}><Icon name="close" size={13} />{maybeNot.length}件をまとめて見送る</button>}
           </div>
-          <div className="row-acts">
-            <button className="btn sm" title="見送る" onClick={() => act(api().decline({ taskId: t.id, expectedVersion: t.version }), '見送りました', true)}><Icon name="close" size={13} />見送る</button>
-            {t.triage_sub && t.triage_dup && byId.get(t.triage_dup) && <button className="btn sm" title={`「${dupTitle(t)}」のサブタスクとして追加`} onClick={() => act(api().acceptAsSubtask({ taskId: t.id, expectedVersion: t.version, parentId: t.triage_dup! }), `「${dupTitle(t).slice(0, 20)}」のサブタスクにしました`)}><Icon name="plus" size={13} />サブタスクにする</button>}
-            <button className="btn primary sm" onClick={() => act(api().accept({ taskId: t.id, expectedVersion: t.version }), 'タスクに追加しました。今日やるものは Today で選べます')}><Icon name="check" size={13} />タスクに追加</button>
-          </div>
-        </div>))}</div></>)}
+          {notOpen && <div className="list">{maybeNot.map((t, i) => row(t, decideList.length + i))}</div>}
+        </div>}
+      </div></>)}
     {ts && ts.auto.length > 0 && <>
       <button className="tsec-h as-btn hist-toggle" aria-expanded={autoOpen} onClick={() => setAutoOpen(!autoOpen)}><Icon name={autoOpen ? 'chevronDown' : 'chevronRight'} size={14} />自動で仕分けた<span className="n">{ts.auto.length}</span>{unconfirmed.length > 0 && <span className="chip info" style={{ marginLeft: 8 }}>未確認の追加 {unconfirmed.length}</span>}</button>
       {autoOpen && <div className="list auto-list" style={{ marginTop: 8 }}>

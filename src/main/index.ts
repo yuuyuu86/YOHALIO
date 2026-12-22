@@ -160,6 +160,7 @@ handle('setTaskProject', z.object({ taskId: idS, expectedVersion: z.number().int
 handle('runs', null, () => svc.listRuns());
 handle('artifact', z.object({ runId: idS }), (a) => svc.readArtifact(a.runId));
 handle('reviewRun', z.object({ runId: idS, decision: z.enum(['accept', 'reject']) }), (a) => svc.reviewRun(a.runId, a.decision));
+handle('declineMany', z.object({ taskIds: z.array(idS).max(500) }), (a) => svc.declineMany(a.taskIds));
 handle('decline', z.object({ taskId: idS, expectedVersion: z.number().int().min(1) }), (a) => svc.declineTask(a.taskId, a.expectedVersion));
 // Credentials: encrypted with Electron safeStorage (macOS Keychain-backed), never returned to the renderer, never logged.
 const credPath = () => join(app.getPath('userData'), 'gasapi.cred');
@@ -833,7 +834,7 @@ handle('integrations', null, async (): Promise<IntegrationStatus[]> => {
     { id: 'notion-calendar', name: 'Notion Calendar', gate: 'Google Calendar', state: gp.calendar && cred ? 'connected' : 'not_connected', note: 'Notion CalendarはGoogle Calendarの予定を表示するので、Google Calendarをオンにすれば同じ予定が計画に入ります' },
     (() => { const sp = slackPrefs(); const ss = getSetting<SlackStatus>('slack_status', { at: 0 }); const on = !!readSlackCred();
       return { id: 'slack', name: 'Slack', gate: 'Slack App', state: (!on || !sp.enabled ? 'not_connected' : ss.ok === false ? 'blocked' : 'connected') as IntegrationStatus['state'],
-        note: !on ? 'オンにしてトークンを貼ると、選んだチャンネルの依頼を Inbox に出します' : !sp.enabled ? `${ss.team ?? ''} に接続済み・オフ` : ss.ok === false ? ss.message ?? '取得に失敗しました' : ss.at ? `${sp.channels.length}チャンネル・前回 ${ss.count ?? 0}件の新着` : '次の同期で取得します' }; })(),
+        note: !on ? 'オンにしてトークンを貼ると、選んだチャンネルの依頼を受信箱に出します' : !sp.enabled ? `${ss.team ?? ''} に接続済み・オフ` : ss.ok === false ? ss.message ?? '取得に失敗しました' : ss.at ? `${sp.channels.length}チャンネル・前回 ${ss.count ?? 0}件の新着` : '次の同期で取得します' }; })(),
   ];
 });
 
